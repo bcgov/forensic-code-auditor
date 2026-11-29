@@ -46,3 +46,23 @@ class AssessmentTests(unittest.TestCase):
                          "--color-danger-bg:pink", "First Nations", "Font terms"):
             self.assertIn(expected, page)
         self.assertNotIn("@import", page)
+
+    def test_narrative_and_multiple_reports_render_deterministically(self):
+        from render_assessment import combine_reports, validate_presentation
+
+        finding = dict(id="F-1", severity="HIGH", evidence_status="NON LIQUET",
+                       verification="NOT_VERIFIED", operation_id="Read records")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=[])
+        combined = combine_reports([report, dict(report, findings=[finding])])
+        narrative = {"schema_version": 1, "sections": [{"heading": "Owner questions",
+                     "entries": [{"heading": "Policy scope", "text": "Check <role>.", "findings": ["F-1"]}]}]}
+        validate_presentation(narrative)
+        first = render(combined, presentation=narrative)
+        self.assertEqual(first, render(combined, presentation=narrative))
+        self.assertIn("Check &lt;role&gt;.", first)
+        self.assertIn('href="#F-1"', first)
+        narrative["sections"][0]["entries"][0]["findings"] = ["missing"]
+        with self.assertRaisesRegex(ValueError, "missing"):
+            render(combined, presentation=narrative)
+        with self.assertRaises(ValueError):
+            combine_reports([report, dict(report, assurance="VERIFIED_SCOPE")])
