@@ -28,7 +28,7 @@ def heatmap(findings):
         if not ident or ident in seen:
             raise ValueError(f"Missing or duplicate finding ID: {ident}")
         seen.add(ident)
-        link = f'<a href="#{quote(ident, safe="")}">{escape(ident)}</a>'
+        link = f'<a class="hm-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
         groups.setdefault((severity, status), []).append(link)
 
     rows = []
@@ -36,18 +36,44 @@ def heatmap(findings):
         cells = []
         for status in ACTIVE:
             links = groups.get((severity, status), [])
-            shade = f' class="hm-{severity.lower()}"' if links else ""
-            cells.append(f'<td{shade}>{", ".join(links) or "None"}</td>')
+            shade = f' class="hm-{severity.lower()}"' if links else ' class="hm-none"'
+            cells.append(f'<td{shade}>{" ".join(links) or "None"}</td>')
         rows.append(f'<tr><th scope="row">{severity.title()}</th>{"".join(cells)}</tr>')
     return template("heatmap.html", rows="\n".join(rows))
 
 
-def finding_detail(finding):
+def finding_detail(finding, summary=None, order=0):
     ident = escape(finding["id"])
-    parts = [f'<article id="{ident}"><h3>{ident} · {escape(finding["operation_id"])}</h3><dl>']
+    category = finding.get("category", "")
+    sev = escape(finding["severity"])
+    stat = escape(finding["evidence_status"])
+    verif = escape(finding["verification"])
+    attrs = (
+        f'id="{ident}" class="finding-card"'
+        f' data-order="{order}"'
+        f' data-severity="{sev}"'
+        f' data-status="{stat}"'
+        f' data-category="{escape(category)}"'
+    )
+    badges = (
+        f'<div class="badges">'
+        f'<span class="badge b-{finding["severity"].lower()}">{sev}</span>'
+        f'<span class="badge b-status">{stat}</span>'
+        f'<span class="badge b-status">{verif}</span>'
+        + (f'<span class="badge b-status">{escape(category)}</span>' if category else "")
+        + '</div>'
+    )
+    parts = [f'<article {attrs}><div class="finding-head"><h3>{ident} · {escape(finding["operation_id"])}</h3>{badges}</div>']
+    if summary:
+        parts.append(f'<div class="plain-box"><strong>Plain-language summary</strong>{escape(summary)}</div>')
+    parts.append('<details class="tech-details"><summary>Technical evidence &amp; decision path</summary><dl>')
     for key, label in (("severity", "Severity"), ("evidence_status", "Evidence"),
                        ("verification", "Verification")):
         parts.append(f'<dt>{label}</dt><dd>{escape(finding[key])}</dd>')
+    if category:
+        parts.append(f'<dt>Category</dt><dd>{escape(category)}</dd>')
+    if summary:
+        parts.append(f'<dt>Plain-language summary</dt><dd>{escape(summary)}</dd>')
     for path in finding.get("paths", []):
         parts.append(f'<dt>Entry point</dt><dd>{escape(path["entry_point"])}</dd>')
         for edge in path["edges"]:
@@ -62,7 +88,7 @@ def finding_detail(finding):
         parts.append(f'<dt>Competing explanation</dt><dd>{escape(item)}</dd>')
     for item in finding.get("unresolved", []):
         parts.append(f'<dt>Evidence needed</dt><dd>{escape(item)}</dd>')
-    return "".join(parts) + "</dl></article>"
+    return "".join(parts) + "</dl></details></article>"
 
 
 def design_theme(assets):
@@ -133,7 +159,7 @@ def render_presentation(presentation, findings):
             unknown = set(ids) - known_ids
             if unknown:
                 raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
-            links = " · ".join(f'<a href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+            links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
             paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
             entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
                                     paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
@@ -142,14 +168,147 @@ def render_presentation(presentation, findings):
     return "".join(sections)
 
 
+def risk_summary_map(presentation):
+    if not presentation:
+        return {}
+    mapping = {}
+    for section in presentation["sections"]:
+        if section.get("purpose") == "risk_summaries":
+            for entry in section["entries"]:
+                for ident in entry.get("findings", []):
+                    mapping[ident] = entry["text"]
+    return mapping
+
+
+def render_kpis(findings):
+    if not findings:
+        return ""
+    counts = {s: sum(1 for f in findings if f["evidence_status"] == s) for s in (*ACTIVE, "REFUTED")}
+    cards = [
+        ("", len(findings), "Total findings"),
+        ("CONFIRMED", counts["CONFIRMED"], "Confirmed"),
+        ("SUSPECTED", counts["SUSPECTED"], "Suspected"),
+        ("NON LIQUET", counts["NON LIQUET"], "Unresolved (NON LIQUET)"),
+        ("REFUTED", counts["REFUTED"], "Refuted"),
+    ]
+    return '<div class="kpi-grid">' + "".join(
+        f'<button type="button" class="kpi-btn" data-filter-status="{escape(status)}">'
+        f'<span class="kpi-num">{num}</span><span class="kpi-lbl">{escape(label)}</span></button>'
+        for status, num, label in cards
+    ) + '</div>'
+
+
+def render_filters(findings):
+    if not findings:
+        return ""
+    categories = sorted({f["category"] for f in findings if f.get("category")})
+    sev_opts = "".join(f'<option value="{s}">{s}</option>' for s in SEVERITIES)
+    stat_opts = "".join(f'<option value="{s}">{s}</option>' for s in (*ACTIVE, "REFUTED"))
+    cat_opts = "".join(f'<option value="{escape(c)}">{escape(c)}</option>' for c in categories)
+    topics = ("authentication", "authorization", "password", "role", "menu")
+    chips = "".join(
+        f'<button type="button" class="chip" data-topic="{t}" aria-pressed="false">{t.title()}</button>'
+        for t in topics
+    )
+    total = len(findings)
+    return (
+        '<div class="filters" role="region" aria-label="Filter findings">'
+        '<label>Severity<select id="f-sev"><option value="">All</option>' + sev_opts + '</select></label>'
+        '<label>Evidence<select id="f-stat"><option value="">All</option>' + stat_opts + '</select></label>'
+        '<label>Category<select id="f-cat"><option value="">All</option>' + cat_opts + '</select></label>'
+        '<label>Sort<select id="f-sort">'
+        '<option value="default">Default order</option>'
+        '<option value="severity">Severity (Critical → Low)</option>'
+        '<option value="status">Evidence (Confirmed first)</option>'
+        '<option value="id">Finding ID</option>'
+        '</select></label>'
+        '<label>Search / query<input id="f-kw" type="search" placeholder="e.g. authentication, password, severity:high"></label>'
+        '<div class="filter-chips">' + chips + '<button type="button" class="chip" id="f-reset">Reset</button></div>'
+        f'<div class="filter-meta"><p id="f-count" class="filter-count" aria-live="polite">Showing {total} of {total} findings</p>'
+        '<div class="bulk-actions"><button type="button" class="chip" id="f-expand">Expand all</button>'
+        '<button type="button" class="chip" id="f-collapse">Collapse all</button></div></div>'
+        '</div>'
+    )
+
+
+def render_views(presentation, findings):
+    nav_items = [
+        '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Overview &amp; Heat Map</button>',
+        f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
+    ]
+    overview_narrative = ""
+    extra_panels = []
+    if presentation:
+        by_id = {finding["id"]: finding for finding in findings}
+        known_ids = set(by_id)
+        sev_order = {s: i for i, s in enumerate(SEVERITIES)}
+        risk_sections = [s for s in presentation["sections"] if s.get("purpose") == "risk_summaries"]
+        if risk_sections:
+            summarized = []
+            for section in risk_sections:
+                for entry in section["entries"]:
+                    ids = entry.get("findings", [])
+                    if len(ids) != 1:
+                        raise ValueError("Each risk summary must link exactly one finding ID")
+                    summarized.extend(ids)
+            duplicates = sorted({ident for ident in summarized if summarized.count(ident) > 1})
+            missing = sorted(known_ids - set(summarized))
+            if duplicates:
+                raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
+            if missing:
+                raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
+        for idx, section in enumerate(presentation["sections"]):
+            entries = []
+            for entry in section["entries"]:
+                ids = entry.get("findings", [])
+                unknown = set(ids) - known_ids
+                if unknown:
+                    raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
+                max_sev = ""
+                badge_html = ""
+                if ids:
+                    linked = [by_id[ident] for ident in ids]
+                    max_sev = min((f["severity"] for f in linked), key=lambda s: sev_order.get(s, 99))
+                    statuses = sorted({f["evidence_status"] for f in linked})
+                    badge_html = (
+                        f'<div class="badges"><span class="badge b-{max_sev.lower()}">{escape(max_sev)}</span>'
+                        + "".join(f'<span class="badge b-status">{escape(st)}</span>' for st in statuses)
+                        + '</div>'
+                    )
+                links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+                paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
+                entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
+                                        severity=escape(max_sev), badge=badge_html,
+                                        paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
+            rendered_sec = template("presentation-section.html", heading=escape(section["heading"]),
+                                    entries="".join(entries))
+            if idx == 0:
+                overview_narrative = rendered_sec
+            else:
+                vid = f"view-sec-{idx}"
+                nav_items.append(
+                    f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">'
+                    f'{escape(section["heading"])} <span class="nav-count">{len(section["entries"])}</span></button>'
+                )
+                extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
+    return "".join(nav_items), overview_narrative, "".join(extra_panels)
+
+
 def render(report, *, title="Security assessment", design_assets=None, presentation=None):
     if report["schema_version"] != 2:
         raise ValueError("Expected schema version 2")
+    summaries = risk_summary_map(presentation)
+    nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
     return template("page.html", title=escape(title), **design_theme(design_assets),
                     assurance=escape(report["assurance"]),
-                    conclusion=escape(report["conclusion"]), dashboard=heatmap(report["findings"]),
-                    narrative=render_presentation(presentation, report["findings"]) if presentation else "",
-                    details="\n".join(finding_detail(f) for f in report["findings"]) or "<p>No findings recorded.</p>")
+                    conclusion=escape(report["conclusion"]),
+                    nav=nav,
+                    kpis=render_kpis(report["findings"]),
+                    dashboard=heatmap(report["findings"]),
+                    overview_narrative=overview_narrative,
+                    narrative_panels=narrative_panels,
+                    filters=render_filters(report["findings"]),
+                    details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>")
 
 
 def main():

@@ -90,3 +90,22 @@ class AssessmentTests(unittest.TestCase):
             render(combined, presentation=narrative)
         with self.assertRaises(ValueError):
             combine_reports([report, dict(report, assurance="VERIFIED_SCOPE")])
+
+    def test_filter_controls_and_inline_risk_summary(self):
+        findings = [
+            dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                 verification="STATIC_PROVEN", operation_id="op.auth", category="AUTHZ-BYPASS"),
+        ]
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=findings)
+        presentation = {
+            "schema_version": 1,
+            "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+                          "entries": [{"heading": "F-1", "text": "Plain explanation.", "findings": ["F-1"]}]}],
+        }
+        page = render(report, presentation=presentation)
+        for expected in ('id="f-sev"', 'id="f-stat"', 'id="f-cat"', 'id="f-kw"',
+                         'data-severity="HIGH"', 'data-status="CONFIRMED"', 'data-category="AUTHZ-BYPASS"',
+                         '<dt>Category</dt><dd>AUTHZ-BYPASS</dd>',
+                         '<dt>Plain-language summary</dt><dd>Plain explanation.</dd>',
+                         'Showing 1 of 1 findings'):
+            self.assertIn(expected, page)
