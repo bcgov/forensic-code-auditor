@@ -30,6 +30,30 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             heatmap([dict(id="F1", severity="URGENT", evidence_status="SUSPECTED")])
 
+
+    def test_risk_summaries_require_complete_unique_finding_coverage(self):
+        from render_assessment import validate_presentation
+
+        findings = [
+            dict(id="F-1", severity="HIGH", evidence_status="SUSPECTED", verification="NOT_VERIFIED", operation_id="A"),
+            dict(id="F-2", severity="MEDIUM", evidence_status="NON LIQUET", verification="NOT_VERIFIED", operation_id="B"),
+        ]
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=findings)
+        def presentation(ids):
+            return {"schema_version": 1, "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+                    "entries": [{"heading": ident, "text": "Plain language summary", "findings": [ident]} for ident in ids]}]}
+
+        complete = presentation(["F-1", "F-2"])
+        validate_presentation(complete)
+        self.assertIn("Plain language summary", render(report, presentation=complete))
+        with self.assertRaisesRegex(ValueError, "F-2"):
+            render(report, presentation=presentation(["F-1"]))
+        with self.assertRaisesRegex(ValueError, "Duplicate.*F-1"):
+            render(report, presentation=presentation(["F-1", "F-1"]))
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            render(report, presentation={"schema_version": 1, "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+                  "entries": [{"heading": "Combined", "text": "Summary", "findings": ["F-1", "F-2"]}]}]})
+
     def test_optional_design_assets_are_embedded_for_offline_use(self):
         with tempfile.TemporaryDirectory() as directory:
             assets = Path(directory)

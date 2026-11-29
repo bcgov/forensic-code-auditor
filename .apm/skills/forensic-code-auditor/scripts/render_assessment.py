@@ -109,6 +109,22 @@ def combine_reports(reports):
 
 def render_presentation(presentation, findings):
     known_ids = {finding["id"] for finding in findings}
+    risk_sections = [section for section in presentation["sections"]
+                     if section.get("purpose") == "risk_summaries"]
+    if risk_sections:
+        summarized = []
+        for section in risk_sections:
+            for entry in section["entries"]:
+                ids = entry.get("findings", [])
+                if len(ids) != 1:
+                    raise ValueError("Each risk summary must link exactly one finding ID")
+                summarized.extend(ids)
+        duplicates = sorted({ident for ident in summarized if summarized.count(ident) > 1})
+        missing = sorted(known_ids - set(summarized))
+        if duplicates:
+            raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
+        if missing:
+            raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
     sections = []
     for section in presentation["sections"]:
         entries = []

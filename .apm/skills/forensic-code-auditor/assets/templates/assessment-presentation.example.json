@@ -9,6 +9,19 @@
           "text": "Document which identities may read or change protected records.\nRecord the evidence needed to verify that decision."
         }
       ]
+    },
+    {
+      "heading": "Individual risks in plain language",
+      "purpose": "risk_summaries",
+      "entries": [
+        {
+          "heading": "F-1 \u00b7 Unauthorized record changes \u00b7 HIGH \u00b7 NON LIQUET",
+          "text": "A callable database operation may accept a record change without confirming that the current user can make it. Production grants and database checks still need review.",
+          "findings": [
+            "F-1"
+          ]
+        }
+      ]
     }
   ]
 }
