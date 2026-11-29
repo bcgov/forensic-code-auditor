@@ -75,3 +75,5 @@ candidates and assumed semantics visible even when there are no findings. Use [T
 fixtures are worked examples, not blind accuracy evidence. [Taxonomy](references/logic-invariants-taxonomy.md), [Semgrep limits](references/semgrep-logic-rules.md), [CodeQL limits](references/codeql-taint-recipes.md), [GHAS reporting](references/ghas-security-reporting.md), [source notice](assets/cloudflare-security-audit-skill.LICENSE). For broader reasoning
 examples, optionally consult the [first-principles prompt](references/prompts/first-principles-forensic-systems-analysis.md); the execution contract
 remains authoritative for code-audit proof and classifications.
+
+After validation, run `python3 scripts/render_assessment.py report.json assessment.html` for an offline heat map and evidence details. Use `--design-assets PATH` for offline B.C. styling. Branded pages can embed `heatmap(findings)` with matching detail IDs. Templates are in `assets/assessment/`.
