@@ -86,12 +86,53 @@ def design_theme(assets):
                 footer=template("bc-footer.html", licence=escape(licence)))
 
 
-def render(report, *, title="Security assessment", design_assets=None):
+def validate_presentation(presentation):
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError as error:
+        raise ValueError("Assessment presentation requires jsonschema") from error
+    schema_file = ASSETS.parent / "templates" / "assessment-presentation.schema.json"
+    schema = json.loads(schema_file.read_text(encoding="utf-8"))
+    error = next(Draft202012Validator(schema).iter_errors(presentation), None)
+    if error is not None:
+        raise ValueError(f"{error.json_path}: {error.message}")
+
+
+def combine_reports(reports):
+    """Build a display view of separately validated reports with the same verdict."""
+    primary, *additional = reports
+    for report in additional:
+        if any(report[key] != primary[key] for key in ("schema_version", "assurance", "conclusion")):
+            raise ValueError("Additional reports must share the schema, assurance and conclusion")
+    return dict(primary, findings=[finding for report in reports for finding in report["findings"]])
+
+
+def render_presentation(presentation, findings):
+    known_ids = {finding["id"] for finding in findings}
+    sections = []
+    for section in presentation["sections"]:
+        entries = []
+        for entry in section["entries"]:
+            ids = entry.get("findings", [])
+            unknown = set(ids) - known_ids
+            if unknown:
+                raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
+            links = " · ".join(f'<a href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+            paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
+            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
+                                    paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
+        sections.append(template("presentation-section.html", heading=escape(section["heading"]),
+                                 entries="".join(entries)))
+    return "".join(sections)
+
+
+def render(report, *, title="Security assessment", design_assets=None, presentation=None):
     if report["schema_version"] != 2:
         raise ValueError("Expected schema version 2")
     return template("page.html", title=escape(title), **design_theme(design_assets),
                     assurance=escape(report["assurance"]),
                     conclusion=escape(report["conclusion"]), dashboard=heatmap(report["findings"]),
+                    narrative=render_presentation(presentation, report["findings"]) if presentation else "",
                     details="\n".join(finding_detail(f) for f in report["findings"]) or "<p>No findings recorded.</p>")
 
 
@@ -101,12 +142,23 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--title", default="Security assessment")
     parser.add_argument("--design-assets", type=Path, help="Trusted B.C. Design System skill assets directory")
+    parser.add_argument("--additional-report", action="append", default=[], type=Path)
+    parser.add_argument("--presentation", type=Path, help="Validated assessment presentation JSON")
     args = parser.parse_args()
-    if args.output.resolve() == args.report.resolve():
-        parser.error("Choose an output separate from the report")
-    page = render(json.loads(args.report.read_text(encoding="utf-8")),
-                  title=args.title, design_assets=args.design_assets)
-    args.output.write_text(page, encoding="utf-8")
+    reports = [args.report, *args.additional_report]
+    inputs = reports + ([args.presentation] if args.presentation else [])
+    if args.output.resolve() in {path.resolve() for path in inputs}:
+        parser.error("Choose an output separate from the JSON inputs")
+    try:
+        presentation = None
+        if args.presentation:
+            presentation = json.loads(args.presentation.read_text(encoding="utf-8"))
+            validate_presentation(presentation)
+        report = combine_reports([json.loads(path.read_text(encoding="utf-8")) for path in reports])
+        page = render(report, title=args.title, design_assets=args.design_assets, presentation=presentation)
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
+    args.output.write_bytes(page.encode("utf-8"))
 
 
 if __name__ == "__main__":

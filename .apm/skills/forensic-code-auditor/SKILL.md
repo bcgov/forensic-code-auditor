@@ -76,4 +76,4 @@ fixtures are worked examples, not blind accuracy evidence. [Taxonomy](references
 examples, optionally consult the [first-principles prompt](references/prompts/first-principles-forensic-systems-analysis.md); the execution contract
 remains authoritative for code-audit proof and classifications.
 
-After validation, run `python3 scripts/render_assessment.py report.json assessment.html` for an offline heat map and evidence details. Use `--design-assets PATH` for offline B.C. styling. Branded pages can embed `heatmap(findings)` with matching detail IDs. Templates are in `assets/assessment/`.
+After validation, run `python3 scripts/render_assessment.py report.json assessment.html` for an offline heat map and evidence details. Use `--design-assets PATH` for offline B.C. styling. Branded pages can embed `heatmap(findings)` with matching detail IDs. See [assessment publishing](references/assessment-html.md) for JSON validation and deterministic rendering.
