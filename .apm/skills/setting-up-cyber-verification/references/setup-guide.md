@@ -4,6 +4,10 @@ Generic, shareable steps for using Anthropic's Cyber Verification Program
 (Defense Access) with this project. **No account identifiers or secrets belong
 in this file.** Account-specific values live in `docs/private/` (gitignored).
 
+## Contents
+
+- Steps • Key handling • Verify • Cost caution • Hard caps • Reading /status • Troubleshooting • Containment
+
 ## Why
 Defense Access lets approved orgs run security work (vulnerability triage,
 malware analysis, detection engineering, IR) through a dedicated workspace.
@@ -67,6 +71,22 @@ curl -s https://api.anthropic.com/v1/messages \
 ```
 A 401 means the key/SSO is wrong or not workspace-scoped; a 404 on the model
 means the request is not hitting the grant's workspace.
+
+## Hard caps for API-billed runs
+A workspace spend limit may only send an email; it may not stop requests. Do not rely on
+it. Layer these:
+- **Prepaid balance, auto-reload off** (Console > Billing): the balance is the ceiling. Keep it small.
+- **Per-run caps** for headless runs: `claude -p "..." --max-turns 10 --max-budget-usd 1`
+  (the budget flag only works with `-p` and is checked client-side between turns), or use
+  `python3 scripts/setting_up_cyber_verification.py headless "<prompt>"`, which applies
+  defaults and prints a spend-check reminder when the run ends.
+- **After every run**, open Console > Settings > Workspaces > `security-testing` (This month)
+  or Spending & usage. Make this a habit for the first runs to learn what one audit costs.
+- **Do not** use `--dangerously-skip-permissions` for long unattended runs.
+- **Kill switch:** delete the key in Console > Keys; use stops immediately.
+- A usage/cost Admin API exists for organizations, but it needs a separate admin key with
+  broad powers and may be unavailable on individual orgs, so this skill does not call it.
+  Check the dashboard manually instead.
 
 ## Reading `/status` (which credential is this session using?)
 

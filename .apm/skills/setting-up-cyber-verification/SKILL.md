@@ -24,6 +24,7 @@ python3 scripts/setting_up_cyber_verification.py setup --dry-run # preview; idem
 python3 scripts/setting_up_cyber_verification.py setup           # macOS/Linux zsh
 python3 scripts/setting_up_cyber_verification.py setup --shell powershell [--profile PATH]
 python3 scripts/setting_up_cyber_verification.py verify          # one tiny API call
+python3 scripts/setting_up_cyber_verification.py headless "<prompt>" [--max-turns 10] [--max-budget-usd 1]  # capped run
 python3 scripts/setting_up_cyber_verification.py cli             # tiny `claude -p` call (needs cvp)
 ```
 
@@ -34,6 +35,10 @@ python3 scripts/setting_up_cyber_verification.py cli             # tiny `claude 
 3. The user fills in the values in their shell config, opens a **new** terminal, runs `cvp`, then starts `claude` from that shell and checks `/status`.
 4. Run `verify`. HTTP 200 proves only that the key authenticates; confirm the grant is **Active** in Console > Settings > Programs.
 5. Record account specifics in `docs/private/cvp-setup.local.md` (confirm `.gitignore` covers `/docs/private/`).
+
+## Cost safety
+
+A spend limit may only alert, so enforce hard caps: use `headless` (turn and dollar caps per run), keep the prepaid balance small with auto-reload off, and check the workspace spend after every run. Details in [references/setup-guide.md](references/setup-guide.md).
 
 ## Verification
 

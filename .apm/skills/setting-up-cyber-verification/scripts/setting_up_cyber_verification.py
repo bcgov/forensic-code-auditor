@@ -136,6 +136,22 @@ def cmd_cli(_):
     return r.returncode
 
 
+def cmd_headless(a):
+    import shutil, subprocess
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("FAIL: ANTHROPIC_API_KEY empty; run `cvp` first"); return 2
+    if not shutil.which("claude"):
+        print("FAIL: claude CLI not on PATH"); return 2
+    cmd = ["claude", "-p", a.prompt, "--max-turns", str(a.max_turns),
+           "--max-budget-usd", str(a.max_budget_usd)]
+    print(f"Running with caps: {a.max_turns} turns, ${a.max_budget_usd} (API-billed to the key's workspace)")
+    rc = subprocess.run(cmd).returncode
+    print("\nREMINDER: check Console > Settings > Workspaces > security-testing (This month) "
+          "and Spending & usage now. Budget cap is client-side and checked between turns.")
+    print(expiry_note())
+    return rc
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -147,6 +163,11 @@ def main():
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(f=cmd_setup)
     sub.add_parser("cli", help="tiny claude -p call using the key (run cvp first)").set_defaults(f=cmd_cli)
+    h = sub.add_parser("headless", help="capped `claude -p` run (needs cvp); reminds you to check spend")
+    h.add_argument("prompt")
+    h.add_argument("--max-turns", type=int, default=10)
+    h.add_argument("--max-budget-usd", type=float, default=1.0)
+    h.set_defaults(f=cmd_headless)
     sub.add_parser("verify", help="one tiny API call; prints status only").set_defaults(f=cmd_verify)
     a = p.parse_args()
     sys.exit(a.f(a))
