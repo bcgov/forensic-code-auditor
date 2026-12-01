@@ -3,10 +3,13 @@
   "sections": [
     {
       "heading": "Key decisions",
+      "purpose": "overview",
       "entries": [
         {
           "heading": "Approve the access boundary",
-          "text": "Document which identities may read or change protected records.\nRecord the evidence needed to verify that decision."
+          "text": "Document which identities may read or change protected records.\nRecord the evidence needed to verify that decision.",
+          "severity": "HIGH",
+          "evidence_status": "NON LIQUET"
         }
       ]
     },

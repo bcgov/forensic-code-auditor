@@ -1,6 +1,7 @@
 """Render an offline assessment from a validated schema-v2 report."""
 import argparse
 import base64
+from collections import Counter
 import json
 import re
 from html import escape
@@ -297,11 +298,39 @@ def render_views(presentation, findings):
 def render(report, *, title="Security assessment", design_assets=None, presentation=None):
     if report["schema_version"] != 2:
         raise ValueError("Expected schema version 2")
+    if presentation:
+        consistency_errors = validate_presentation_consistency(presentation, report["findings"])
+        if consistency_errors:
+            raise ValueError("; ".join(consistency_errors))
     summaries = risk_summary_map(presentation)
     nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
+    counts = Counter(finding["evidence_status"] for finding in report["findings"])
+    count_data = json.dumps({
+        "total": len(report["findings"]),
+        **{status: counts[status] for status in (*ACTIVE, "REFUTED")},
+    }, separators=(",", ":")).replace("<", "\\u003c")
+    snapshot = report.get("source_snapshot", {})
+    handling = report.get("handling", {})
+    metadata = []
+    if handling:
+        metadata.append(
+            '<span class="status-pill">Handling: '
+            + escape(handling.get("marking", ""))
+            + ' — '
+            + escape(handling.get("distribution", ""))
+            + '</span>'
+        )
+    if snapshot:
+        metadata.append(
+            '<span class="status-pill">Source snapshot: '
+            + escape(snapshot.get("id", ""))
+            + '</span>'
+        )
     return template("page.html", title=escape(title), **design_theme(design_assets),
                     assurance=escape(report["assurance"]),
                     conclusion=escape(report["conclusion"]),
+                    metadata="".join(metadata),
+                    count_data=count_data,
                     nav=nav,
                     kpis=render_kpis(report["findings"]),
                     dashboard=heatmap(report["findings"]),
@@ -309,6 +338,17 @@ def render(report, *, title="Security assessment", design_assets=None, presentat
                     narrative_panels=narrative_panels,
                     filters=render_filters(report["findings"]),
                     details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>")
+
+
+def validate_presentation_consistency(presentation, findings):
+    from validate_assessment import validate_presentation
+
+    errors = validate_presentation(
+        presentation,
+        {"findings": findings},
+        check_risk_coverage=False,
+    )
+    return errors
 
 
 def main():

@@ -148,3 +148,13 @@ access denial, timeouts, required-control coverage profiles (`control_coverage`)
 overwrite evidence. These tests do not establish live GitHub configuration, cloud access or resistance
 to prompt injection. Use [GitHub scanner security](references/github-ai-scanner-security.md) for
 collection scope and limits.
+Assessment reconciliation/render acceptance:
+
+```bash
+python3 -m unittest discover -s tests -p "test_reconcile_report.py" -v
+python3 -m unittest discover -s tests -p "test_validate_assessment.py" -v
+```
+
+Use `scripts/validate_assessment.py` as the final delivery gate when an HTML assessment is
+produced. `validate_report.py` proves artifact structure and integrity; it does not prove
+presentation-to-report consistency.

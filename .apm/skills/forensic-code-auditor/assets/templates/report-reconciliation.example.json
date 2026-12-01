@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "remove_finding_ids": ["F-1"],
+  "upsert_findings": [
+    {"id": "F-1a", "operation_id": "operation.a"},
+    {"id": "F-1b", "operation_id": "operation.b"}
+  ],
+  "remove_operation_ids": ["operation.old"],
+  "upsert_operations": [
+    {"id": "operation.a", "class": "policy"},
+    {"id": "operation.b", "class": "policy"}
+  ],
+  "scope_operation_ids": {
+    "direct_db_access": ["operation.a", "operation.b"]
+  },
+  "report": {
+    "source_snapshot": {
+      "id": "commit-abc123",
+      "description": "Reviewed source snapshot"
+    },
+    "handling": {
+      "marking": "INTERNAL",
+      "distribution": "Security and DBA team"
+    }
+  }
+}

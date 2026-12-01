@@ -50,6 +50,28 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "severity": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "MEDIUM",
+                    "LOW"
+                  ]
+                },
+                "evidence_status": {
+                  "enum": [
+                    "CONFIRMED",
+                    "SUSPECTED",
+                    "NON LIQUET",
+                    "REFUTED"
+                  ]
+                },
+                "question_status": {
+                  "enum": [
+                    "open",
+                    "answered"
+                  ]
                 }
               }
             }
