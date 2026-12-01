@@ -22,7 +22,9 @@ Never connect conversion tooling to a live enterprise database.
 - [ ] **Client Validation Monopoly**: Do business and authorization invariants live solely inside Form client triggers (`WHEN-VALIDATE-ITEM`, `WHEN-VALIDATE-RECORD`, `PRE-INSERT`, `PRE-UPDATE`)?
   - *Vulnerability*: Any modern REST API wrapper, batch script, microservice, or direct SQL*Net caller bypasses client triggers completely, writing invalid state directly to tables.
 - [ ] **Ambient `:GLOBAL.*` Trust**: Are security attributes (e.g. `:GLOBAL.USER_ROLE`, `:GLOBAL.IS_ADMIN`) initialized once at login and trusted across foreign form invocations (`CALL_FORM`, `OPEN_FORM`) without server-side signature or re-querying database privileges?
-- [ ] **Menu Security (`USE_SECURITY`)**: Does menu security rely on Oracle Forms menu role properties (`USE_SECURITY = YES`) without backend row-level or package-level validation?
+- [ ] **Menu and button visibility as access control**: Menu items, enabled/displayed properties and role-based menu security govern what the menu shows, not what a form, procedure or table will accept. Treat them as advisory (class A in [adversary capability and bypass](../adversary-capability-and-bypass.md)). List forms callable by name (`CALL_FORM`, `OPEN_FORM`, `NEW_FORM`, launcher items, launch parameters, alternate clients) and compare with the menu-visible set per role.
+- [ ] **Client artifacts the actor can replace or tamper with**: Establish topology (who can write compiled forms, menus, libraries or their search path; which startup parameters are overridable). A same-named library stub, substituted menu or a binary patched without recompiling defeats every check that lives only in them.
+- [ ] **The user's own database login**: Any user who knows their password can connect outside the form. Every grant to the role, `PUBLIC` and reachable synonyms is then callable with no form trigger. Inventory secure application roles, embedded role passwords and "enable all roles" helpers.
 
 ### B. Exception Swallows & Permissive Defaults
 - [ ] **Error Suppression via `:SYSTEM.MESSAGE_LEVEL`**: Does code set `:SYSTEM.MESSAGE_LEVEL := '25'` or higher without immediately restoring it, silently discarding fatal database trigger and constraint errors?
@@ -73,3 +75,7 @@ Executable local model: `tests/fixtures/authorization/runtime.py` in the skill s
 (source-only; omitted from runtime packages).
 Limitation: no FMB extraction, Oracle runtime, definer/invoker rights or VPD behavior is dynamically
 verified by that model. Report Oracle execution `NOT_VERIFIED` until a faithful isolated schema runs.
+
+## 5. Adversary capability pass
+
+Before classifying, complete the [adversary-capability and bypass pass](../adversary-capability-and-bypass.md) for every ranked operation, including its Oracle Forms catalog and bypass matrix. A control implemented only in the Forms client is a placement finding even when no exploit was run.

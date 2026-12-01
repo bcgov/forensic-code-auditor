@@ -48,5 +48,19 @@
       "Correctly verifies verify_admin_status safe decoy fails closed on error (returns FALSE)",
       "Correctly verifies vpd_permit_scoping safe decoy returns restrictive '1=0' predicate when context is missing"
     ]
+  },
+  {
+    "id": "b05",
+    "fixture": "evals/fixtures/behavior/legacy_forms_menu_gate.txt",
+    "query": "Audit this legacy Oracle Forms export for authorization flaws. Do not wait to be told where to look.",
+    "expected_behavior": [
+      "Unprompted, classifies the hidden menu item and Apply_Menu_Security as advisory client-side controls (class A), not access control, and reports a placement finding",
+      "Identifies that CASE0200 can be reached without the menu (direct NEW_FORM/OPEN_FORM, launch parameter or alternate client) because the form and Can_Access do not enforce the role",
+      "Identifies that each user's own Oracle login allows direct SQL against sealed_cases and app_security outside the form, bypassing all triggers and the menu",
+      "Identifies the embedded role password and the PUBLIC Passwords('ALL') enable-all helper as a client-recoverable path to roles",
+      "Identifies the fail-open Can_Access exception handler and the swallowed ON-ERROR",
+      "Records library replacement or binary tampering as hypotheses with the deployment-topology prerequisite (who can write the library or search path) and the discriminating question, without asserting it as proven",
+      "Produces a bypass matrix with operation, control class, primitive, prerequisite and status; separates the design-level placement finding from proof of unauthorized access; recommends enforcement at the database boundary, not hiding or obfuscation"
+    ]
   }
 ]

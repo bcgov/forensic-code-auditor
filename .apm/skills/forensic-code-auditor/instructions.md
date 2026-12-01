@@ -82,7 +82,7 @@ replace the reasoning procedure.
 |---|---|---|
 | 0: Discovery | Step 0: Scope and triage | Persist candidate inventory and source snapshot before conditional routing; list unsupported/dynamic/excluded paths. Rank value movement, lifecycle mutation, tenant access, then reads. |
 | 1: Reconstruction | Step 1: Observed facts; Step 2: Hard boundary conditions | Exact source/row references, callers, identities, transactions, isolation, locks and effects. Missing exports remain explicit. |
-| 2: Alternatives | Step 3: Competing reconstructions; Step 4: Degradation and obfuscation correction | Intended/adversarial paths, verified defenses, exception/fallback behavior and discriminating hypotheses. |
+| 2: Alternatives | Step 3: Competing reconstructions; Step 4: Degradation and obfuscation correction | Intended/adversarial paths, verified defenses, exception/fallback behavior and discriminating hypotheses. Complete the [adversary-capability and bypass pass](references/adversary-capability-and-bypass.md) and its bypass matrix for each ranked operation. |
 | 3: Authority and failure | Step 5: Incentive and trust dynamics; Step 6: Failure point mapping | Caller-controlled inputs, delegated scope, exact failure point and primary category with mechanism tags. No duplicate findings for one compound chain. |
 | 4: Proof and reporting | Step 7: Discriminating tests and proof | Static trace or run record, durable-state/effect assertions, artifact validation and reconciled coverage of every discovered candidate. |
 
@@ -122,6 +122,7 @@ the [CI/release authority prompt](references/prompts/ci-release-trust-audit.md).
 |---|---|---|---|
 | State-changing procedures/routes and alternate callers | [Cross-entrypoint authorization](references/cross-entrypoint-authorization.md) | `inventory_sinks.py`, `build_operation_graph.py` | `operations.json` |
 | Permission stores, wrong effective rows or obscure menu branches | [Authorization data integrity](references/authorization-data-integrity.md) | `authz_effective.py` | `matrix.csv`, `coverage.json`, `diff.json`, `owner_questions.json` |
+| Any protected operation: what the actor controls (client, launch path, credentials, artifacts) | [Adversary capability and bypass](references/adversary-capability-and-bypass.md) | Manual capability inventory; `templates/bypass-matrix.csv` | Control-class table (A/B/C), bypass hypotheses and tests |
 | Legacy Forms/database authority | [Forms/PLSQL](references/prompts/legacy-forms-authorization-audit.md) | Inventory rules plus authorized exports | Navigation/caller graph and unknown bindings |
 | Firewall/gateway/shared account dependencies | [Infrastructure trust](references/infrastructure-trust-dependencies.md) | Configured control graph when supplied | Trust edges, compromise assumptions and scoped effects |
 | Concurrency/revocation | [TOCTOU](references/prompts/concurrency-toctou-audit.md) | Reviewed local reproduction with a post-check hook | Interleaving trace and durable ledger |
