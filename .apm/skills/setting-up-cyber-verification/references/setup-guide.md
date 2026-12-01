@@ -68,6 +68,22 @@ curl -s https://api.anthropic.com/v1/messages \
 A 401 means the key/SSO is wrong or not workspace-scoped; a 404 on the model
 means the request is not hitting the grant's workspace.
 
+## Reading `/status` (which credential is this session using?)
+Run `/status` in each Claude Code session. Fields that matter:
+
+| Field | Meaning |
+|---|---|
+| `Login method: Claude Pro account` | Subscription billing, no Defense Access, claude.ai connectors available |
+| `API key: ANTHROPIC_API_KEY` + `Auth token: claude.ai · not in use` | API billing on the key's workspace (CVP) |
+| `cwd` | Folder the session was started in; it cannot be changed, restart from the right folder |
+| `Session kind: background job · attached` | Job may keep running after the terminal closes; stop it from the agents view |
+
+- `cvp` only sets `ANTHROPIC_API_KEY` in that one shell; start `claude` from it, then approve "Use custom API key" once in `/config`.
+- A session started without `cvp` has no key and stays on the Pro login.
+- Every request from a key session (including background jobs and `claude -p`) bills the key's workspace, so do not point it at unrelated projects.
+- "Both claude.ai and ANTHROPIC_API_KEY set" warning is safe to ignore; the key wins and claude.ai connectors are disabled in that session.
+- Console > Spending & usage for the workspace is the authoritative check.
+
 ## Troubleshooting
 | Symptom | Fix |
 |---|---|

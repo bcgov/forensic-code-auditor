@@ -42,6 +42,13 @@ Only authored source belongs in `.apm/`; make changes there and install through 
 The former skill/package name was `code-logic-auditor`. See the migration instructions in
 [INSTALL.md](INSTALL.md). Existing CodeQL pack names and original query IDs remain stable for consumers.
 
+## Cyber Verification Program (optional)
+
+To run audits through an Anthropic Defense Access workspace (separate API billing),
+see `.apm/skills/setting-up-cyber-verification/references/setup-guide.md`. It covers
+workspace and key setup, the `cvp` shell switch, and how to confirm which credential a
+Claude Code session uses via `/status`. Keys and account IDs stay out of the repo.
+
 ## Acknowledgments
 
 The data-lifecycle, resource-budget, messaging and local-authority procedures, incremental revalidation
