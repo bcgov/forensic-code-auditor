@@ -24,6 +24,12 @@ Standalone forensic code logic and invariant auditing skill distributed through 
    `temp/` or `evidence/`. Runtime downloads, installed tools and private recovery bundles are not public assets.
 8. Crow and Raven may be optional local tools/targets; do not add them as package dependencies.
 9. Do not claim a tool compiled, a test executed or detection improved without actual recorded results.
+10. Pro login first: do planning, editing and all heavy lifting in the normal subscription session. Never
+    export `ANTHROPIC_API_KEY` or run `cvp` in an agent shell. Use the Cyber Verification Program (CVP) API key
+    only for scoped Defense Access jobs through `setting-up-cyber-verification`'s `headless` command (capped,
+    read-only, output in ignored `evidence/`). API-key runs are pay-per-token: never raise caps, add tools,
+    use `--allow-over-cap` or chain unattended runs without an explicit human instruction, and remind the
+    user to check workspace spend after each run. Keys and account IDs never go in tracked files.
 
 ## Global APM hooks and upstream repairs
 
