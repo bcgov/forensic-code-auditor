@@ -1,5 +1,9 @@
 # CVP Setup Guide
 
+## Contents
+
+- Steps • Key handling • Verify • Cost caution • Hard caps • Headless workflow • Reading /status • Troubleshooting
+
 Generic, shareable steps for using Anthropic's Cyber Verification Program
 (Defense Access) with this project. **No account identifiers or secrets belong
 in this file.** Account-specific values live in `docs/private/` (gitignored).

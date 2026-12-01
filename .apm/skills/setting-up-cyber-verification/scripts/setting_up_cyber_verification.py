@@ -28,6 +28,7 @@ cvp() {
   fi
   export ANTHROPIC_API_KEY="$CVP_ANTHROPIC_API_KEY"
   echo "CVP key active in this shell (workspace ${CVP_WORKSPACE_ID:-unset})"
+  echo "WARNING: everything in this shell now bills per token with NO caps. Prefer the capped 'headless' command; run cvp-off when done." >&2
 }
 cvp-off() { unset ANTHROPIC_API_KEY; echo "CVP key cleared"; }
 '''
@@ -40,6 +41,7 @@ function cvp {
   if (-not $env:CVP_ANTHROPIC_API_KEY) { Write-Error "CVP_ANTHROPIC_API_KEY is empty"; return }
   $env:ANTHROPIC_API_KEY = $env:CVP_ANTHROPIC_API_KEY
   Write-Host "CVP key active in this shell (workspace $env:CVP_WORKSPACE_ID)"
+  Write-Warning "Everything in this shell now bills per token with NO caps. Prefer the capped headless command; run cvp-off when done."
 }
 function cvp-off { Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue; Write-Host "CVP key cleared" }
 '''

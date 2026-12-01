@@ -48,6 +48,8 @@ To run audits through an Anthropic Defense Access workspace (separate API billin
 see `.apm/skills/setting-up-cyber-verification/references/setup-guide.md`. It covers
 workspace and key setup, the `cvp` shell switch, and how to confirm which credential a
 Claude Code session uses via `/status`. Keys and account IDs stay out of the repo.
+**Do not run `cvp` + `claude` directly** (uncapped, pay-per-token); use the capped
+`headless` command from a Pro session instead.
 **Cost caution:** sessions on the API key are billed per token on top of any Pro/Max
 subscription; Pro-login sessions are not. Check `/status` before long audits.
 

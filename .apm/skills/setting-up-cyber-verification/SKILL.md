@@ -14,7 +14,8 @@ description: "Sets up Anthropic Cyber Verification Program (Defense Access) acce
 1. **Never** ask for, paste, print, log or commit an API key. The script reads keys only from the environment and reports `set`/`empty`.
 2. Account values (org ID, workspace ID, expiry, status notes) go in gitignored `docs/private/`, never in committed files.
 3. The key lives in the user's shell config (`~/.zshrc`, Windows user env vars), not in the repo. Use the opt-in `cvp` function so the key does not override subscription login in every shell.
-4. Console steps (workspace, grant toggle, key creation) are done by the user; the agent cannot run `cvp` for them because it changes only their own shell.
+4. Do not recommend `cvp` + `claude` directly as the normal path; it is uncapped pay-per-token. Point users to `headless` first and warn about cost if they insist.
+5. Console steps (workspace, grant toggle, key creation) are done by the user; the agent cannot run `cvp` for them because it changes only their own shell.
 
 ## Operating model (recommended)
 
