@@ -1,6 +1,7 @@
 # Project instructions: Forensic Code Auditor
 
-Standalone forensic code logic and invariant auditing skill distributed through APM.
+Standalone forensic code logic and invariant auditing skill, plus a Cyber Verification Program setup
+skill, distributed through APM.
 
 ## Navigation
 
@@ -8,6 +9,7 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 - [Installation and migration](INSTALL.md)
 - [Canonical skill source](.apm/skills/forensic-code-auditor/SKILL.md)
 - [Tests and limits](.apm/skills/forensic-code-auditor/TESTING.md)
+- [CVP setup skill](.apm/skills/setting-up-cyber-verification/SKILL.md) (unrelated to audit logic; keys/account IDs never go in tracked files)
 
 ## Invariants
 
@@ -30,6 +32,11 @@ Standalone forensic code logic and invariant auditing skill distributed through 
     read-only, output in ignored `evidence/`). API-key runs are pay-per-token: never raise caps, add tools,
     use `--allow-over-cap` or chain unattended runs without an explicit human instruction, and remind the
     user to check workspace spend after each run. Keys and account IDs never go in tracked files.
+11. Reconstructing the developer's intended path is not enough. Complete the
+    [adversary-capability and bypass pass](.apm/skills/forensic-code-auditor/references/adversary-capability-and-bypass.md)
+    for every ranked operation: a control implemented only in a layer the actor controls (client UI, launch
+    config, a client-held artifact) is advisory, not enforcement, regardless of confidence in the developer's
+    own path. `VERIFIED_SCOPE` on a `value`/`lifecycle`/`policy` operation is structurally refused without it.
 
 ## Global APM hooks and upstream repairs
 

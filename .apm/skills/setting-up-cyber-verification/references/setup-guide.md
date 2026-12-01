@@ -2,15 +2,15 @@
 
 ## Contents
 
-- Steps • Key handling • Verify • Cost caution • Hard caps • Headless workflow • Reading /status • Troubleshooting
+- [Why](#why) • [Steps](#steps) • [Key handling](#key-handling) • [Verify](#verify) •
+  [Hard caps for API-billed runs](#hard-caps-for-api-billed-runs) •
+  [Recommended workflow](#recommended-workflow-pro-session-orchestrates-cvp-runs-headless) •
+  [Reading /status](#reading-status-which-credential-is-this-session-using) •
+  [Troubleshooting](#troubleshooting) • [Containment](#containment)
 
 Generic, shareable steps for using Anthropic's Cyber Verification Program
 (Defense Access) with this project. **No account identifiers or secrets belong
 in this file.** Account-specific values live in `docs/private/` (gitignored).
-
-## Contents
-
-- Steps • Key handling • Verify • Cost caution • Hard caps • Reading /status • Troubleshooting • Containment
 
 ## Why
 Defense Access lets approved orgs run security work (vulnerability triage,

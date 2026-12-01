@@ -1,8 +1,13 @@
 # Forensic Code Auditor
 
-`forensic-code-auditor` is a standalone APM skill for auditing business logic, state transitions,
+`forensic-code-auditor` is a standalone APM package for auditing business logic, state transitions,
 authorization data, concurrency, tenant isolation and distributed side effects. It supports modern
-applications and legacy Oracle Forms/PL/SQL, Java, .NET and PHP systems.
+applications and legacy Oracle Forms/PL/SQL, Java, .NET and PHP systems. The audit does not stop at
+reconstructing the developer's intended path: an [adversary-capability and bypass
+pass](.apm/skills/forensic-code-auditor/references/adversary-capability-and-bypass.md) asks what an
+actor who controls their own client, launch path and credentials can instead do, and a control
+implemented only in that layer is advisory, not enforcement. The package also ships a second, unrelated
+skill for Anthropic Cyber Verification Program setup (see below).
 
 The auditor starts with state-changing operations, traces their callers and policy sources, and
 separates confirmed findings from unresolved evidence. The hardening adds an offline effective-authority engine, bounded operation graph, artifact-aware schema-v2 validator and actual reproduction records. Correct authorization code can still consume
@@ -30,7 +35,8 @@ Those tools can be installed separately without becoming part of this package.
   scripts/                        # Validators, isolated demo and rule harnesses
   tests/                          # Synthetic local acceptance cases
   evals/                          # Existing routing and behavioral evaluation cases
-apm.yml                           # Standalone package manifest
+.apm/skills/setting-up-cyber-verification/  # Optional CVP setup; unrelated to audit logic
+apm.yml                           # Package manifest; includes both skills
 ```
 
 See [CHANGELOG-hardening.md](CHANGELOG-hardening.md) for actual tests, migrations and remaining limits.

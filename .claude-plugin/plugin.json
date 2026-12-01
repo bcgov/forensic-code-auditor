@@ -1,0 +1,15 @@
+{
+  "name": "forensic-code-auditor",
+  "version": "3.5.0",
+  "description": "Forensic code logic and invariant auditor for business-logic flaws, FSM transition bypasses, TOCTOU races, multi-tenant isolation leaks, and perimeter authorization collapse across enterprise legacy and modern stacks. Ships a second skill for Anthropic Cyber Verification Program setup.",
+  "author": {
+    "name": "Richard Fremmerlid"
+  },
+  "license": "MIT",
+  "keywords": [
+    "forensic-code-auditor",
+    "security-audit",
+    "authorization",
+    "oracle-forms"
+  ]
+}
