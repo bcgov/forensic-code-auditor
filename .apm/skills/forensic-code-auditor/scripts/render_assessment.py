@@ -125,6 +125,76 @@ def validate_presentation(presentation):
         raise ValueError(f"{error.json_path}: {error.message}")
 
 
+def threat_vector_badges(entry):
+    """Render explicit state, confidence and impact dimensions without conflating them."""
+    status = entry["status"]
+    status_class = (
+        "b-vector-hypothesis"
+        if status == "HYPOTHESIS - NOT TESTED"
+        else "b-vector-confirmed"
+        if status == "CONFIRMED MECHANISM"
+        else "b-status"
+    )
+    severity = entry["current_severity"]
+    potential = entry["potential_severity"]
+    return "".join([
+        f'<span class="badge {status_class}">{escape(status)}</span>',
+        f'<span class="badge b-status">Evidence confidence: {escape(entry["evidence_confidence"])}</span>',
+        (
+            f'<span class="badge b-{severity.lower()}">Current severity: {escape(severity)}</span>'
+            if severity != "NOT RATED"
+            else '<span class="badge b-status">Current severity: NOT RATED</span>'
+        ),
+        (
+            f'<span class="badge b-{potential.lower()}">Potential severity: {escape(potential)}</span>'
+            if potential != "NOT RATED"
+            else '<span class="badge b-status">Potential severity: NOT RATED</span>'
+        ),
+    ])
+
+
+def render_threat_vector(entry):
+    """Render a structured threat hypothesis without presenting it as a finding."""
+    links = " ".join(
+        f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
+        for ident in entry.get("findings", [])
+    )
+    intro = "".join(
+        f"<p>{escape(line)}</p>"
+        for line in entry["text"].splitlines()
+        if line
+    )
+    scalar_fields = (
+        "established",
+        "unresolved",
+        "potential_consequence",
+        "prerequisites",
+        "security_boundary",
+        "evidence_required",
+        "validation_approach",
+        "confirms",
+        "refutes",
+    )
+    values = {field: escape(entry[field]) for field in scalar_fields}
+    return template(
+        "threat-vector-entry.html",
+        vector_id=escape(entry["vector_id"]),
+        status=escape(entry["status"]),
+        current_severity=escape(entry["current_severity"]),
+        potential_severity=escape(entry["potential_severity"]),
+        badges=threat_vector_badges(entry),
+        heading=escape(entry["heading"]),
+        intro=intro,
+        links=(
+            '<p class="threat-vector-links"><strong>Related findings</strong> '
+            f"{links}</p>"
+            if links
+            else '<p class="threat-vector-links"><strong>Related findings:</strong> none yet</p>'
+        ),
+        **values,
+    )
+
+
 def combine_reports(reports):
     """Build a display view of separately validated reports with the same verdict."""
     primary, *additional = reports
@@ -161,6 +231,9 @@ def render_presentation(presentation, findings):
             if unknown:
                 raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
             links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+            if section.get("purpose") == "threat_vectors":
+                entries.append(render_threat_vector(entry))
+                continue
             paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
             entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
                                     paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
@@ -286,6 +359,9 @@ def render_views(presentation, findings):
                             + '</div>'
                         )
                 links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+                if section.get("purpose") == "threat_vectors":
+                    entries.append(render_threat_vector(entry))
+                    continue
                 paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
                 entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
                                         severity=escape(max_sev), badge=badge_html,

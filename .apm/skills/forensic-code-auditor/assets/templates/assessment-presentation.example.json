@@ -25,6 +25,33 @@
           ]
         }
       ]
+    },
+    {
+      "heading": "Threat vectors and validation priorities",
+      "purpose": "threat_vectors",
+      "entries": [
+        {
+          "vector_id": "TV-1",
+          "heading": "Direct operation path outside the trusted client",
+          "text": "A valid account can reach the operation without using the approved UI.",
+          "status": "PARTIALLY DEMONSTRATED",
+          "evidence_confidence": "MEDIUM",
+          "current_severity": "HIGH",
+          "potential_severity": "CRITICAL",
+          "established": "A direct client completed the reviewed bootstrap or call.",
+          "unresolved": "The effective record/action reach and independent database controls.",
+          "potential_consequence": "A user could perform an operation intended to remain behind an approved application path.",
+          "prerequisites": "Valid credentials and access to the database endpoint and operation.",
+          "security_boundary": "Independent authorization at the protected operation.",
+          "evidence_required": "Effective grants, policy provenance and a paired allow/deny capability matrix.",
+          "validation_approach": "Use approved read-only metadata and synthetic or non-destructive cases first.",
+          "confirms": "A specific unauthorized record/action succeeds outside the approved path.",
+          "refutes": "Oracle independently denies the same case at the protected operation.",
+          "findings": [
+            "F-1"
+          ]
+        }
+      ]
     }
   ]
 }
