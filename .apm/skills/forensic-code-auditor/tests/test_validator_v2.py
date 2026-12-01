@@ -189,11 +189,11 @@ class ValidatorV2Tests(unittest.TestCase):
     def test_owner_verification_cannot_remain_not_verified(self):
         f = finding(self.root)
         f['verification'] = 'NOT_VERIFIED'
-        f['proof'].append(write_ref(
+        f['observation_record'] = write_ref(
             self.root,
             'owner-verification-2026-11-30.md',
             '# Owner verification\nThe direct session retained the roles.\n',
-        ))
+        )
         self.report['findings'] = [f]
         self.report['conclusion'] = 'FINDINGS_REPORTED'
         self.assertTrue(any('owner verification cannot remain NOT_VERIFIED' in e for e in self.check()))
