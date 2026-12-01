@@ -151,7 +151,9 @@ def cmd_headless(a):
     if (a.max_turns > HARD_MAX_TURNS or a.max_budget_usd > HARD_MAX_USD) and not a.allow_over_cap:
         print(f"FAIL: caps above {HARD_MAX_TURNS} turns / ${HARD_MAX_USD} need --allow-over-cap "
               "(human decision)"); return 2
-    out = pathlib.Path(a.out or f"evidence/cvp-runs/{dt.datetime.now():%Y%m%d-%H%M%S}.md")
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    base = pathlib.Path(top or ".")
+    out = pathlib.Path(a.out) if a.out else base / "evidence" / "cvp-runs" / f"{dt.datetime.now():%Y%m%d-%H%M%S}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     tools = a.allowed_tools or READ_ONLY_TOOLS
     cmd = ["claude", "-p", a.prompt, "--max-turns", str(a.max_turns),

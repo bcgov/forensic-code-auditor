@@ -47,3 +47,6 @@ __pycache__/
 # Private account-specific setup notes (org IDs, workspace IDs, key handling)
 /docs/private/
 *.local.md
+
+# CVP headless run outputs, any depth
+evidence/cvp-runs/
