@@ -16,6 +16,17 @@ description: "Sets up Anthropic Cyber Verification Program (Defense Access) acce
 3. The key lives in the user's shell config (`~/.zshrc`, Windows user env vars), not in the repo. Use the opt-in `cvp` function so the key does not override subscription login in every shell.
 4. Console steps (workspace, grant toggle, key creation) are done by the user; the agent cannot run `cvp` for them because it changes only their own shell.
 
+## Operating model (recommended)
+
+The user works in a normal **Pro-login** session. The agent in that session runs any CVP
+(Defense Access) work only through `headless`, never by exporting the key or running `cvp`:
+
+1. The key stays in `~/.zshrc` as `CVP_ANTHROPIC_API_KEY`; `headless` passes it to one child process only.
+2. Each run is capped (default 10 turns, $1; hard ceiling 25 turns, $5) and read-only (`Read Grep Glob`).
+3. The agent must **not**: use `--allow-over-cap`, widen `--allowed-tools`, raise caps, use `--dangerously-skip-permissions`, export `ANTHROPIC_API_KEY`, or chain unattended runs. Those need an explicit human instruction per run.
+4. Full output goes to gitignored `evidence/cvp-runs/`; the agent relays a short summary and the file path, not the whole output.
+5. After every run the agent reminds the user to check Console > Settings > Workspaces > `security-testing` (This month) and Spending & usage, and reports the key-expiry note.
+
 ## Quick start
 
 ```bash

@@ -91,6 +91,14 @@ it. Layer these:
   broad powers and may be unavailable on individual orgs, so this skill does not call it.
   Check the dashboard manually instead.
 
+## Recommended workflow: Pro session orchestrates, CVP runs headless
+Work interactively on your Pro login. Ask the Pro session to run CVP jobs through
+`headless`: it injects the CVP key into a single child process (no `cvp`, no exported key),
+enforces turn and dollar caps with hard ceilings, restricts tools to read-only, saves output
+to `evidence/cvp-runs/`, and ends with a spend-check reminder. Raising caps or adding
+write/shell tools requires you to say so explicitly for that run. Trade-off: the Pro
+session sees the run's short summary, so keep sensitive detail in the saved output file.
+
 ## Reading `/status` (which credential is this session using?)
 
 > **Cost caution.** A Claude Pro/Max subscription has a flat fee, so sessions on the

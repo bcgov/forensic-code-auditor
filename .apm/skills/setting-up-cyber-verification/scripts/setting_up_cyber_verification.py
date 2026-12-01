@@ -136,20 +136,37 @@ def cmd_cli(_):
     return r.returncode
 
 
+HARD_MAX_TURNS, HARD_MAX_USD = 25, 5.0
+READ_ONLY_TOOLS = ["Read", "Grep", "Glob"]
+
+
 def cmd_headless(a):
-    import shutil, subprocess
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("FAIL: ANTHROPIC_API_KEY empty; run `cvp` first"); return 2
+    """Run one capped, read-only `claude -p` job on the CVP key; never exports the key."""
+    import shutil, subprocess, pathlib
+    key = os.environ.get(KEY)
+    if not key:
+        print(f"FAIL: {KEY} empty (set it in ~/.zshrc; `cvp` is not needed)"); return 2
     if not shutil.which("claude"):
         print("FAIL: claude CLI not on PATH"); return 2
+    if (a.max_turns > HARD_MAX_TURNS or a.max_budget_usd > HARD_MAX_USD) and not a.allow_over_cap:
+        print(f"FAIL: caps above {HARD_MAX_TURNS} turns / ${HARD_MAX_USD} need --allow-over-cap "
+              "(human decision)"); return 2
+    out = pathlib.Path(a.out or f"evidence/cvp-runs/{dt.datetime.now():%Y%m%d-%H%M%S}.md")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tools = a.allowed_tools or READ_ONLY_TOOLS
     cmd = ["claude", "-p", a.prompt, "--max-turns", str(a.max_turns),
-           "--max-budget-usd", str(a.max_budget_usd)]
-    print(f"Running with caps: {a.max_turns} turns, ${a.max_budget_usd} (API-billed to the key's workspace)")
-    rc = subprocess.run(cmd).returncode
+           "--max-budget-usd", str(a.max_budget_usd), "--allowedTools", *tools]
+    # Key lives only in the child's environment; the calling (Pro) session is untouched.
+    env = dict(os.environ, ANTHROPIC_API_KEY=key)
+    print(f"CVP run: <= {a.max_turns} turns, <= ${a.max_budget_usd}, tools={','.join(tools)}")
+    r = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    out.write_text(r.stdout or r.stderr)
+    print(f"exit={r.returncode}; full output saved to {out} (gitignored /evidence/)")
+    print("summary:", (r.stdout or r.stderr).strip()[:300].replace("\n", " "))
     print("\nREMINDER: check Console > Settings > Workspaces > security-testing (This month) "
-          "and Spending & usage now. Budget cap is client-side and checked between turns.")
+          "and Spending & usage now. The budget cap is client-side, checked between turns.")
     print(expiry_note())
-    return rc
+    return r.returncode
 
 
 def main():
@@ -163,10 +180,13 @@ def main():
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(f=cmd_setup)
     sub.add_parser("cli", help="tiny claude -p call using the key (run cvp first)").set_defaults(f=cmd_cli)
-    h = sub.add_parser("headless", help="capped `claude -p` run (needs cvp); reminds you to check spend")
+    h = sub.add_parser("headless", help="capped read-only `claude -p` job on the CVP key (no cvp needed)")
     h.add_argument("prompt")
     h.add_argument("--max-turns", type=int, default=10)
     h.add_argument("--max-budget-usd", type=float, default=1.0)
+    h.add_argument("--allowed-tools", nargs="+", help="default: Read Grep Glob (read-only)")
+    h.add_argument("--out", help="output file (default evidence/cvp-runs/<timestamp>.md)")
+    h.add_argument("--allow-over-cap", action="store_true", help="human-approved: exceed hard caps")
     h.set_defaults(f=cmd_headless)
     sub.add_parser("verify", help="one tiny API call; prints status only").set_defaults(f=cmd_verify)
     a = p.parse_args()
