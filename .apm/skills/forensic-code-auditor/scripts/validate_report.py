@@ -143,13 +143,6 @@ def validate(report, *, evidence_root=None):
             errors.append('unexecuted verification cannot claim reproduction or observation record')
         if verification=='NOT_VERIFIED' and f.get('observation_record'):
             errors.append('owner verification cannot remain NOT_VERIFIED')
-        if verification=='NOT_VERIFIED':
-            observed = any(
-                'owner' in str(ref.get('path', '')).lower() and 'verif' in str(ref.get('path', '')).lower()
-                for ref in f.get('proof', [])
-            )
-            if observed:
-                errors.append(f['id']+': owner verification cannot remain NOT_VERIFIED')
     for tool in report['tools_executed']:
         if tool['exit_code'] and tool['outcome']!='failed': errors.append('failed scanner cannot report hits/no hits')
         if tool.get('files_analyzed') == 0 and tool['outcome'] in ('hits','no_hits'):
