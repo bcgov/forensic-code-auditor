@@ -69,6 +69,15 @@ A 401 means the key/SSO is wrong or not workspace-scoped; a 404 on the model
 means the request is not hitting the grant's workspace.
 
 ## Reading `/status` (which credential is this session using?)
+
+> **Cost caution.** A Claude Pro/Max subscription has a flat fee, so sessions on the
+> Pro login add no per-request charge. A session on the CVP API key is **pay-per-token**
+> and is billed to the Console organization on top of any subscription. It is easy to
+> forget which mode a terminal is in, especially with `claude -p`, background jobs and
+> long agentic audits that read many files. Before a long run: check `/status`, set a
+> spend limit on the `security-testing` workspace in the Console, watch Spending & usage,
+> and run `cvp-off` (or close the terminal) when finished.
+
 Run `/status` in each Claude Code session. Fields that matter:
 
 | Field | Meaning |
