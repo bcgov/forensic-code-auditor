@@ -2,6 +2,16 @@
   "evals/fixtures/behavior/billing_service.py|python-django-read-modify-write": [
     17
   ],
+  "evals/fixtures/behavior/legacy_forms_menu_gate.txt|forms-global-security-attribute": [
+    5,
+    23
+  ],
+  "evals/fixtures/behavior/legacy_forms_menu_gate.txt|plsql-auth-function-when-others-allow": [
+    21
+  ],
+  "evals/fixtures/behavior/legacy_forms_menu_gate.txt|plsql-grant-execute": [
+    35
+  ],
   "evals/fixtures/behavior/pkg_security_auth.sql|plsql-auth-function-when-others-allow": [
     7
   ],

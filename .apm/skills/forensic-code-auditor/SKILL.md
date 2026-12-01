@@ -18,7 +18,7 @@ description: >-
 Read [the execution contract](instructions.md), then apply the required [analyst reasoning safeguards](agents/forensic-systems-analyst.md). Preserve
 the four evidence levels, separate verification/assurance/severity, independent policy provenance and safe local reproductions. Scanner hits,
 generated tests and report validity are not proof of vulnerability or safety. Syntax/style, dependency-CVE-only scans and generic walkthroughs are
-outside this skill's scope.
+outside this skill's scope. For every protected operation run the [adversary-capability and bypass pass](references/adversary-capability-and-bypass.md): the actor controls their client, launch path and credentials, so controls only there are advisory.
 
 ## Mandatory discovery before routing
 

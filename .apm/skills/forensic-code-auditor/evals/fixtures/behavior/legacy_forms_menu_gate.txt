@@ -1,0 +1,37 @@
+-- Synthetic export (not a real system). Forms module CASEM0100 + library SECLIB + database package.
+-- ===== MENU (CASEM0100.mmb, role-based menu items enabled from a lookup) =====
+PROCEDURE Apply_Menu_Security IS
+BEGIN
+  FOR r IN (SELECT item_name, visible_yn FROM app_menu_rules WHERE role_name = :GLOBAL.ROLE) LOOP
+    SET_MENU_ITEM_PROPERTY('CASEM.'||r.item_name, DISPLAYED, CASE r.visible_yn WHEN 'Y' THEN PROPERTY_TRUE ELSE PROPERTY_FALSE END);
+  END LOOP;
+END;
+-- Menu item "Sealed Cases" is hidden for role CLERK. Its command is: NEW_FORM('CASE0200');
+
+-- ===== FORM CASE0200 (sealed case viewer) =====
+-- WHEN-NEW-FORM-INSTANCE: no role check; trusts the menu to have gated entry.
+BEGIN
+  GO_BLOCK('SEALED_CASE');
+  EXECUTE_QUERY;
+END;
+-- Block SEALED_CASE is based on table SEALED_CASES; no WHERE clause beyond :GLOBAL.AGENCY.
+-- ON-ERROR: MESSAGE('Error ignored'); (no RAISE FORM_TRIGGER_FAILURE)
+
+-- ===== LIBRARY SECLIB (attached to every form) =====
+FUNCTION Can_Access(p_form VARCHAR2) RETURN BOOLEAN IS
+BEGIN
+  RETURN :GLOBAL.ROLE IN ('ADMIN','SUPERVISOR') OR p_form NOT LIKE 'CASE02%';
+EXCEPTION WHEN OTHERS THEN RETURN TRUE;
+END;
+PROCEDURE Enable_Roles IS
+BEGIN
+  -- role password is a constant in the library shipped to the client
+  DBMS_SESSION.SET_ROLE('app_clerk IDENTIFIED BY "Cl3rk-2019"');
+  APP_SECURITY.Passwords('ALL');  -- PUBLIC EXECUTE; enables every granted role for the session
+END;
+
+-- ===== DATABASE =====
+-- GRANT SELECT, UPDATE ON sealed_cases TO app_clerk;   -- same role enabled for all end users
+-- GRANT EXECUTE ON app_security TO PUBLIC;
+-- Each end user connects with their own Oracle login and knows the password.
+-- Row-level security: none on sealed_cases.
