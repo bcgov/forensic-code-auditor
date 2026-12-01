@@ -91,6 +91,61 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             combine_reports([report, dict(report, assurance="VERIFIED_SCOPE")])
 
+    def test_bypass_matrix_renders_classes_statuses_and_finding_links(self):
+        finding = dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                       verification="STATIC_PROVEN", operation_id="op.view_record")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=[finding],
+                      bypass_matrix=[
+                          dict(operation_id="op.view_record", control="menu item visibility",
+                               control_class="A", actor="authenticated low-priv user",
+                               actor_holds="own <DB> login", primitive="skip",
+                               hypothesis="call the form directly, bypassing the menu",
+                               prerequisite="form performs no server-side check",
+                               status="tested", evidence="confirmed via previewer", finding_id="F-1"),
+                          dict(operation_id="op.view_record", control="database grant",
+                               control_class="C", actor="DBA", actor_holds="schema access",
+                               primitive="direct-call", hypothesis="unrelated hypothesis",
+                               prerequisite="n/a", status="untested", evidence="not yet checked"),
+                      ])
+        page = render(report)
+        self.assertIn("Bypass Matrix", page)
+        self.assertIn('<span class="nav-count">2</span>', page)
+        self.assertIn("op.view_record", page)
+        self.assertIn("menu item visibility", page)
+        self.assertIn("call the form directly, bypassing the menu", page)
+        self.assertIn("confirmed via previewer", page)
+        self.assertIn("&lt;DB&gt;", page)
+        self.assertNotIn("<DB>", page)
+        self.assertIn('class="cls-badge cls-a"', page)
+        self.assertIn('class="cls-badge cls-c"', page)
+        self.assertIn('class="status-badge st-tested"', page)
+        self.assertIn('class="status-badge st-untested"', page)
+        self.assertIn('href="#F-1"', page)
+        self.assertIn("Hypothesis only", page)
+
+    def test_bypass_matrix_absent_or_empty_renders_nothing(self):
+        base = dict(schema_version=2, assurance="PARTIAL", conclusion="NO_FINDINGS_IN_VERIFIED_SCOPE", findings=[])
+        self.assertNotIn("Bypass Matrix", render(base))
+        self.assertNotIn("Bypass Matrix", render(dict(base, bypass_matrix=[])))
+
+    def test_bypass_matrix_rejects_unknown_finding_reference(self):
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="NO_FINDINGS_IN_VERIFIED_SCOPE", findings=[],
+                      bypass_matrix=[dict(operation_id="op.x", control="c", control_class="A", actor="a",
+                                          actor_holds="h", primitive="skip", hypothesis="h", prerequisite="p",
+                                          status="tested", evidence="e", finding_id="missing")])
+        with self.assertRaisesRegex(ValueError, "missing"):
+            render(report)
+
+    def test_bypass_matrix_rejects_unknown_classification(self):
+        from render_assessment import bypass_matrix_table
+
+        base = dict(operation_id="op.x", control="c", actor="a", actor_holds="h", primitive="skip",
+                   hypothesis="h", prerequisite="p", evidence="e")
+        with self.assertRaises(ValueError):
+            bypass_matrix_table([dict(base, control_class="Z", status="tested")], set())
+        with self.assertRaises(ValueError):
+            bypass_matrix_table([dict(base, control_class="A", status="maybe")], set())
+
     def test_filter_controls_and_inline_risk_summary(self):
         findings = [
             dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",

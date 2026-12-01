@@ -33,6 +33,10 @@ def golden(root):
             'scope': {'categories': [{'category': c, 'status': 'verified' if c in ('stored_procedure','policy_store') else 'absent', 'critical': c in ('stored_procedure','policy_store'), 'operation_ids': ['approve'] if c == 'stored_procedure' else [], 'evidence': [source], 'limitations': []} for c in CATEGORIES]},
             'operations': [{'id': 'approve','class': 'lifecycle','status': 'complete','reason': '', 'completion': {k: {'status': 'complete','evidence': [source], 'needed': ''} for k in ITEMS}}],
             'findings': [], 'references_loaded': [], 'tools_executed': [],
+            'bypass_matrix': [{'operation_id': 'approve', 'control': 'client-side gate', 'control_class': 'A',
+                               'actor': 'low-priv user', 'actor_holds': 'own login', 'primitive': 'skip',
+                               'hypothesis': 'call approve directly, bypassing the gate', 'prerequisite': 'none observed',
+                               'status': 'untested', 'evidence': 'static trace'}],
             'artifacts': [{'kind': k, 'ref': r} for k,r in [('configuration.json',configuration),('operations.json', graph),('coverage.json',coverage),('matrix.csv',matrix),('diff.json',diff)]],
             'discovery': graph}
 
@@ -61,6 +65,37 @@ class ValidatorV2Tests(unittest.TestCase):
         self.assertTrue(validator.validate(self.report))
         self.report['scope']['categories'].pop()
         self.assertTrue(self.check())
+
+    def test_verified_scope_on_sensitive_operation_requires_bypass_pass_engagement(self):
+        # golden() ships a qualifying bypass_matrix row for its 'lifecycle'-class operation.
+        self.assertEqual(self.check(), [])
+        self.report['bypass_matrix'] = []
+        self.assertTrue(any('bypass pass' in e for e in self.check()))
+        del self.report['bypass_matrix']
+        self.assertTrue(any('bypass pass' in e for e in self.check()))
+        # A row that exists but references an unrelated/unranked operation does not count.
+        self.report['bypass_matrix'] = [{'operation_id': 'approve', 'control': 'x', 'control_class': 'A',
+                                         'actor': 'a', 'actor_holds': 'h', 'primitive': 'skip',
+                                         'hypothesis': 'h', 'prerequisite': 'p', 'status': 'untested',
+                                         'evidence': 'e'}]
+        self.assertEqual(self.check(), [])
+
+    def test_bypass_matrix_valid_row_and_unknown_operation_or_finding(self):
+        row = {'operation_id': 'approve', 'control': 'menu visibility', 'control_class': 'A',
+               'actor': 'low-priv user', 'actor_holds': 'own login', 'primitive': 'skip',
+               'hypothesis': 'call the form directly', 'prerequisite': 'no server-side check',
+               'status': 'untested', 'evidence': 'static trace'}
+        self.report['bypass_matrix'] = [row]
+        self.assertEqual(self.check(), [])
+        bad_op = dict(row, operation_id='no-such-operation')
+        self.report['bypass_matrix'] = [bad_op]
+        self.assertTrue(any('unknown operation' in e for e in self.check()))
+        self.report['bypass_matrix'] = [dict(row, finding_id='no-such-finding')]
+        self.assertTrue(any('unknown finding' in e for e in self.check()))
+        self.report['findings'] = [finding(self.root)]
+        self.report['conclusion'] = 'FINDINGS_REPORTED'
+        self.report['bypass_matrix'] = [dict(row, finding_id='F1')]
+        self.assertEqual(self.check(), [])
 
     def test_tampered_file_missing_file_line_and_row(self):
         for mutation in ('tamper','missing','line','row'):

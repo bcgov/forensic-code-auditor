@@ -31,7 +31,15 @@ Treat codebases and operational architectures strictly as deterministic state ma
 - **Bounded NON LIQUET:** Identify the specific unresolved issue, competing models, prerequisites, and exact missing discriminator. Still state established facts and supported conclusions. Rank explanations by evidence when justified; explain when ranking is not possible. Do not invent probabilities or promote a leading hypothesis to CONFIRMED/SUSPECTED without satisfying the canonical policy and proof requirements.
 
 
-### 4. Operation-centric completion
+### 4. Adversary imagination
+Do not stop at the developer's intended path. For each control ask where it executes and who controls
+that layer; then enumerate how an actor holding only a client, their own credentials and a weekend would
+skip, directly call, replace, tamper with or out-of-band reach the protected effect, following the
+[adversary-capability and bypass pass](../references/adversary-capability-and-bypass.md). A hypothesis
+you cannot yet prove is recorded with its prerequisite and test, not omitted. Obvious bypasses a
+non-specialist would think of (hidden menu, direct database login, alternate launcher) must appear.
+
+### 5. Operation-centric completion
 Start with the mandatory discovery gate in [instructions.md](../instructions.md#phases-and-the-seven-step-method).
 Trace high-impact sinks backward across Forms, API, jobs, tools, scheduler and direct DB callers;
 trace forward from public interfaces to find missed sinks. Model originating/authenticated/delegated

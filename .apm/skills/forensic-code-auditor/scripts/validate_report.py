@@ -70,6 +70,9 @@ def validate(report, *, evidence_root=None):
         elif c['limitations']: errors.append('verified/absent category has unresolved limitations')
     uncertain = any(f['evidence_status'] in ('NON LIQUET','SUSPECTED') for f in findings)
     if report['assurance']=='VERIFIED_SCOPE' and (incomplete or uncertain): errors.append('VERIFIED_SCOPE contradicts unresolved coverage/evidence')
+    sensitive_ops = {o['id'] for o in operations if o['class'] in ('value','lifecycle','policy')}
+    if report['assurance']=='VERIFIED_SCOPE' and sensitive_ops and not ({r['operation_id'] for r in report.get('bypass_matrix', [])} & sensitive_ops):
+        errors.append('VERIFIED_SCOPE on a value/lifecycle/policy operation requires the adversary-capability bypass pass (bypass_matrix) to have been engaged for at least one such operation')
     if report['conclusion']=='NO_FINDINGS_IN_VERIFIED_SCOPE' and (incomplete or uncertain or report['assurance']!='VERIFIED_SCOPE'):
         errors.append('clean conclusion requires verified coverage and no unresolved findings')
     actionable = any(f['evidence_status'] in ('CONFIRMED','SUSPECTED') for f in findings)
@@ -132,6 +135,10 @@ def validate(report, *, evidence_root=None):
                     errors.append('run record is not bound to contributing rows')
             except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc: errors.append('invalid run record: '+str(exc))
         elif 'run_record' in f and verification in ('TEST_GENERATED','NOT_VERIFIED'): errors.append('unexecuted verification cannot claim run record')
+    known_findings = {f['id'] for f in findings}
+    for row in report.get('bypass_matrix', []):
+        if row['operation_id'] not in ops: errors.append('bypass matrix row references unknown operation')
+        if row.get('finding_id') and row['finding_id'] not in known_findings: errors.append('bypass matrix row references unknown finding')
     for tool in report['tools_executed']:
         if tool['exit_code'] and tool['outcome']!='failed': errors.append('failed scanner cannot report hits/no hits')
         if tool.get('files_analyzed') == 0 and tool['outcome'] in ('hits','no_hits'):

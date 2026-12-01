@@ -1,10 +1,11 @@
 name: forensic-code-auditor
-version: 3.4.0
+version: 3.5.0
 description: Forensic code logic and invariant auditor for business-logic flaws,
   FSM transition bypasses, TOCTOU races, multi-tenant isolation leaks, and
   perimeter authorization collapse across enterprise legacy and modern stacks.
+  Ships a second skill for Anthropic Cyber Verification Program setup.
 author: Richard Fremmerlid
-repository: https://github.com/richfrem/forensic-code-auditor
+repository: https://github.com/bcgov/forensic-code-auditor
 license: MIT
 targets:
   - antigravity
@@ -16,4 +17,5 @@ dependencies:
   mcp: []
 includes:
   - .apm/skills/forensic-code-auditor
+  - .apm/skills/setting-up-cyber-verification
 scripts: {}

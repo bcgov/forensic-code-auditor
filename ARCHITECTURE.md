@@ -7,8 +7,10 @@ Crow, Raven and other scanners may be installed separately as development tools 
 Their presence does not change this architecture or confer authority on their scan results.
 Local checkouts live in ignored `repos/`; local reports and private findings live in ignored `temp/`.
 
-The canonical distribution root is `.apm/skills/forensic-code-auditor/`. `apm.yml` includes only that
-skill. APM deploys authored source to harness-specific locations; installed copies are outputs.
+The canonical distribution roots are `.apm/skills/forensic-code-auditor/` (the auditor) and
+`.apm/skills/setting-up-cyber-verification/` (optional Cyber Verification Program setup; unrelated to
+audit logic). `apm.yml` includes both. APM deploys authored source to harness-specific locations;
+installed copies are outputs.
 
 ## Analytical flow
 
@@ -16,7 +18,8 @@ skill. APM deploys authored source to harness-specific locations; installed copi
 flowchart TD
     D[Mandatory surface discovery] --> O[Rank protected operations]
     O --> T[Trace callers backward and interfaces forward]
-    T --> P[Independent invariant and policy provenance]
+    T --> AB[Adversary-capability and bypass pass:<br/>who controls each control's layer]
+    AB --> P[Independent invariant and policy provenance]
     P --> F[Step 1 facts through Step 6 failure mapping]
     F --> V[Step 7 discriminating proof]
     V --> R[Evidence and verification classification]
@@ -41,7 +44,7 @@ authorization. New procedures are manual references, not an automatic orchestrat
 | `SKILL.md` | Trigger, discovery gate, progressive disclosure and concise workflow |
 | `instructions.md` | Canonical doctrine, evidence/assurance meanings and operation completion |
 | `agents/forensic-systems-analyst.md` | Analyst role and operation-centric execution discipline |
-| `references/` | Authorization-data reconstruction, cross-entrypoint tracing, infrastructure trust, taxonomy and specialist prompts |
+| `references/` | Authorization-data reconstruction, cross-entrypoint tracing, infrastructure trust, taxonomy, specialist prompts and the mandatory [adversary-capability and bypass pass](.apm/skills/forensic-code-auditor/references/adversary-capability-and-bypass.md) |
 | `templates/` | Report schema, operation coverage, permission matrix and assurance skeleton |
 | `scripts/` | Report validation, local demo and reproducible scanner testing |
 | `tests/` | Vulnerable/protected synthetic models and negative report-contract cases |
@@ -75,7 +78,10 @@ Evidence (`CONFIRMED`, `SUSPECTED`, `NON LIQUET`, `REFUTED`) is independent of v
 (`STATIC_PROVEN`, `DYNAMIC_REPRODUCED`, `TEST_GENERATED`, `NOT_VERIFIED`) and severity.
 Assurance (`VERIFIED_SCOPE`, `PARTIAL`, `INSUFFICIENT_EVIDENCE`, `NOT_ASSESSED`) measures coverage.
 Schema v2 verifies evidence files/hashes/locators, execution records, required discovery categories and candidate accounting. It retains the v1 validator for legacy structural checks. It rejects unqualified `SECURE`/`PASS`, missing operation items, unexecuted dynamic
-proof and unsupported assurance. It validates artifact availability/integrity and declared coverage, not semantic truth or honest initial discovery.
+proof and unsupported assurance. It also refuses `VERIFIED_SCOPE` on any `value`/`lifecycle`/`policy`-class
+operation unless the optional `bypass_matrix` array engages at least one such operation: the adversary pass
+is a structural gate, not advisory prose an auditor can skip under time pressure. It validates artifact
+availability/integrity and declared coverage, not semantic truth or honest initial discovery.
 
 ## Detection and test boundaries
 

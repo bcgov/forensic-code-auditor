@@ -444,7 +444,10 @@
                 "CROSS-ENTRYPOINT-AUTHZ-DRIFT",
                 "NAVIGATION-DEPENDENT-AUTHZ",
                 "TENANT-CONTEXT-INTEGRITY",
-                "CONTROL-DEPENDENCY-FAILURE"
+                "CONTROL-DEPENDENCY-FAILURE",
+                "CONTROL-PLACEMENT-ADVISORY",
+                "ARTIFACT-INTEGRITY-BYPASS",
+                "CREDENTIAL-PIVOT"
               ]
             }
           },
@@ -724,6 +727,87 @@
           "exit_code",
           "outcome",
           "output_ref"
+        ]
+      },
+      "minItems": 0
+    },
+    "bypass_matrix": {
+      "description": "Adversary-capability bypass hypotheses (references/adversary-capability-and-bypass.md). Optional; absent or empty is valid for reports predating this pass.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must match an id in operations[]."
+          },
+          "control": {
+            "type": "string",
+            "minLength": 1
+          },
+          "control_class": {
+            "enum": ["A", "B", "C"]
+          },
+          "actor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor_holds": {
+            "type": "string",
+            "minLength": 1
+          },
+          "primitive": {
+            "enum": [
+              "skip",
+              "direct-call",
+              "replace",
+              "tamper",
+              "forge-or-escalate-context",
+              "widen-scope",
+              "replay-reorder-race",
+              "downgrade-or-fail-open",
+              "out-of-band",
+              "confused-deputy",
+              "persist",
+              "extract-offline",
+              "bring-your-own-runtime",
+              "pivot-after-login"
+            ]
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "prerequisite": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": ["tested", "untested", "refuted", "needs-owner"]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "finding_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Set only when this hypothesis was promoted to a reported finding; must match an id in findings[]."
+          }
+        },
+        "required": [
+          "operation_id",
+          "control",
+          "control_class",
+          "actor",
+          "actor_holds",
+          "primitive",
+          "hypothesis",
+          "prerequisite",
+          "status",
+          "evidence"
         ]
       },
       "minItems": 0

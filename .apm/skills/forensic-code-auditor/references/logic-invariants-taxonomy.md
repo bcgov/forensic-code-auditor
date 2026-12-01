@@ -146,5 +146,12 @@ secondary tags describe mechanisms without duplicating the issue.
 | NAVIGATION-DEPENDENT-AUTHZ | PERIMETER-BYPASS | UI route incorrectly supplies operation authority |
 | TENANT-CONTEXT-INTEGRITY | TENANT-LEAK | Forged, lost, stale or leaked scope |
 | CONTROL-DEPENDENCY-FAILURE | PERIMETER-BYPASS | Supported interacting control/trust failure |
+| CONTROL-PLACEMENT-ADVISORY | PERIMETER-BYPASS | Control's only implementation executes in a layer the actor controls (client UI, launch config, client-held artifact or binary); no independent server/database enforcement exists for the same operation |
+| ARTIFACT-INTEGRITY-BYPASS | PERIMETER-BYPASS | A client-held design or compiled artifact can be edited, rebuilt or directly parsed/patched offline, then run under the actor's own credentials, without passing through a server-trusted build, signing or attestation step |
+| CREDENTIAL-PIVOT | AUTHZ-BYPASS / PERIMETER-BYPASS | A credential, key or role enablement recovered through one channel (a session, debug output, a helper) is replayed through an independent second channel to reach the same effective privileges |
 
-A tag is a hypothesis until the sourced invariant, reachability and defenses are established.
+A tag is a hypothesis until the sourced invariant, reachability and defenses are established. The
+last three map directly to the [adversary-capability and bypass pass](adversary-capability-and-bypass.md):
+use CONTROL-PLACEMENT-ADVISORY for a class-A-only placement finding, ARTIFACT-INTEGRITY-BYPASS for
+primitives 3/4/12/13 (replace, tamper, extract-offline, bring-your-own-runtime), and CREDENTIAL-PIVOT
+for primitive 14 (pivot after login).

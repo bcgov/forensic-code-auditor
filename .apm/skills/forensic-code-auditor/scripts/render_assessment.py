@@ -11,6 +11,8 @@ from urllib.parse import quote
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "assessment"
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
+CONTROL_CLASSES = ("A", "B", "C")
+BYPASS_STATUSES = ("tested", "untested", "refuted", "needs-owner")
 
 
 def template(name, **fields):
@@ -40,6 +42,58 @@ def heatmap(findings):
             cells.append(f'<td{shade}>{" ".join(links) or "None"}</td>')
         rows.append(f'<tr><th scope="row">{severity.title()}</th>{"".join(cells)}</tr>')
     return template("heatmap.html", rows="\n".join(rows))
+
+
+def bypass_matrix_table(rows, known_finding_ids):
+    """Render adversary-capability bypass-matrix rows as one HTML table body.
+
+    Re-validates control_class/status defensively (same idiom as heatmap()): an
+    upstream schema check is not trusted blindly here either.
+    """
+    out = []
+    for row in rows:
+        ident = row.get("operation_id") or "?"
+        cls, status = row["control_class"], row["status"]
+        if cls not in CONTROL_CLASSES:
+            raise ValueError(f"Unknown control class for {ident}: {cls}")
+        if status not in BYPASS_STATUSES:
+            raise ValueError(f"Unknown bypass status for {ident}: {status}")
+        finding_id = row.get("finding_id")
+        if finding_id and finding_id not in known_finding_ids:
+            raise ValueError(f"Bypass matrix row for {ident} references unknown finding: {finding_id}")
+        finding_html = (
+            f'<a class="id-pill" href="#{quote(finding_id, safe="")}">{escape(finding_id)}</a>'
+            if finding_id else '<span class="hm-none">Hypothesis only</span>'
+        )
+        status_slug = status.replace(" ", "-")
+        out.append(
+            f'<tr data-control-class="{escape(cls)}" data-status="{escape(status)}" data-primitive="{escape(row["primitive"])}">'
+            f'<td>{escape(ident)}</td>'
+            f'<td>{escape(row["control"])}</td>'
+            f'<td><span class="cls-badge cls-{cls.lower()}">Class {escape(cls)}</span></td>'
+            f'<td>{escape(row["actor"])}</td>'
+            f'<td>{escape(row["actor_holds"])}</td>'
+            f'<td>{escape(row["primitive"].replace("-", " ").title())}</td>'
+            f'<td>{escape(row["hypothesis"])}</td>'
+            f'<td>{escape(row["prerequisite"])}</td>'
+            f'<td><span class="status-badge st-{status_slug}">{escape(status.replace("-", " ").title())}</span></td>'
+            f'<td>{escape(row["evidence"])}</td>'
+            f'<td>{finding_html}</td>'
+            '</tr>'
+        )
+    return "\n".join(out)
+
+
+def render_bypass_matrix(rows, known_finding_ids):
+    """Return (nav_button_html, panel_html); both empty when there are no rows."""
+    if not rows:
+        return "", ""
+    nav = (
+        '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-bypass">'
+        f'Bypass Matrix <span class="nav-count">{len(rows)}</span></button>'
+    )
+    panel = template("bypass-matrix.html", rows=bypass_matrix_table(rows, known_finding_ids), count=str(len(rows)))
+    return nav, f'<div id="view-bypass" class="view-panel" role="tabpanel" hidden>{panel}</div>'
 
 
 def finding_detail(finding, summary=None, order=0):
@@ -299,14 +353,16 @@ def render(report, *, title="Security assessment", design_assets=None, presentat
         raise ValueError("Expected schema version 2")
     summaries = risk_summary_map(presentation)
     nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
+    known_finding_ids = {f["id"] for f in report["findings"]}
+    bypass_nav, bypass_panel = render_bypass_matrix(report.get("bypass_matrix", []), known_finding_ids)
     return template("page.html", title=escape(title), **design_theme(design_assets),
                     assurance=escape(report["assurance"]),
                     conclusion=escape(report["conclusion"]),
-                    nav=nav,
+                    nav=nav + bypass_nav,
                     kpis=render_kpis(report["findings"]),
                     dashboard=heatmap(report["findings"]),
                     overview_narrative=overview_narrative,
-                    narrative_panels=narrative_panels,
+                    narrative_panels=narrative_panels + bypass_panel,
                     filters=render_filters(report["findings"]),
                     details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>")
 
