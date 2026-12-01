@@ -123,6 +123,19 @@ def cmd_verify(_):
     return code
 
 
+def cmd_cli(_):
+    import shutil, subprocess
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("FAIL: ANTHROPIC_API_KEY empty; run `cvp` first, then retry"); return 2
+    if not shutil.which("claude"):
+        print("FAIL: claude CLI not on PATH"); return 2
+    r = subprocess.run(["claude", "-p", "say hi", "--max-turns", "1"],
+                       capture_output=True, text=True, timeout=120)
+    print("OK" if r.returncode == 0 else f"FAIL rc={r.returncode}", "-", (r.stdout or r.stderr).strip()[:120])
+    print("Confirm: Console > Spending & usage > security-testing shows a few cents.")
+    return r.returncode
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -133,6 +146,7 @@ def main():
     s.add_argument("--profile", help="PowerShell $PROFILE path to append to")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(f=cmd_setup)
+    sub.add_parser("cli", help="tiny claude -p call using the key (run cvp first)").set_defaults(f=cmd_cli)
     sub.add_parser("verify", help="one tiny API call; prints status only").set_defaults(f=cmd_verify)
     a = p.parse_args()
     sys.exit(a.f(a))

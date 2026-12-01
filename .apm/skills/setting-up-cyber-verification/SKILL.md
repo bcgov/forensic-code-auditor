@@ -24,6 +24,7 @@ python3 scripts/setting_up_cyber_verification.py setup --dry-run # preview; idem
 python3 scripts/setting_up_cyber_verification.py setup           # macOS/Linux zsh
 python3 scripts/setting_up_cyber_verification.py setup --shell powershell [--profile PATH]
 python3 scripts/setting_up_cyber_verification.py verify          # one tiny API call
+python3 scripts/setting_up_cyber_verification.py cli             # tiny `claude -p` call (needs cvp)
 ```
 
 ## Workflow
