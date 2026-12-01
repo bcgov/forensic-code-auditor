@@ -52,6 +52,12 @@ Treat software as state machines bounded by resource, informational and runtime 
 certifications, tradition, common patterns and clean scanner output do not prove safety. Official
 platform specifications may establish mechanics, but verify that the target actually uses them.
 
+`VERIFIED_SCOPE` on any `value`/`lifecycle`/`policy`-class operation additionally requires the
+[adversary-capability and bypass pass](references/adversary-capability-and-bypass.md) to have been
+engaged for at least one such operation (a `bypass_matrix` row referencing its ID); `validate_report.py`
+enforces this structurally, not as advisory prose. Reconstructing the intended path without asking what
+an actor who controls their own client and credentials could instead do does not earn VERIFIED_SCOPE.
+
 ## Conflicting evidence and revision
 
 Apply the [analyst safeguards](agents/forensic-systems-analyst.md) throughout the audit. In each
