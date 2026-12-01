@@ -271,11 +271,20 @@ def render_views(presentation, findings):
                     linked = [by_id[ident] for ident in ids]
                     max_sev = min((f["severity"] for f in linked), key=lambda s: sev_order.get(s, 99))
                     statuses = sorted({f["evidence_status"] for f in linked})
-                    badge_html = (
-                        f'<div class="badges"><span class="badge b-{max_sev.lower()}">{escape(max_sev)}</span>'
-                        + "".join(f'<span class="badge b-status">{escape(st)}</span>' for st in statuses)
-                        + '</div>'
-                    )
+                    question_status = entry.get("question_status") if section.get("purpose") == "questions" else None
+                    if question_status:
+                        max_sev = ""
+                        badge_html = (
+                            '<div class="badges"><span class="badge b-status">'
+                            + ("OPEN QUESTION" if question_status == "open" else "ANSWERED")
+                            + '</span></div>'
+                        )
+                    else:
+                        badge_html = (
+                            f'<div class="badges"><span class="badge b-{max_sev.lower()}">{escape(max_sev)}</span>'
+                            + "".join(f'<span class="badge b-status">{escape(st)}</span>' for st in statuses)
+                            + '</div>'
+                        )
                 links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
                 paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
                 entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
