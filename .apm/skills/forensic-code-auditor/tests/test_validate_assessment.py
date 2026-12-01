@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_assessment import render
-from validate_assessment import validate_assessment
+from validate_assessment import combine_reports, validate_assessment
 from test_validator_v2 import golden
 
 
@@ -61,6 +61,17 @@ class ValidateAssessmentTests(unittest.TestCase):
             "entries": [{"heading": "OQ-01 · Pending", "text": "Need grants.", "question_status": "open"}],
         }]}
         self.assertTrue(any("open question count" in error for error in validate_assessment(self.report, presentation)))
+
+    def test_combines_additional_reports_without_duplicating_ids(self):
+        second = dict(self.report, findings=[
+            dict(id="F-2", severity="LOW", evidence_status="REFUTED",
+                 verification="STATIC_PROVEN", operation_id="op.other")
+        ])
+        combined = combine_reports([self.report, second])
+        self.assertEqual([finding["id"] for finding in combined["findings"]], ["F-2"])
+        second["assurance"] = "PARTIAL"
+        with self.assertRaisesRegex(ValueError, "assurance"):
+            combine_reports([self.report, second])
 
 
 if __name__ == "__main__":

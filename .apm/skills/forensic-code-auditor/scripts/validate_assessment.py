@@ -145,14 +145,29 @@ def validate_assessment(report, presentation=None, html_path=None, *, raise_on_p
     return errors
 
 
+def combine_reports(reports):
+    if not reports:
+        raise ValueError("at least one report is required")
+    primary, *additional = reports
+    for report in additional:
+        if any(report[key] != primary[key] for key in ("schema_version", "assurance", "conclusion")):
+            raise ValueError("Additional reports must share schema, assurance and conclusion")
+    return dict(primary, findings=[finding for report in reports for finding in report["findings"]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--additional-report", action="append", default=[], type=Path)
     parser.add_argument("--presentation", type=Path)
     parser.add_argument("--html", type=Path)
     args = parser.parse_args()
     try:
-        report = json.loads(args.report.read_text(encoding="utf-8"))
+        reports = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in [args.report, *args.additional_report]
+        ]
+        report = combine_reports(reports)
         presentation = (
             json.loads(args.presentation.read_text(encoding="utf-8"))
             if args.presentation
