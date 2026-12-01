@@ -598,6 +598,9 @@
           "run_record": {
             "$ref": "#/$defs/evidence"
           },
+          "observation_record": {
+            "$ref": "#/$defs/evidence"
+          },
           "obstruction_mechanism": {
             "enum": [
               "MISSING-POLICY",
@@ -727,6 +730,45 @@
         ]
       },
       "minItems": 0
+    },
+    "source_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "id",
+        "description"
+      ]
+    },
+    "handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "marking": {
+          "type": "string",
+          "minLength": 1
+        },
+        "distribution": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "marking",
+        "distribution"
+      ]
     }
   },
   "required": [

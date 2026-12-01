@@ -172,5 +172,31 @@ class ValidatorV2Tests(unittest.TestCase):
         next(a for a in self.report['artifacts'] if a['kind'] == 'operations.json')['ref'] = new_ref
         self.assertTrue(any('inputs_digest' in e for e in self.check()))
 
+    def test_owner_observation_can_support_dynamic_reproduction_without_faking_run_record(self):
+        f = finding(self.root)
+        f.update(verification='DYNAMIC_REPRODUCED')
+        f['observation_record'] = write_ref(
+            self.root,
+            'owner-verification.md',
+            '# Owner verification\nDate: 2026-11-30\nEnvironment: DEVJ\nMethod: SQL*Plus\n',
+        )
+        self.report['findings'] = [f]
+        self.report['conclusion'] = 'FINDINGS_REPORTED'
+        self.assertEqual(self.check(), [])
+        del f['observation_record']
+        self.assertTrue(any('dynamic proof requires' in e for e in self.check()))
+
+    def test_owner_verification_cannot_remain_not_verified(self):
+        f = finding(self.root)
+        f['verification'] = 'NOT_VERIFIED'
+        f['proof'].append(write_ref(
+            self.root,
+            'owner-verification-2026-11-30.md',
+            '# Owner verification\nThe direct session retained the roles.\n',
+        ))
+        self.report['findings'] = [f]
+        self.report['conclusion'] = 'FINDINGS_REPORTED'
+        self.assertTrue(any('owner verification cannot remain NOT_VERIFIED' in e for e in self.check()))
+
 
 if __name__ == '__main__': unittest.main()

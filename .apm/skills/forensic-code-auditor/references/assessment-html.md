@@ -15,8 +15,37 @@ structure. The save and render commands require `jsonschema` when using presenta
 ```sh
 python3 scripts/save_assessment_json.py assessment.json --input draft.json
 python3 scripts/render_assessment.py report.json assessment.html --presentation assessment.json
+python3 scripts/validate_assessment.py report.json --presentation assessment.json --html assessment.html
 ```
 
 Use `--additional-report` for another separately validated report with the same schema version,
 assurance and conclusion. Finding IDs must be unique across the reports. Risk summaries may refer only to those finding IDs. Use `--design-assets` for
 offline B.C. styling. Identical inputs, assets and renderer revisions produce identical HTML bytes.
+
+## Reconcile canonical report JSON
+
+Use an explicit, reviewed change file instead of hand-editing or duplicating a report-specific updater:
+
+```sh
+python3 scripts/reconcile_report.py report.json changes.json --output updated-report.json
+python3 scripts/validate_report.py updated-report.json --evidence-root WORKSPACE
+```
+
+The change file supports idempotent `upsert_findings`, `upsert_operations`,
+`remove_finding_ids`, `remove_operation_ids`, `scope_operation_ids`, and top-level `report`
+updates. Finding splits are represented by removing the old ID and upserting the child IDs.
+See [the reconciliation example](../assets/templates/report-reconciliation.example.json).
+
+## Assessment consistency and presentation metadata
+
+`validate_assessment.py` is the delivery check after report validation and rendering. It verifies:
+
+- every report finding has one risk summary;
+- linked summary severity and evidence status match the report;
+- an answered question is not retained in an open-question section;
+- the rendered heat map contains exactly the active finding IDs;
+- rendered total/status counts match the report data.
+
+Presentation entries may declare `severity`, `evidence_status` and `question_status`.
+Canonical reports may declare `source_snapshot` and `handling` metadata; the renderer displays
+them beside assurance and embeds machine-readable finding counts for post-render validation.

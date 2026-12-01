@@ -119,7 +119,15 @@ def validate(report, *, evidence_root=None):
             if any(e['status']!='established' for p in f['paths'] for e in p['edges']): errors.append('established verdict cannot contain assumed edges')
         if status in ('NON LIQUET','SUSPECTED') and not f['unresolved']: errors.append('uncertainty requires missing evidence')
         if verification=='DYNAMIC_REPRODUCED':
-            if 'run_record' not in f: errors.append('dynamic proof requires run record'); continue
+            if 'run_record' not in f and 'observation_record' not in f:
+                errors.append('dynamic proof requires run_record or observation_record')
+                continue
+            if 'run_record' not in f:
+                try:
+                    resolve(f['observation_record'], evidence_root)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+                    errors.append('invalid observation record: '+str(exc))
+                continue
             try:
                 record=json.loads(resolve(f['run_record'],evidence_root).read_text())
                 from run_repro import validate_record
@@ -131,7 +139,17 @@ def validate(report, *, evidence_root=None):
                 if case.get('contributing_rows') is not None and set(case['contributing_rows']) != {r.get('row_key') for r in f['contributing_rows']}:
                     errors.append('run record is not bound to contributing rows')
             except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc: errors.append('invalid run record: '+str(exc))
-        elif 'run_record' in f and verification in ('TEST_GENERATED','NOT_VERIFIED'): errors.append('unexecuted verification cannot claim run record')
+        elif ('run_record' in f or 'observation_record' in f) and verification in ('TEST_GENERATED','NOT_VERIFIED'):
+            errors.append('unexecuted verification cannot claim reproduction or observation record')
+        if verification=='NOT_VERIFIED' and f.get('observation_record'):
+            errors.append('owner verification cannot remain NOT_VERIFIED')
+        if verification=='NOT_VERIFIED':
+            observed = any(
+                'owner' in str(ref.get('path', '')).lower() and 'verif' in str(ref.get('path', '')).lower()
+                for ref in f.get('proof', [])
+            )
+            if observed:
+                errors.append(f['id']+': owner verification cannot remain NOT_VERIFIED')
     for tool in report['tools_executed']:
         if tool['exit_code'] and tool['outcome']!='failed': errors.append('failed scanner cannot report hits/no hits')
         if tool.get('files_analyzed') == 0 and tool['outcome'] in ('hits','no_hits'):

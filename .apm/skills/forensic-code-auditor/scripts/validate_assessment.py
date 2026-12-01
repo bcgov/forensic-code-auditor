@@ -1,0 +1,171 @@
+"""Validate presentation/report consistency and optional rendered assessment totals."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+
+ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
+STATUSES = (*ACTIVE, "REFUTED")
+
+
+def finding_map(report):
+    findings = report.get("findings", [])
+    if len({finding["id"] for finding in findings}) != len(findings):
+        raise ValueError("duplicate finding IDs in report")
+    return {finding["id"]: finding for finding in findings}
+
+
+def validate_presentation(presentation, report, *, check_risk_coverage=True):
+    errors = []
+    by_id = finding_map(report)
+    risk_ids = []
+    question_ids = []
+    answered_ids = []
+    has_risk_section = False
+    for section in presentation.get("sections", []):
+        purpose = section.get("purpose")
+        has_risk_section = has_risk_section or purpose == "risk_summaries"
+        heading = section.get("heading", "").lower()
+        open_section = purpose == "questions" and ("open" in heading or "unanswered" in heading)
+        answered_section = purpose == "questions" and ("closed" in heading or "answered" in heading)
+        if open_section:
+            declared = re.search(r"(\d+)\s+open\s+questions?", heading)
+            if declared and int(declared.group(1)) != len(section.get("entries", [])):
+                errors.append(
+                    f"open question count {declared.group(1)} differs from entries "
+                    f"{len(section.get('entries', []))}"
+                )
+        for entry in section.get("entries", []):
+            ids = entry.get("findings", [])
+            question_status = entry.get("question_status")
+            if purpose == "risk_summaries" and len(ids) != 1:
+                errors.append("risk summary must reference exactly one finding")
+                continue
+            for ident in ids:
+                if ident not in by_id:
+                    errors.append(f"unknown linked finding {ident}")
+                    continue
+                finding = by_id[ident]
+                severity = entry.get("severity")
+                status = entry.get("evidence_status")
+                if severity is not None and severity != finding["severity"]:
+                    errors.append(f"{ident}: summary severity {severity} differs from finding {finding['severity']}")
+                if status is not None and status != finding["evidence_status"]:
+                    errors.append(f"{ident}: summary evidence {status} differs from finding {finding['evidence_status']}")
+            if purpose == "risk_summaries":
+                risk_ids.extend(ids)
+                heading = entry.get("heading", "")
+                for ident in ids:
+                    finding = by_id[ident]
+                    heading_severity = re.search(r"\b(CRITICAL|HIGH|MEDIUM|LOW)\b", heading)
+                    heading_status = re.search(r"\b(CONFIRMED|SUSPECTED|NON LIQUET|REFUTED)\b", heading)
+                    if heading_severity and heading_severity.group(1) != finding["severity"]:
+                        errors.append(
+                            f"{ident}: summary heading severity {heading_severity.group(1)} "
+                            f"differs from finding {finding['severity']}"
+                        )
+                    if heading_status and heading_status.group(1) != finding["evidence_status"]:
+                        errors.append(
+                            f"{ident}: summary heading evidence {heading_status.group(1)} "
+                            f"differs from finding {finding['evidence_status']}"
+                        )
+            if purpose == "questions":
+                question_id = re.match(r"(OQ-\d+)", entry.get("heading", ""))
+                if question_id:
+                    question_ids.append(question_id.group(1))
+                    if question_status == "answered" or answered_section:
+                        answered_ids.append(question_id.group(1))
+                    if question_status == "open" or open_section:
+                        if (question_status == "answered" or answered_section):
+                            errors.append(f"{question_id.group(1)}: Open question counted in answered section")
+                        if (
+                            "confirmed" in entry.get("heading", "").lower()
+                            or entry.get("evidence_status") == "CONFIRMED"
+                        ):
+                            errors.append(f"{question_id.group(1)}: open question carries CONFIRMED")
+    duplicate_questions = sorted({ident for ident in question_ids if question_ids.count(ident) > 1})
+    if duplicate_questions:
+        errors.append("question ID appears in multiple sections: " + ", ".join(duplicate_questions))
+    if check_risk_coverage and has_risk_section:
+        duplicate_risks = sorted({ident for ident in risk_ids if risk_ids.count(ident) > 1})
+        missing_risks = sorted(set(by_id) - set(risk_ids))
+        if duplicate_risks:
+            errors.append("duplicate risk summaries: " + ", ".join(duplicate_risks))
+        if missing_risks:
+            errors.append("missing risk summaries: " + ", ".join(missing_risks))
+    return errors
+
+
+def validate_rendered(report, html_path):
+    errors = []
+    if html_path is None:
+        return errors
+    text = Path(html_path).read_text(encoding="utf-8", errors="replace")
+    counts = Counter(finding["evidence_status"] for finding in report["findings"])
+    expected = {
+        "total": len(report["findings"]),
+        **{status: counts[status] for status in STATUSES},
+    }
+    match = re.search(r'<script type="application/json" id="assessment-counts">({.*?})</script>', text, re.S)
+    if not match:
+        return ["rendered HTML missing assessment-counts data"]
+    try:
+        actual = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return ["rendered assessment-counts is invalid JSON"]
+    for key, value in expected.items():
+        if actual.get(key) != value:
+            errors.append(f"rendered total finding count differs for {key}: {actual.get(key)} != {value}")
+    heatmap_ids = set(re.findall(r'class="hm-pill" href="#([^"]+)"', text))
+    active_ids = {
+        finding["id"]
+        for finding in report["findings"]
+        if finding["evidence_status"] in ACTIVE
+    }
+    if heatmap_ids != active_ids:
+        errors.append("rendered heat-map IDs differ from active findings")
+    return errors
+
+
+def validate_assessment(report, presentation=None, html_path=None, *, raise_on_presentation=False):
+    errors = []
+    if presentation is not None:
+        presentation_errors = validate_presentation(presentation, report)
+        if any("Open question counted in answered section" in error for error in presentation_errors):
+            raise ValueError("Open question section cannot contain answered questions")
+        if raise_on_presentation and presentation_errors:
+            raise ValueError("; ".join(presentation_errors))
+        errors.extend(presentation_errors)
+    errors.extend(validate_rendered(report, html_path))
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--presentation", type=Path)
+    parser.add_argument("--html", type=Path)
+    args = parser.parse_args()
+    try:
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        presentation = (
+            json.loads(args.presentation.read_text(encoding="utf-8"))
+            if args.presentation
+            else None
+        )
+        errors = validate_assessment(report, presentation, args.html)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+    for error in errors:
+        print(error)
+    print("INVALID" if errors else "VALID: report, presentation and rendered counts are consistent")
+    raise SystemExit(bool(errors))
+
+
+if __name__ == "__main__":
+    main()

@@ -109,3 +109,53 @@ class AssessmentTests(unittest.TestCase):
                          '<dt>Plain-language summary</dt><dd>Plain explanation.</dd>',
                          'Showing 1 of 1 findings'):
             self.assertIn(expected, page)
+
+    def test_summary_and_question_classifications_are_checked(self):
+        from render_assessment import validate_presentation_consistency
+
+        finding = dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                       verification="DYNAMIC_REPRODUCED", operation_id="op.auth")
+        presentation = {
+            "schema_version": 1,
+            "sections": [
+                {
+                    "heading": "Open questions",
+                    "purpose": "questions",
+                    "entries": [{
+                        "heading": "OQ-01 · Pending",
+                        "text": "Collect grants.",
+                        "findings": ["F-1"],
+                        "question_status": "open",
+                    }],
+                },
+                {
+                    "heading": "Risks",
+                    "purpose": "risk_summaries",
+                    "entries": [{
+                        "heading": "F-1 summary",
+                        "text": "Plain explanation.",
+                        "findings": ["F-1"],
+                        "severity": "HIGH",
+                        "evidence_status": "CONFIRMED",
+                    }],
+                },
+            ],
+        }
+        self.assertEqual(validate_presentation_consistency(presentation, [finding]), [])
+        presentation["sections"][1]["entries"][0]["severity"] = "LOW"
+        self.assertTrue(any("severity" in error for error in validate_presentation_consistency(presentation, [finding])))
+        presentation["sections"][1]["entries"][0]["severity"] = "HIGH"
+        presentation["sections"][0]["entries"][0]["question_status"] = "answered"
+        self.assertTrue(any("Open question" in error for error in validate_presentation_consistency(presentation, [finding])))
+
+    def test_rendered_assessment_contains_machine_readable_counts_and_source_snapshot(self):
+        finding = dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                       verification="STATIC_PROVEN", operation_id="op.auth")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED",
+                      findings=[finding],
+                      source_snapshot={"id": "commit-abc123", "description": "Reviewed snapshot"},
+                      handling={"marking": "INTERNAL", "distribution": "Security team"})
+        page = render(report)
+        self.assertIn('id="assessment-counts"', page)
+        self.assertIn("commit-abc123", page)
+        self.assertIn("INTERNAL", page)
