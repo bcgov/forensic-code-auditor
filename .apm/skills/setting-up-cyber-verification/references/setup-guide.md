@@ -78,6 +78,18 @@ means the request is not hitting the grant's workspace.
 > spend limit on the `security-testing` workspace in the Console, watch Spending & usage,
 > and run `cvp-off` (or close the terminal) when finished.
 
+**Check spend (observed in the Console, 2026-12-01):**
+1. Console > Settings > Workspaces.
+2. Click the workspace (`security-testing`). The side panel shows **This month** spend
+   and **Limit** (it read "No workspace limit" until one is set).
+3. For history, use Console > Spending & usage and filter to the workspace.
+
+**Set a limit:** in that same side panel click **Spend limits ->** and enter a monthly
+cap for the workspace (start small, e.g. a few dollars, and raise it deliberately).
+The panel also links **Rate limits** (default: Org default). Also check the org-wide
+limits under Console > Settings > Limits if you want a hard ceiling for the account.
+Re-open the panel afterwards: **Limit** should show your value, not "No workspace limit".
+
 Run `/status` in each Claude Code session. Fields that matter:
 
 | Field | Meaning |
