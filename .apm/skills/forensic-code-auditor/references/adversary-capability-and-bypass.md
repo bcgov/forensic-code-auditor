@@ -6,6 +6,7 @@
 - [Capability inventory](#capability-inventory)
 - [Control-placement rule](#control-placement-rule)
 - [Bypass primitives](#bypass-primitives)
+- [Pivot to the enforcement layer](#pivot-to-the-enforcement-layer)
 - [Architecture catalogs](#architecture-catalogs)
 - [Bypass matrix and quota](#bypass-matrix-and-quota)
 - [Evidence and reporting](#evidence-and-reporting)
@@ -56,6 +57,12 @@ placement plus a platform or deployment source; no runtime reproduction is neede
 conclusion. How serious the gap is depends on what class C permits for the same operation. If class C
 is not shown, the impact is `NON LIQUET` with an owner question, not an absence of finding.
 
+A check that runs on the server but keys on a value the client supplied or computed is still class A:
+a signature or "proof" derived from a public or recoverable formula, a client-reported program/module/
+machine/OS-user/user-agent/header, or a value seeded from something the client controls (including the
+clock, when the client picks the request time). The check's location does not launder the trust of its
+input; trace what the input is derived from, not where the comparison executes.
+
 ## Bypass primitives
 
 Apply every primitive to every ranked protected operation; mark N/A only with a reason.
@@ -78,6 +85,43 @@ Apply every primitive to every ranked protected operation; mark N/A only with a 
 10. **Confused deputy:** a privileged helper acting on actor-controlled input.
 11. **Persist:** plant something that runs later with more authority (trigger, job, template, memory,
     shared library, workflow file).
+12. **Extract offline:** recover logic, SQL, constants, formulas and secrets from any artifact the actor
+    can obtain, without running the real system. A proprietary or compiled format is not secret: its
+    framing is recoverable from the vendor's own shipped libraries or public tooling, and literal
+    strings, SQL text and constants typically survive compilation. Two independent routes usually exist
+    and both must be checked: (a) edit the editable/decompiled source form and rebuild against any
+    reachable database the actor can compile against (a personal, dev or shared environment), or
+    (b) parse and, if the format allows, patch the compiled artifact directly with no compiler and no
+    database connection at all. Proving one route infeasible does not clear the other.
+13. **Bring your own client or runtime:** run the actor's own, forged or modified client against the
+    real backend using the actor's own legitimate credentials. No access to the production host, no
+    vendor compiler and no build against production is required. This makes a server-hosted, read-only
+    or "nobody can reach the source" deployment of the official client irrelevant unless the backend can
+    reliably authenticate which client is talking to it (see the control-placement rule above).
+14. **Pivot after login:** use a legitimate session, or what it leaves behind (a replayable key or token,
+    a role password a tool printed to output/log/trace, a session left open), to open a second,
+    independent channel with the same effective privileges (a different client, a SQL prompt, any
+    driver), then re-run primitives 1 to 13 from there against the next layer down.
+
+## Pivot to the enforcement layer
+
+When every control above the database is class A, the database is the only layer actually enforcing
+anything; "defense in depth" is true only if that layer holds on its own against a hostile, credentialed
+client, not merely against the developer's own client. After any legitimate login, check whether the
+actor can:
+
+- Open a second, independent channel (a SQL prompt, any driver, a rebuilt or forged client) with the
+  same account, with or without the first session still open, and reach the same effective privileges.
+- Recover or re-derive whatever the first channel needed to reach full privilege (a role password
+  surfaced by debug output, a stored or displayed key, a one-call "enable everything" helper granted to
+  a wide principal) and replay it from the second channel.
+- From there, enumerate what every effectively held role, `PUBLIC` and reachable synonym can read,
+  write and execute, independent of any client-side gate; look for `ANY` privileges, policy-exempt
+  grants, definer-rights code with unvalidated dynamic input, and writable session/context state.
+
+Report the database-reachable privilege set as the actual boundary for each protected operation, not
+the client's intended path. A missing export of that privilege set is an unresolved boundary
+(`NON LIQUET` with an owner question), not a cleared finding.
 
 ## Architecture catalogs
 
@@ -99,10 +143,26 @@ configuration lets the caller override; what the end user knows (their own datab
 - **Roles:** password-protected or secure application roles whose enable logic or password sits in a
   library, form or callable package can be recovered and enabled outside the form. Look for one-shot
   "enable all roles" helpers, `PUBLIC` execute on security packages and `SET ROLE ALL` paths.
-- **Replace and tamper:** a same-named stub library returning "allowed" earlier on the search path; a
-  substituted menu or form; a compiled binary patched without recompiling (inverted branch, edited
-  property, constant). Each needs write access to what the runtime loads: establish who has it, and
-  whether deployment is read-only, hashed or signed.
+- **Extract offline (two independent routes, check both):** (a) convert the binary design file (`.fmb`,
+  `.mmb`, `.olb`, PL/SQL library) to editable text with a matching Forms conversion tool, edit it, and
+  recompile against any reachable database (a personal, dev or shared schema, not necessarily
+  production); or (b) parse the compiled binary's own framing directly: its page/record layout and
+  object/property tables are recoverable from Oracle's own shipped client library by any actor with a
+  copy of it, letting objects, properties and PL/SQL source be read, and in formats that allow it,
+  patched, without a Forms runtime, a compiler, Java or any database connection. Confirming route (a)
+  works is not evidence route (b) is blocked, and vice versa; evaluate each on its own.
+- **Bring your own runtime:** a form built or edited by either route above runs in any compatible
+  runtime (an installed vendor runtime, a standalone launcher, a third-party or custom reimplementation)
+  against the production database using the actor's own valid login. This needs no write access to
+  production's forms directories and no compile against production; it only needs the database to
+  accept that client's connection, which it does unless it can authenticate which client is really
+  talking to it (see the control-placement rule: a client-computed "proof" does not establish that).
+- **Replace and tamper (separately, requires write access):** a same-named stub library returning
+  "allowed" earlier on the search path; a substituted menu or form; a deployed compiled binary patched
+  in place without recompiling (inverted branch, edited property, constant). Each of these, unlike the
+  two rows above, needs write access to what the runtime loads: establish who has it, and whether
+  deployment is read-only, hashed or signed. Report this as a separate, weaker-prerequisite hypothesis
+  from bring-your-own-runtime, not a duplicate of it.
 - **Context:** `:GLOBAL`, `PARAMETER` and package state seeded by launch parameters or another form;
   connection-pool reuse; generic connection accounts; dev or test accounts and roles valid in production.
 - **Out of band:** report runs under other credentials, `HOST`/`TEXT_IO`/WebUtil file access, database
@@ -146,7 +206,9 @@ able to do what (prerequisite), status (`tested`, `untested`, `refuted`, `needs-
 
 Quota for each ranked operation:
 
-- Every applicable primitive among 1 to 5 and 9 has a hypothesis or a stated reason it is N/A.
+- Every applicable primitive among 1 to 5, 9 and 12 to 14 has a hypothesis or a stated reason it is N/A.
+  For primitive 12, both the edit-and-recompile and the direct-binary-parsing routes are addressed
+  separately; ruling out one is never cited as ruling out the other.
 - At least three hypotheses are not the developer's intended path.
 - The two or three strongest get a safe discriminating test (authorized disposable local environment,
   synthetic data) or a specific owner or DBA question.

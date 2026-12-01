@@ -6,13 +6,21 @@
 Execute this inspection when auditing enterprise legacy Oracle Forms (FMB/XML), Oracle Reports, PL/SQL package libraries (PLL/PLD), and database triggers undergoing modern API exposure, re-platforming, microservice extraction, or invariant auditing.
 
 ## 1. Oracle Forms & PL/SQL Library Source Extraction
-Binary `.fmb`, `.mmb`, and `.pll` files cannot be inspected directly by static analysis. Convert them to inspectable plain text:
+The vendor's own `Forms2XML`/conversion tool is the convenient route, not the only one. Its binary
+`.fmb`/`.mmb` page and record framing, and Oracle's internal object-type and property-ID tables, are
+themselves recoverable offline from the vendor's own shipped client library by any actor holding a copy
+of it (no Forms runtime, Java or database connection required), which lets a credible offline parser
+read, and for some formats patch, these files directly. Do not report "no conversion tool available" or
+"binary format" as a reason a design file cannot be inspected or tampered with; that is the primitive-12
+extraction hypothesis in [adversary capability and bypass](../adversary-capability-and-bypass.md), and it
+stands until actually refuted for the deployed version.
 
 Work only on authorized offline copies. Inventory FMB/MMB/PLL and object-library attachments,
 record hashes, exact Forms/Oracle versions and conversion-tool availability. Use a matching
 Forms XML conversion tool for FMB/MMB and library text export for PLL where supported by that
 version; verify tool help first. Do not embed usernames/passwords in command lines, reports or logs.
-If tools are unavailable, request sanitized XML/PLD exports and mark binary/dynamic edges unknown.
+If tools are unavailable, request sanitized XML/PLD exports and mark binary/dynamic edges unknown,
+distinct from marking the offline-parsing route as refuted (it usually is not).
 Never connect conversion tooling to a live enterprise database.
 
 ## 2. Invariant Checklist: Client-Enforced vs Storage-Enforced Rules
@@ -78,4 +86,4 @@ verified by that model. Report Oracle execution `NOT_VERIFIED` until a faithful 
 
 ## 5. Adversary capability pass
 
-Before classifying, complete the [adversary-capability and bypass pass](../adversary-capability-and-bypass.md) for every ranked operation, including its Oracle Forms catalog and bypass matrix. A control implemented only in the Forms client is a placement finding even when no exploit was run.
+Before classifying, complete the [adversary-capability and bypass pass](../adversary-capability-and-bypass.md) for every ranked operation, including its Oracle Forms catalog, the [pivot-to-the-enforcement-layer section](../adversary-capability-and-bypass.md#pivot-to-the-enforcement-layer) and the bypass matrix. A control implemented only in the Forms client is a placement finding even when no exploit was run. Any role-password recovery helper, key-enable-all package, or debug/trace channel that can surface a credential or key is a mandatory pivot hypothesis: state explicitly whether a second independent channel (SQL*Plus, SQL Developer, any driver) can reach the same effective privileges using what the first channel exposed, with or without the first session open.
