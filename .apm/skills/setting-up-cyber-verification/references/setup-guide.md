@@ -80,6 +80,9 @@ it. Layer these:
   (the budget flag only works with `-p` and is checked client-side between turns), or use
   `python3 scripts/setting_up_cyber_verification.py headless "<prompt>"`, which applies
   defaults and prints a spend-check reminder when the run ends.
+- **Baseline cost (observed):** a one-word `say hi` run exceeded a $0.05 budget, because the
+  session loads a large system prompt, rules and MCP tools. Real audits cost far more; start
+  with `--max-budget-usd 1` and adjust from the dashboard.
 - **After every run**, open Console > Settings > Workspaces > `security-testing` (This month)
   or Spending & usage. Make this a habit for the first runs to learn what one audit costs.
 - **Do not** use `--dangerously-skip-permissions` for long unattended runs.
