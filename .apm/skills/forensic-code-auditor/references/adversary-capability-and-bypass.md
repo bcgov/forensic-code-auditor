@@ -203,6 +203,27 @@ accounts, cron and batch scripts, vendor access. These often hold the same data 
 Record one row per hypothesis in [the bypass matrix template](../templates/bypass-matrix.csv):
 operation, control and class (A/B/C), what the actor holds, primitive, one-line hypothesis, who must be
 able to do what (prerequisite), status (`tested`, `untested`, `refuted`, `needs-owner`) and evidence.
+These rows go into the report JSON's optional `bypass_matrix` array (`templates/report.schema.json`),
+which `scripts/render_assessment.py` renders as its own "Bypass Matrix" panel, with class/status
+color-coded and `finding_id` linking a row to its full finding detail. Use the exact `primitive` slug
+below, matching the schema enum, not the bolded prose name:
+
+| # | Primitive (this document) | Schema `primitive` value |
+|---|---|---|
+| 1 | Skip | `skip` |
+| 2 | Direct-call | `direct-call` |
+| 3 | Replace | `replace` |
+| 4 | Tamper | `tamper` |
+| 5 | Forge or escalate context | `forge-or-escalate-context` |
+| 6 | Widen scope | `widen-scope` |
+| 7 | Replay, reorder, race | `replay-reorder-race` |
+| 8 | Downgrade or fail open | `downgrade-or-fail-open` |
+| 9 | Out of band | `out-of-band` |
+| 10 | Confused deputy | `confused-deputy` |
+| 11 | Persist | `persist` |
+| 12 | Extract offline | `extract-offline` |
+| 13 | Bring your own client or runtime | `bring-your-own-runtime` |
+| 14 | Pivot after login | `pivot-after-login` |
 
 Quota for each ranked operation:
 
@@ -217,10 +238,12 @@ Quota for each ranked operation:
 
 ## Evidence and reporting
 
-- **Placement finding:** a control implemented only in class A is reported as its own finding. It may be
+- **Placement finding:** a control implemented only in class A is reported as its own finding, tagged
+  `CONTROL-PLACEMENT-ADVISORY` ([taxonomy](logic-invariants-taxonomy.md)). It may be
   `CONFIRMED` with `STATIC_PROVEN` when the source shows where the control executes, a platform or
   deployment source shows the actor reaches that layer, and the traced path shows no class C check.
-  Missing prerequisites keep it `SUSPECTED`.
+  Missing prerequisites keep it `SUSPECTED`. Tag `ARTIFACT-INTEGRITY-BYPASS` for primitives 3/4/12/13
+  (replace, tamper, extract-offline, bring-your-own-runtime) and `CREDENTIAL-PIVOT` for primitive 14.
 - Keep that finding separate from "unauthorized access demonstrated". Severity uses the contract's
   impact and reachability table from what class C allows, not from whether a particular exploit was run.
 - Untested hypotheses remain in the report with the exact test that would settle them.
