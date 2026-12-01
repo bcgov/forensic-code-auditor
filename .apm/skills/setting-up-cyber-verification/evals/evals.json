@@ -1,0 +1,26 @@
+[
+  {
+    "query": "help me set up my Cyber Verification Program API key",
+    "should_trigger": true
+  },
+  {
+    "query": "my CVP workspace says Ineligible and the API returns 401",
+    "should_trigger": true
+  },
+  {
+    "query": "add cvp and cvp-off functions to my .zshrc for Defense Access",
+    "should_trigger": true
+  },
+  {
+    "query": "how do I set CVP env vars on Windows PowerShell",
+    "should_trigger": true
+  },
+  {
+    "query": "audit this Oracle Forms app for authorization bugs",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I boil an egg?",
+    "should_trigger": false
+  }
+]

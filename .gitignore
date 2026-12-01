@@ -43,3 +43,7 @@ __pycache__/
 *.actual
 *.bqrs
 *.qlx
+
+# Private account-specific setup notes (org IDs, workspace IDs, key handling)
+/docs/private/
+*.local.md

@@ -1,0 +1,82 @@
+# CVP Setup Guide
+
+Generic, shareable steps for using Anthropic's Cyber Verification Program
+(Defense Access) with this project. **No account identifiers or secrets belong
+in this file.** Account-specific values live in `docs/private/` (gitignored).
+
+## Why
+Defense Access lets approved orgs run security work (vulnerability triage,
+malware analysis, detection engineering, IR) through a dedicated workspace.
+Approval alone does nothing: the grant must be assigned to a workspace and be
+**Active**, and traffic must be sent through that workspace.
+
+## Steps
+1. Sign in to the Claude Console as an org Admin/Owner.
+2. **Workspaces** (Settings > Workspaces): create a dedicated workspace. The
+   Default workspace cannot use the program.
+3. **Programs** (Settings > Programs): open *Cyber Verification Program*.
+4. In the *Workspaces* table click your workspace > **Add grant** > select
+   Defense Access > set **Active**.
+5. **Make the workspace eligible (observed 2026-12-01).** On Settings > Programs the
+   workspace showed **Not active**, and on the grant page it showed **Ineligible**
+   even with Access toggled on. Click the workspace and set its API key
+   expiry (a short one, e.g. 7 days, worked). The badge then cleared. Re-open
+   Settings > Programs afterwards and confirm no "Not active" / "Ineligible" badge.
+   Rotating the key means redoing this check.
+6. Check the *Qualifications* panel; fix any unmet requirement it flags.
+   The grant page (Settings > Programs > CVP) shows an **Access** toggle and an
+   **API key expiry** column per workspace. A workspace can be toggled on yet
+   still show **Ineligible** until its requirements are met. The expiry column
+   (shows a warning when "Not set") is the likely one: click **Set expiry** for
+   the workspace and choose a date, then re-check the status.
+7. In Console > API keys, create a key **scoped to that workspace**.
+8. Store the key outside the repo (see below), then verify.
+
+## Key handling
+- Put the key in your shell profile, never in a tracked file:
+  ```sh
+  # ~/.zshrc
+  export ANTHROPIC_API_KEY="sk-ant-..."   # workspace-scoped CVP key
+  ```
+  Then `source ~/.zshrc`.
+- `.env` / `.env.*` are already gitignored in this repo.
+- Claude Code: a Console API key overrides subscription login; run `/status`
+  to confirm which credential is in use.
+
+### Windows (PowerShell)
+```powershell
+setx CVP_ANTHROPIC_API_KEY "sk-ant-..."   # new terminals only; do not commit
+setx CVP_WORKSPACE_ID "wrkspc_..."
+setx CVP_KEY_EXPIRY "YYYY-MM-DD"
+```
+Then add the `cvp` / `cvp-off` functions to `$PROFILE`
+(`python3 scripts/setting_up_cyber_verification.py setup --shell powershell` prints them).
+Restart the terminal and IDE after changing variables; running processes keep old values.
+
+### macOS (zsh)
+`setup` appends the variables and functions to `~/.zshrc`; fill in the values,
+`source ~/.zshrc`, run `cvp`, then launch `claude` from that shell.
+
+## Verify
+```sh
+curl -s https://api.anthropic.com/v1/messages \
+  -H "x-api-key: $ANTHROPIC_API_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "content-type: application/json" \
+  -d '{"model":"claude-sonnet-5-5","max_tokens":16,"messages":[{"role":"user","content":"ping"}]}'
+```
+A 401 means the key/SSO is wrong or not workspace-scoped; a 404 on the model
+means the request is not hitting the grant's workspace.
+
+## Troubleshooting
+| Symptom | Fix |
+|---|---|
+| Toggle on but "Ineligible" | Click workspace > Qualifications; set API key expiry |
+| Workspace shows "Not active" | Open workspace on the program page, read Qualifications |
+| Programs tab missing | Not an org Admin, or no grant issued yet |
+| Assignment blocked | You picked the Default workspace; create a new one |
+| Over seat cap | Reduce members counted toward the grant |
+
+## Containment
+Review Anthropic's agent containment best practices before pointing agents at
+live systems. Run audits against local/cloned code, not production.
