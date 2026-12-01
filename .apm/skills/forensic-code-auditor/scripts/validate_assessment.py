@@ -11,6 +11,32 @@ from pathlib import Path
 
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
 STATUSES = (*ACTIVE, "REFUTED")
+VECTOR_STATUSES = (
+    "CONFIRMED MECHANISM",
+    "PARTIALLY DEMONSTRATED",
+    "SUSPECTED",
+    "NON LIQUET",
+    "HYPOTHESIS - NOT TESTED",
+    "REFUTED",
+)
+VECTOR_CONFIDENCE = ("HIGH", "MEDIUM", "LOW", "NOT ASSESSED")
+VECTOR_SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "NOT RATED")
+VECTOR_FIELDS = (
+    "vector_id",
+    "status",
+    "evidence_confidence",
+    "current_severity",
+    "potential_severity",
+    "established",
+    "unresolved",
+    "potential_consequence",
+    "prerequisites",
+    "security_boundary",
+    "evidence_required",
+    "validation_approach",
+    "confirms",
+    "refutes",
+)
 
 
 def finding_map(report):
@@ -26,6 +52,7 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
     risk_ids = []
     question_ids = []
     answered_ids = []
+    vector_ids = []
     has_risk_section = False
     for section in presentation.get("sections", []):
         purpose = section.get("purpose")
@@ -88,9 +115,45 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
                             or entry.get("evidence_status") == "CONFIRMED"
                         ):
                             errors.append(f"{question_id.group(1)}: open question carries CONFIRMED")
+            if purpose == "threat_vectors":
+                missing = [field for field in VECTOR_FIELDS if not entry.get(field)]
+                if missing:
+                    errors.append(
+                        f"{entry.get('vector_id', '<unidentified vector>')}: "
+                        f"missing threat-vector fields: {', '.join(missing)}"
+                    )
+                vector_id = entry.get("vector_id")
+                if vector_id:
+                    vector_ids.append(vector_id)
+                if entry.get("status") not in VECTOR_STATUSES:
+                    errors.append(f"{vector_id}: unknown vector status {entry.get('status')}")
+                if entry.get("evidence_confidence") not in VECTOR_CONFIDENCE:
+                    errors.append(
+                        f"{vector_id}: unknown evidence confidence {entry.get('evidence_confidence')}"
+                    )
+                for field in ("current_severity", "potential_severity"):
+                    if entry.get(field) not in VECTOR_SEVERITIES:
+                        errors.append(f"{vector_id}: unknown {field} {entry.get(field)}")
+                if (
+                    entry.get("status") == "HYPOTHESIS - NOT TESTED"
+                    and entry.get("current_severity") != "NOT RATED"
+                ):
+                    errors.append(
+                        f"{vector_id}: untested hypothesis must keep current severity NOT RATED"
+                    )
+                if (
+                    entry.get("status") == "CONFIRMED MECHANISM"
+                    and not any(by_id.get(ident, {}).get("evidence_status") == "CONFIRMED" for ident in ids)
+                ):
+                    errors.append(
+                        f"{vector_id}: confirmed mechanism requires at least one linked CONFIRMED finding"
+                    )
     duplicate_questions = sorted({ident for ident in question_ids if question_ids.count(ident) > 1})
     if duplicate_questions:
         errors.append("question ID appears in multiple sections: " + ", ".join(duplicate_questions))
+    duplicate_vectors = sorted({ident for ident in vector_ids if vector_ids.count(ident) > 1})
+    if duplicate_vectors:
+        errors.append("threat vector ID appears more than once: " + ", ".join(duplicate_vectors))
     if check_risk_coverage and has_risk_section:
         duplicate_risks = sorted({ident for ident in risk_ids if risk_ids.count(ident) > 1})
         missing_risks = sorted(set(by_id) - set(risk_ids))
@@ -101,7 +164,7 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
     return errors
 
 
-def validate_rendered(report, html_path):
+def validate_rendered(report, html_path, presentation=None):
     errors = []
     if html_path is None:
         return errors
@@ -129,6 +192,25 @@ def validate_rendered(report, html_path):
     }
     if heatmap_ids != active_ids:
         errors.append("rendered heat-map IDs differ from active findings")
+    if presentation:
+        expected_vectors = {
+            (entry["vector_id"], entry["status"])
+            for section in presentation.get("sections", [])
+            if section.get("purpose") == "threat_vectors"
+            for entry in section.get("entries", [])
+        }
+        actual_vectors = {
+            (vector_id, status)
+            for vector_id, status in re.findall(
+                r'<article class="threat-vector-card" data-vector-id="([^"]+)" '
+                r'data-status="([^"]+)"',
+                text,
+            )
+        }
+        if actual_vectors != expected_vectors:
+            errors.append(
+                "rendered threat-vector IDs/statuses differ from presentation data"
+            )
     return errors
 
 
@@ -141,7 +223,7 @@ def validate_assessment(report, presentation=None, html_path=None, *, raise_on_p
         if raise_on_presentation and presentation_errors:
             raise ValueError("; ".join(presentation_errors))
         errors.extend(presentation_errors)
-    errors.extend(validate_rendered(report, html_path))
+    errors.extend(validate_rendered(report, html_path, presentation))
     return errors
 
 

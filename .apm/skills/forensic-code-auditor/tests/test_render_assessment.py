@@ -182,3 +182,105 @@ class AssessmentTests(unittest.TestCase):
         card = section.rsplit('<div class="info-card', 1)[1]
         self.assertIn("OPEN QUESTION", card)
         self.assertNotIn(">CONFIRMED<", card)
+
+    def test_threat_vectors_render_structured_status_and_evidence_gates(self):
+        from render_assessment import validate_presentation
+
+        finding = dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                       verification="DYNAMIC_REPRODUCED", operation_id="op.direct")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED",
+                      findings=[finding])
+        vector = {
+            "vector_id": "TV-1",
+            "heading": "Direct database bootstrap",
+            "text": "A valid session can reach the bootstrap outside Forms.",
+            "status": "CONFIRMED MECHANISM",
+            "evidence_confidence": "HIGH",
+            "current_severity": "HIGH",
+            "potential_severity": "CRITICAL",
+            "established": "A direct client retained activated roles.",
+            "unresolved": "The effective object and record reach is unknown.",
+            "potential_consequence": "Restricted data or operations may be reachable outside Forms.",
+            "prerequisites": "Valid user credentials and effective bootstrap grants.",
+            "security_boundary": "Oracle-independent authorization for the authenticated user.",
+            "evidence_required": "Effective grants plus approved non-destructive capability matrix.",
+            "validation_approach": "Compare direct-session results with the Forms authorization intent.",
+            "confirms": "A specific restricted capability is accepted from the direct session.",
+            "refutes": "Oracle denies the same capability independently of Forms.",
+            "findings": ["F-1"],
+        }
+        presentation = {
+            "schema_version": 1,
+            "sections": [{
+                "heading": "Threat vectors",
+                "purpose": "threat_vectors",
+                "entries": [vector],
+            }],
+        }
+
+        validate_presentation(presentation)
+        page = render(report, presentation=presentation)
+        start = page.index('<article class="threat-vector-card" data-vector-id="TV-1"')
+        card = page[start:page.index("</article>", start)]
+        for expected in (
+            "CONFIRMED MECHANISM",
+            "Evidence confidence",
+            "HIGH",
+            "Current severity",
+            "Potential severity",
+            "CRITICAL",
+            "What remains unresolved",
+            "Oracle-independent authorization",
+            "What would confirm",
+            "What would refute",
+            'href="#F-1"',
+        ):
+            self.assertIn(expected, card)
+        with tempfile.TemporaryDirectory() as directory:
+            html_path = Path(directory) / "assessment.html"
+            html_path.write_text(page, encoding="utf-8")
+            from validate_assessment import validate_assessment
+            self.assertEqual(validate_assessment(report, presentation, html_path), [])
+
+    def test_threat_vectors_require_complete_evidence_gate_fields(self):
+        from render_assessment import validate_presentation, validate_presentation_consistency
+
+        incomplete = {
+            "schema_version": 1,
+            "sections": [{
+                "heading": "Threat vectors",
+                "purpose": "threat_vectors",
+                "entries": [{
+                    "heading": "Reports",
+                    "text": "Report identity is not established.",
+                    "vector_id": "TV-3",
+                    "status": "HYPOTHESIS - NOT TESTED",
+                }],
+            }],
+        }
+        with self.assertRaisesRegex(ValueError, "is a required property"):
+            validate_presentation(incomplete)
+
+        hypothesis = dict(
+            incomplete["sections"][0]["entries"][0],
+            evidence_confidence="LOW",
+            current_severity="HIGH",
+            potential_severity="CRITICAL",
+            established="Reports are submitted to a configured server.",
+            unresolved="The runtime database identity is unknown.",
+            potential_consequence="A broader identity could return protected data.",
+            prerequisites="A shared account and missing requester-context checks.",
+            security_boundary="Report-time requester authorization.",
+            evidence_required="Runtime connection and privilege evidence.",
+            validation_approach="Trace one approved synthetic report request.",
+            confirms="A broader account returns a denied case.",
+            refutes="The requester's policy is independently reconstructed.",
+        )
+        complete = {"schema_version": 1, "sections": [{
+            "heading": "Threat vectors",
+            "purpose": "threat_vectors",
+            "entries": [hypothesis],
+        }]}
+        validate_presentation(complete)
+        errors = validate_presentation_consistency(complete, [])
+        self.assertTrue(any("NOT RATED" in error for error in errors))

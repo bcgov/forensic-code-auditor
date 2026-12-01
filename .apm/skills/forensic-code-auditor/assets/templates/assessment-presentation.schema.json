@@ -72,6 +72,82 @@
                     "open",
                     "answered"
                   ]
+                },
+                "vector_id": {
+                  "type": "string",
+                  "pattern": "^TV-[0-9]+$"
+                },
+                "status": {
+                  "enum": [
+                    "CONFIRMED MECHANISM",
+                    "PARTIALLY DEMONSTRATED",
+                    "SUSPECTED",
+                    "NON LIQUET",
+                    "HYPOTHESIS - NOT TESTED",
+                    "REFUTED"
+                  ]
+                },
+                "evidence_confidence": {
+                  "enum": [
+                    "HIGH",
+                    "MEDIUM",
+                    "LOW",
+                    "NOT ASSESSED"
+                  ]
+                },
+                "current_severity": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "MEDIUM",
+                    "LOW",
+                    "NOT RATED"
+                  ]
+                },
+                "potential_severity": {
+                  "enum": [
+                    "CRITICAL",
+                    "HIGH",
+                    "MEDIUM",
+                    "LOW",
+                    "NOT RATED"
+                  ]
+                },
+                "established": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unresolved": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "potential_consequence": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "prerequisites": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "security_boundary": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence_required": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "validation_approach": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "confirms": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "refutes": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }
@@ -80,13 +156,52 @@
             "enum": [
               "overview",
               "risk_summaries",
+              "threat_vectors",
               "decisions",
               "questions",
               "actions",
               "limits"
             ]
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "purpose": {
+                  "const": "threat_vectors"
+                }
+              },
+              "required": [
+                "purpose"
+              ]
+            },
+            "then": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "required": [
+                      "vector_id",
+                      "status",
+                      "evidence_confidence",
+                      "current_severity",
+                      "potential_severity",
+                      "established",
+                      "unresolved",
+                      "potential_consequence",
+                      "prerequisites",
+                      "security_boundary",
+                      "evidence_required",
+                      "validation_approach",
+                      "confirms",
+                      "refutes"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

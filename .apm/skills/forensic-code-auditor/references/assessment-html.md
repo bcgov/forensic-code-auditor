@@ -8,6 +8,17 @@ Each summary should state the possible or demonstrated effect, preserve the find
 and link its existing finding ID. Keep severity and evidence status in the heading or text so readers
 can distinguish a confirmed issue from an unresolved exposure.
 
+Use a `threat_vectors` section for architectural hypotheses that must stay separate from canonical
+findings. Each vector requires a stable `TV-n` ID, `status`, `evidence_confidence`,
+`current_severity`, `potential_severity`, and explicit `established`, `unresolved`,
+`potential_consequence`, `prerequisites`, `security_boundary`, `evidence_required`,
+`validation_approach`, `confirms` and `refutes` fields. Supported states are
+`CONFIRMED MECHANISM`, `PARTIALLY DEMONSTRATED`, `SUSPECTED`, `NON LIQUET`,
+`HYPOTHESIS - NOT TESTED` and `REFUTED`. An untested hypothesis must keep
+`current_severity` as `NOT RATED`; potential severity is the impact ceiling, not proof.
+Link existing findings without creating a duplicate canonical finding merely to populate a
+vector card.
+
 Start with [the presentation example](../assets/templates/assessment-presentation.example.json).
 Use [the presentation schema](../assets/templates/assessment-presentation.schema.json) to check
 structure. The save and render commands require `jsonschema` when using presentation JSON.
@@ -47,5 +58,7 @@ See [the reconciliation example](../assets/templates/report-reconciliation.examp
 - rendered total/status counts match the report data.
 
 Presentation entries may declare `severity`, `evidence_status` and `question_status`.
+For threat vectors, the renderer emits dedicated state, confidence and impact badges and the
+assessment validator checks rendered vector IDs/statuses against the presentation JSON.
 Canonical reports may declare `source_snapshot` and `handling` metadata; the renderer displays
 them beside assurance and embeds machine-readable finding counts for post-render validation.

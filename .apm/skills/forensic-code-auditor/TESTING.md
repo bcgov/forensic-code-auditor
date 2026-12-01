@@ -152,9 +152,11 @@ Assessment reconciliation/render acceptance:
 
 ```bash
 python3 -m unittest discover -s tests -p "test_reconcile_report.py" -v
+python3 -m unittest discover -s tests -p "test_render_assessment.py" -v
 python3 -m unittest discover -s tests -p "test_validate_assessment.py" -v
 ```
 
 Use `scripts/validate_assessment.py` as the final delivery gate when an HTML assessment is
 produced. `validate_report.py` proves artifact structure and integrity; it does not prove
-presentation-to-report consistency.
+presentation-to-report consistency. Renderer tests also require threat-vector cards to preserve
+separate state, confidence, current severity, potential severity and confirm/refute gates.
