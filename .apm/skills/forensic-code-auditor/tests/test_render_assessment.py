@@ -159,3 +159,26 @@ class AssessmentTests(unittest.TestCase):
         self.assertIn('id="assessment-counts"', page)
         self.assertIn("commit-abc123", page)
         self.assertIn("INTERNAL", page)
+
+    def test_question_cards_use_question_state_not_linked_finding_status(self):
+        finding = dict(id="F-1", severity="HIGH", evidence_status="CONFIRMED",
+                       verification="STATIC_PROVEN", operation_id="op.auth")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=[finding])
+        presentation = {
+            "schema_version": 1,
+            "sections": [{
+                "heading": "Open questions",
+                "purpose": "questions",
+                "entries": [{
+                    "heading": "OQ-01 · Pending grant evidence",
+                    "text": "Need production grants.",
+                    "question_status": "open",
+                    "findings": ["F-1"],
+                }],
+            }],
+        }
+        page = render(report, presentation=presentation)
+        section = page.split('<h3>OQ-01 · Pending grant evidence</h3>', 1)[0]
+        card = section.rsplit('<div class="info-card', 1)[1]
+        self.assertIn("OPEN QUESTION", card)
+        self.assertNotIn(">CONFIRMED<", card)
