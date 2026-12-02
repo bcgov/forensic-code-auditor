@@ -148,6 +148,15 @@
                 "refutes": {
                   "type": "string",
                   "minLength": 1
+                },
+                "topic": {
+                  "description": "Methodology topic; each methodology section set must cover all four.",
+                  "enum": [
+                    "scope",
+                    "techniques",
+                    "verification",
+                    "risk_areas"
+                  ]
                 }
               }
             }
@@ -155,6 +164,7 @@
           "purpose": {
             "enum": [
               "overview",
+              "methodology",
               "risk_summaries",
               "threat_vectors",
               "decisions",
@@ -200,8 +210,47 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "purpose": {
+                  "const": "methodology"
+                }
+              },
+              "required": [
+                "purpose"
+              ]
+            },
+            "then": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "required": [
+                      "topic"
+                    ],
+                    "not": {
+                      "required": [
+                        "findings"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         ]
+      },
+      "contains": {
+        "type": "object",
+        "required": [
+          "purpose"
+        ],
+        "properties": {
+          "purpose": {
+            "const": "methodology"
+          }
+        }
       }
     }
   }

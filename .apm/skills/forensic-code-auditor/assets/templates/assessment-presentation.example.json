@@ -2,6 +2,32 @@
   "schema_version": 1,
   "sections": [
     {
+      "heading": "How this assessment was done",
+      "purpose": "methodology",
+      "entries": [
+        {
+          "topic": "scope",
+          "heading": "What was reviewed",
+          "text": "The application code, database procedures and build pipeline were read directly. Live servers were not probed."
+        },
+        {
+          "topic": "techniques",
+          "heading": "How it was examined",
+          "text": "Pattern-matching rules and data-flow analysis pointed to possible problems. Each was then traced to see who can reach it, which permissions apply and what data it changes."
+        },
+        {
+          "topic": "verification",
+          "heading": "How results were checked",
+          "text": "A problem is reported as confirmed only when a repeatable check or step-by-step trace showed it. Otherwise the report says what evidence is still needed."
+        },
+        {
+          "topic": "risk_areas",
+          "heading": "What it looked for",
+          "text": "Access and permission gaps, data and transaction errors, and build and system weaknesses."
+        }
+      ]
+    },
+    {
       "heading": "Key decisions",
       "purpose": "overview",
       "entries": [

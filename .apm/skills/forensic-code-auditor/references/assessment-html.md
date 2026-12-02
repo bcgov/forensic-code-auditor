@@ -8,6 +8,25 @@ Each summary should state the possible or demonstrated effect, preserve the find
 and link its existing finding ID. Keep severity and evidence status in the heading or text so readers
 can distinguish a confirmed issue from an unresolved exposure.
 
+Every presentation JSON must include a section with `purpose: "methodology"`. The renderer
+shows it as a plain-language "How this assessment was done" panel at the top of the page, above
+the view tabs, for every project. Its entries need a `topic`, and together they must cover all four:
+
+- `scope`: what was reviewed (for example source code, database logic, pipelines) and that live servers were not probed;
+- `techniques`: the techniques actually run in this engagement;
+- `verification`: how leads were confirmed, and what an unresolved status means;
+- `risk_areas`: the risk areas covered.
+
+Entries render in that order. Methodology entries must not link finding IDs. Write for a
+non-technical reader and name only techniques that were run. `render_assessment.py` and
+`validate_assessment.py` reject a presentation that has no methodology section or is missing a
+topic. Rendering a report without any presentation JSON shows a generic default panel.
+
+Below the methodology panel, every page also shows a fixed "Limits of AI-assisted review"
+notice (`assets/assessment/ai-limits-notice.html`). It records that, across audits of several repositories, AI model
+safety controls withheld some findings (possibly the most severe), so results are a lower bound, and that generic scanners such as CodeQL and Dependabot miss
+many logic and permission flaws. It is not a finding and does not change finding counts.
+
 Use a `threat_vectors` section for architectural hypotheses that must stay separate from canonical
 findings. Each vector requires a stable `TV-n` ID, `status`, `evidence_confidence`,
 `current_severity`, `potential_severity`, and explicit `established`, `unresolved`,

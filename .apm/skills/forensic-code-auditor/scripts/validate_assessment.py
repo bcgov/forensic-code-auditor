@@ -48,6 +48,10 @@ def finding_map(report):
 
 def validate_presentation(presentation, report, *, check_risk_coverage=True):
     errors = []
+    from render_assessment import methodology_gaps
+    gaps = methodology_gaps(presentation)
+    if gaps:
+        errors.append(f"methodology section missing topics: {', '.join(gaps)}")
     by_id = finding_map(report)
     risk_ids = []
     question_ids = []
@@ -70,6 +74,9 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
         for entry in section.get("entries", []):
             ids = entry.get("findings", [])
             question_status = entry.get("question_status")
+            if purpose == "methodology" and ids:
+                errors.append("methodology entries describe the method and must not link findings")
+                continue
             if purpose == "risk_summaries" and len(ids) != 1:
                 errors.append("risk summary must reference exactly one finding")
                 continue
