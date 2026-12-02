@@ -34,6 +34,9 @@ class AssessmentTests(unittest.TestCase):
         self.assertIn("How this assessment was done", page)
         self.assertLess(page.index("methodology-heading"), page.index("ai-limits-heading"))
         self.assertLess(page.index("ai-limits-heading"), page.index('id="view-overview"'))
+        self.assertIn("guardrail block notifications", page)
+        self.assertIn("cannot, by itself, establish", page)
+        self.assertIn("lower bound", page)
         custom = {"schema_version": 1, "sections": [
             {"heading": "Scope <b>", "purpose": "methodology",
              "entries": [dict(e) for e in METHOD["entries"]]},
