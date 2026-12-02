@@ -7,6 +7,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from render_assessment import heatmap, render
 
 
+METHOD = {"heading": "How this assessment was done", "purpose": "methodology", "entries": [
+    {"topic": t, "heading": t.title(), "text": f"Plain-language {t}."}
+    for t in ("scope", "techniques", "verification", "risk_areas")]}
+
 class AssessmentTests(unittest.TestCase):
     def test_classification_and_escaping(self):
         finding = dict(id="F-1", severity="HIGH", evidence_status="NON LIQUET",
@@ -21,6 +25,40 @@ class AssessmentTests(unittest.TestCase):
         for expected in ("PARTIAL", "INCONCLUSIVE", "Need grants", "REFUTED", 'id="F-2"', "&lt;script&gt;"):
             self.assertIn(expected, page)
         self.assertNotIn("<script>", page)
+
+    def test_methodology_panel_default_and_override(self):
+        from render_assessment import validate_presentation
+        from validate_assessment import validate_presentation as check
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="INCONCLUSIVE", findings=[])
+        page = render(report)
+        self.assertIn("How this assessment was done", page)
+        self.assertLess(page.index("methodology-heading"), page.index("ai-limits-heading"))
+        self.assertLess(page.index("ai-limits-heading"), page.index('id="view-overview"'))
+        custom = {"schema_version": 1, "sections": [
+            {"heading": "Scope <b>", "purpose": "methodology",
+             "entries": [dict(e) for e in METHOD["entries"]]},
+            {"heading": "Context", "purpose": "overview", "entries": [{"heading": "Note", "text": "Body"}]}]}
+        validate_presentation(custom)
+        page = render(report, presentation=custom)
+        self.assertIn("Scope &lt;b&gt;", page)
+        self.assertNotIn("methodology-heading", page)
+        self.assertIn("ai-limits-heading", page)
+        self.assertNotIn('data-view="view-sec-', page)
+        self.assertIn("Context", page[page.index('id="view-overview"'):])
+        topics = [e["topic"] for e in custom["sections"][0]["entries"]]
+        self.assertEqual(topics, ["scope", "techniques", "verification", "risk_areas"])
+        self.assertLess(page.index("Plain-language scope."), page.index('id="view-overview"'))
+        missing = {"schema_version": 1, "sections": [custom["sections"][1]]}
+        with self.assertRaisesRegex(ValueError, "(?i)methodology"):
+            validate_presentation(missing)
+        self.assertTrue(any("methodology" in e for e in check(missing, report, check_risk_coverage=False)))
+        partial = {"schema_version": 1, "sections": [dict(METHOD, entries=METHOD["entries"][:2])]}
+        with self.assertRaisesRegex(ValueError, "verification, risk_areas"):
+            validate_presentation(partial)
+        custom["sections"][0]["entries"][0]["findings"] = ["F-1"]
+        with self.assertRaises(ValueError):
+            validate_presentation(custom)
+        self.assertTrue(any("methodology" in e for e in check(custom, report, check_risk_coverage=False)))
 
     def test_empty_report_retains_assurance(self):
         page = render(dict(schema_version=2, assurance="NOT_ASSESSED", conclusion="NOT_ASSESSED", findings=[]))
@@ -40,7 +78,7 @@ class AssessmentTests(unittest.TestCase):
         ]
         report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=findings)
         def presentation(ids):
-            return {"schema_version": 1, "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+            return {"schema_version": 1, "sections": [METHOD, {"heading": "Risks", "purpose": "risk_summaries",
                     "entries": [{"heading": ident, "text": "Plain language summary", "findings": [ident]} for ident in ids]}]}
 
         complete = presentation(["F-1", "F-2"])
@@ -51,7 +89,7 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate.*F-1"):
             render(report, presentation=presentation(["F-1", "F-1"]))
         with self.assertRaisesRegex(ValueError, "exactly one"):
-            render(report, presentation={"schema_version": 1, "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+            render(report, presentation={"schema_version": 1, "sections": [METHOD, {"heading": "Risks", "purpose": "risk_summaries",
                   "entries": [{"heading": "Combined", "text": "Summary", "findings": ["F-1", "F-2"]}]}]})
 
     def test_optional_design_assets_are_embedded_for_offline_use(self):
@@ -78,14 +116,14 @@ class AssessmentTests(unittest.TestCase):
                        verification="NOT_VERIFIED", operation_id="Read records")
         report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=[])
         combined = combine_reports([report, dict(report, findings=[finding])])
-        narrative = {"schema_version": 1, "sections": [{"heading": "Owner questions",
+        narrative = {"schema_version": 1, "sections": [METHOD, {"heading": "Owner questions",
                      "entries": [{"heading": "Policy scope", "text": "Check <role>.", "findings": ["F-1"]}]}]}
         validate_presentation(narrative)
         first = render(combined, presentation=narrative)
         self.assertEqual(first, render(combined, presentation=narrative))
         self.assertIn("Check &lt;role&gt;.", first)
         self.assertIn('href="#F-1"', first)
-        narrative["sections"][0]["entries"][0]["findings"] = ["missing"]
+        narrative["sections"][1]["entries"][0]["findings"] = ["missing"]
         with self.assertRaisesRegex(ValueError, "missing"):
             render(combined, presentation=narrative)
         with self.assertRaises(ValueError):
@@ -99,7 +137,7 @@ class AssessmentTests(unittest.TestCase):
         report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=findings)
         presentation = {
             "schema_version": 1,
-            "sections": [{"heading": "Risks", "purpose": "risk_summaries",
+            "sections": [METHOD, {"heading": "Risks", "purpose": "risk_summaries",
                           "entries": [{"heading": "F-1", "text": "Plain explanation.", "findings": ["F-1"]}]}],
         }
         page = render(report, presentation=presentation)
@@ -117,7 +155,7 @@ class AssessmentTests(unittest.TestCase):
                        verification="DYNAMIC_REPRODUCED", operation_id="op.auth")
         presentation = {
             "schema_version": 1,
-            "sections": [
+            "sections": [METHOD, 
                 {
                     "heading": "Open questions",
                     "purpose": "questions",
@@ -142,10 +180,10 @@ class AssessmentTests(unittest.TestCase):
             ],
         }
         self.assertEqual(validate_presentation_consistency(presentation, [finding]), [])
-        presentation["sections"][1]["entries"][0]["severity"] = "LOW"
+        presentation["sections"][2]["entries"][0]["severity"] = "LOW"
         self.assertTrue(any("severity" in error for error in validate_presentation_consistency(presentation, [finding])))
-        presentation["sections"][1]["entries"][0]["severity"] = "HIGH"
-        presentation["sections"][0]["entries"][0]["question_status"] = "answered"
+        presentation["sections"][2]["entries"][0]["severity"] = "HIGH"
+        presentation["sections"][1]["entries"][0]["question_status"] = "answered"
         self.assertTrue(any("Open question" in error for error in validate_presentation_consistency(presentation, [finding])))
 
     def test_rendered_assessment_contains_machine_readable_counts_and_source_snapshot(self):
@@ -166,7 +204,7 @@ class AssessmentTests(unittest.TestCase):
         report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED", findings=[finding])
         presentation = {
             "schema_version": 1,
-            "sections": [{
+            "sections": [METHOD, {
                 "heading": "Open questions",
                 "purpose": "questions",
                 "entries": [{
@@ -211,7 +249,7 @@ class AssessmentTests(unittest.TestCase):
         }
         presentation = {
             "schema_version": 1,
-            "sections": [{
+            "sections": [METHOD, {
                 "heading": "Threat vectors",
                 "purpose": "threat_vectors",
                 "entries": [vector],
@@ -247,7 +285,7 @@ class AssessmentTests(unittest.TestCase):
 
         incomplete = {
             "schema_version": 1,
-            "sections": [{
+            "sections": [METHOD, {
                 "heading": "Threat vectors",
                 "purpose": "threat_vectors",
                 "entries": [{
@@ -262,7 +300,7 @@ class AssessmentTests(unittest.TestCase):
             validate_presentation(incomplete)
 
         hypothesis = dict(
-            incomplete["sections"][0]["entries"][0],
+            incomplete["sections"][1]["entries"][0],
             evidence_confidence="LOW",
             current_severity="HIGH",
             potential_severity="CRITICAL",
@@ -276,7 +314,7 @@ class AssessmentTests(unittest.TestCase):
             confirms="A broader account returns a denied case.",
             refutes="The requester's policy is independently reconstructed.",
         )
-        complete = {"schema_version": 1, "sections": [{
+        complete = {"schema_version": 1, "sections": [METHOD, {
             "heading": "Threat vectors",
             "purpose": "threat_vectors",
             "entries": [hypothesis],

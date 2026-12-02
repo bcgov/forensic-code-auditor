@@ -120,9 +120,21 @@ def validate_presentation(presentation):
         raise ValueError("Assessment presentation requires jsonschema") from error
     schema_file = ASSETS.parent / "templates" / "assessment-presentation.schema.json"
     schema = json.loads(schema_file.read_text(encoding="utf-8"))
+    missing = methodology_gaps(presentation)
+    if missing:
+        raise ValueError(f"Methodology must cover topics: {', '.join(missing)}")
     error = next(Draft202012Validator(schema).iter_errors(presentation), None)
     if error is not None:
         raise ValueError(f"{error.json_path}: {error.message}")
+
+
+METHODOLOGY_TOPICS = ("scope", "techniques", "verification", "risk_areas")
+
+
+def methodology_gaps(presentation):
+    covered = {entry.get("topic") for section in presentation.get("sections", [])
+               if section.get("purpose") == "methodology" for entry in section.get("entries", [])}
+    return [topic for topic in METHODOLOGY_TOPICS if topic not in covered]
 
 
 def threat_vector_badges(entry):
@@ -242,6 +254,24 @@ def render_presentation(presentation, findings):
     return "".join(sections)
 
 
+def render_methodology(presentation):
+    """Plain-language method panel: presentation `methodology` sections, else the default text."""
+    sections = [s for s in (presentation or {}).get("sections", []) if s.get("purpose") == "methodology"]
+    if not sections:
+        return template("methodology-default.html")
+    rendered = []
+    for section in sections:
+        order = {topic: i for i, topic in enumerate(METHODOLOGY_TOPICS)}
+        entries = "".join(
+            template("presentation-entry.html", heading=escape(entry["heading"]), severity="", badge="",
+                     paragraphs="".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line),
+                     links="")
+            for entry in sorted(section["entries"], key=lambda e: order.get(e.get("topic"), len(order))))
+        rendered.append(template("presentation-section.html", heading=escape(section["heading"]), entries=entries)
+                        .replace('<section class="card-section">', '<section class="card-section methodology">', 1))
+    return "".join(rendered)
+
+
 def risk_summary_map(presentation):
     if not presentation:
         return {}
@@ -331,7 +361,8 @@ def render_views(presentation, findings):
                 raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
             if missing:
                 raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
-        for idx, section in enumerate(presentation["sections"]):
+        narrative_sections = [s for s in presentation["sections"] if s.get("purpose") != "methodology"]
+        for idx, section in enumerate(narrative_sections):
             entries = []
             for entry in section["entries"]:
                 ids = entry.get("findings", [])
@@ -418,6 +449,8 @@ def render(report, *, title="Security assessment", design_assets=None, presentat
                     count_data=count_data,
                     nav=nav,
                     kpis=render_kpis(report["findings"]),
+                    methodology=render_methodology(presentation),
+                    ai_limits=template("ai-limits-notice.html"),
                     dashboard=heatmap(report["findings"]),
                     overview_narrative=overview_narrative,
                     narrative_panels=narrative_panels,

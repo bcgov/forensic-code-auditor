@@ -18,6 +18,70 @@ Those tools can be installed separately without becoming part of this package.
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
 - [Contributor instructions](AGENTS.md)
 
+## Executive summary
+
+A traditional network vulnerability scan probes live servers from the outside. The
+`bcgov/forensic-code-auditor` takes a different approach. It is an evidence-backed security audit
+framework driven by generative AI, and it reads the source code itself: Oracle Forms screens,
+PL/SQL database logic, application code, and CI/CD pipelines.
+
+Automated scanners often raise false alarms. To limit them, the auditor uses several independent
+code-inspection techniques to trace how data and permissions move through a system. Each issue
+must then pass repeatable checks before it can be reported as a confirmed finding. When the
+evidence is incomplete, the issue is reported as unresolved and the report says what evidence is
+still needed.
+
+It focuses on three areas of risk:
+
+- **Access and permission gaps:** people or systems that can see or change things they should not.
+- **Data and transaction errors:** updates that can be lost, duplicated, partly applied or run out of order.
+- **Build and system weaknesses:** pipelines, gateways and dependencies that trust input they should not.
+
+## Audit and scan methodology
+
+All paths below are relative to `.apm/skills/forensic-code-auditor/`.
+
+### Target surface: what is scanned
+
+- **Application source code:** Java, .NET (C#), PHP, Python/Django and TypeScript/JavaScript (`references/rules/semgrep/*.yaml`).
+- **Oracle Forms and PL/SQL database logic:** Forms XML triggers, `SET_ITEM_PROPERTY` and global security attributes, as well as PL/SQL `AUTHID`, `GRANT EXECUTE` and role grants, `DBMS_SESSION` context, OWA CGI identity, scheduler jobs, `UTL_*` external effects and ORDS handlers (`references/rules/semgrep/inventory/`).
+- **CI/CD and gateway configuration:** privileged workflow triggers and gateway route upstreams (`inventory/ci-workflow-privileged-trigger.yaml`, `inventory/gateway-route-upstream.yaml`, `references/cicd-deployment-evidence.md`).
+- **GHAS/CodeQL baselines:** existing code-scanning and security alerts collected by `scripts/collect_github_security.py` (`references/ghas-security-reporting.md`).
+
+### Analytical pipeline: how it scans
+
+1. **Semgrep pattern and inventory matching:** deterministic rules find candidates such as
+   fail-open authorization handlers, ambient header identity trust, check-then-act races, lost
+   updates, floating mutations, autonomous transactions and unscoped object lookups. The
+   `inventory/` rules list sinks and entry points. Each rule ships with a fixture.
+2. **CodeQL interprocedural taint analysis:** queries in `references/rules/codeql/`, including
+   `javascript/UnguardedStateTransition.ql` and `python/UnscopedTenantLookup.ql` /
+   `TenantScopeReview.ql`, trace data flow across function boundaries.
+3. **Operation graph and permission modelling:** `scripts/build_operation_graph.py` builds a
+   bounded inventory of operation candidates. `scripts/authz_effective.py` compares
+   intended, configured and enforced access using declared semantics (default deny, leaf-only
+   inheritance), without calling live systems. `scripts/control_dependency.py` checks what
+   happens if any single control in the declared trust edges fails.
+4. **Forensic invariant audit:** the seven-step method in `instructions.md` (scope, observed
+   facts, boundary conditions, competing reconstructions, degradation, trust dynamics, failure
+   points and discriminating proof). It produces a nine-item dossier for each protected operation.
+5. **Reproduction and validation gates:** `scripts/run_repro.py` records local synthetic
+   reproductions with explicit arguments and a time limit. `scripts/reconcile_report.py` merges
+   changes into the canonical report idempotently. `scripts/validate_report.py` checks report
+   schema v2, the evidence artifacts and declared discovery coverage.
+
+Semgrep and CodeQL results are only candidates for investigation. A finding is confirmed only
+when a trace or reproduction proves it.
+
+### Risk classes: what it scans for
+
+- **Authorization and access-control flaws:** fail-open checks, NULL boolean authorization,
+  DML without an authorization call, unscoped tenant lookups and incorrect permission data.
+- **Transactional and state-integrity bugs:** check-then-act races, lost updates, transaction
+  boundary errors, autonomous transactions and unguarded state transitions.
+- **Supply-chain and runtime trust-boundary flaws:** privileged CI triggers, trust in gateway
+  and ambient headers, definer-rights units, and external effects through scheduler and `UTL_*` calls.
+
 ## Repository layout
 
 ```text
