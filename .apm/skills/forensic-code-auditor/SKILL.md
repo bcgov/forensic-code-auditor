@@ -51,7 +51,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 |---|---|
 | Data-driven permissions and hierarchical menus | [Authorization data integrity](references/authorization-data-integrity.md) |
 | Multiple entry paths, procedures and grants | [Cross-entrypoint authorization](references/cross-entrypoint-authorization.md) |
-| Firewall/gateway/credential/backend; middleware version, patch level and vendor advisories | [Infrastructure trust](references/infrastructure-trust-dependencies.md), [Platform runtime exposure](references/platform-runtime-exposure.md) |
+| Firewall/gateway/credential/backend; middleware version, patch level and vendor advisories | [Infrastructure trust](references/infrastructure-trust-dependencies.md), [Platform runtime exposure](references/platform-runtime-exposure.md), [vulnerability scanning](references/known-vulnerability-scanning.md) |
 | Forms, PL/SQL, globals and DB rights | [Legacy Forms](references/prompts/legacy-forms-authorization-audit.md) |
 | Concurrency/revocation | [TOCTOU](references/prompts/concurrency-toctou-audit.md), [interleaving heuristic](references/game-simulation-rl-auditing.md) |
 | Lifecycle and tenant context | [FSM](references/prompts/state-machine-audit.md), [tenant](references/prompts/multi-tenant-context-audit.md) |

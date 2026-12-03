@@ -25,6 +25,10 @@ For each component record:
 | Network reach | Internet, internal, VPN, jump host or unknown; from a sourced network export only |
 | Hosted authority | Which operations rely on this runtime for identity, session or authorization |
 
+Scanner coverage and the tools that fit each evidence type are in
+[known-vulnerability scanning](known-vulnerability-scanning.md). Include the Java launcher
+(JNLP / Web Start, Forms Standalone Launcher) and client JRE as a separate boundary.
+
 ## Advisory reconciliation
 
 1. Name the vendor advisory (Critical Patch Update, Security Alert) with its date and URL. Fetch it
@@ -60,6 +64,7 @@ production.
 
 ## Report handling
 
+Publish matches in a `known_vulnerabilities` presentation section (one entry per advisory ID).
 Emit one `PERIMETER-BYPASS` candidate per runtime boundary with `CONTROL-DEPENDENCY-FAILURE` only
 when version, reachability and hosted authority are evidenced. Otherwise emit the inventory rows
 and the owner questions above, with the assumption stated. Add a plain-language `risk_summaries`

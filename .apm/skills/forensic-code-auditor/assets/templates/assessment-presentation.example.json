@@ -13,7 +13,7 @@
         {
           "topic": "techniques",
           "heading": "How it was examined",
-          "text": "Pattern-matching rules and data-flow analysis pointed to possible problems. Each was then traced to see who can reach it, which permissions apply and what data it changes."
+          "text": "Pattern-matching rules and data-flow analysis pointed to possible problems. Each was then traced to see who can reach it, which permissions apply and what data it changes. Vendor security advisories were compared with the component versions found, and each match is shown as potential until the installed version is evidenced."
         },
         {
           "topic": "verification",
@@ -44,7 +44,7 @@
       "purpose": "risk_summaries",
       "entries": [
         {
-          "heading": "F-1 \u00b7 Unauthorized record changes \u00b7 HIGH \u00b7 NON LIQUET",
+          "heading": "F-1 · Unauthorized record changes · HIGH · NON LIQUET",
           "text": "A callable database operation may accept a record change without confirming that the current user can make it. Production grants and database checks still need review.",
           "findings": [
             "F-1"
@@ -76,6 +76,29 @@
           "findings": [
             "F-1"
           ]
+        }
+      ]
+    },
+    {
+      "heading": "Known platform vulnerabilities",
+      "purpose": "known_vulnerabilities",
+      "entries": [
+        {
+          "advisory_id": "CVE-0000-00000",
+          "heading": "Example advisory for a middleware component",
+          "text": "Replace with a vendor advisory that matches a discovered component.",
+          "component": "Example application server",
+          "component_family": "Platform runtime",
+          "affected_versions": "As listed by the vendor advisory",
+          "vendor_source": "https://example.invalid/vendor-advisory",
+          "vendor_severity": "As printed by the vendor, with CVSS version",
+          "applicability": "POTENTIAL - VERSION UNVERIFIED",
+          "deployed_version_evidence": "None supplied",
+          "source_copy": "NOT EVIDENCED",
+          "exposure": "Network reachability not evidenced",
+          "potential_consequence": "State the vendor-described impact if present and reachable.",
+          "validation_approach": "Owner supplies installed version and latest applied patch.",
+          "remediation": "Apply the vendor fix or upgrade to a supported release."
         }
       ]
     }

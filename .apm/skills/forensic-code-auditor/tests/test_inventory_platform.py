@@ -34,3 +34,14 @@ def test_empty_result_is_not_clean_and_cve_status_unverified(tmp_path):
     assert data["components"] == []
     assert data["coverage"]["exhaustive"] is False
     assert data["advisory_status"] == "UNVERIFIED"
+
+
+def test_detects_java_launcher_and_jnlp_versions(tmp_path):
+    data = run(tmp_path, {
+        "forms/basejpi.jnlp": '<jnlp>\n<j2se version="1.8+" java-vm-args="-Xmx512m"/>\n</jnlp>\n',
+        "launch.sh": "javaws https://host/forms/frmservlet?config=jpi\n",
+    })
+    products = {c["product"] for c in data["components"]}
+    assert "Java launcher (JNLP / Web Start)" in products
+    jnlp = next(c for c in data["components"] if c["product"] == "Java launcher (JNLP / Web Start)" and c["version"])
+    assert jnlp["version"] == "1.8"

@@ -38,6 +38,16 @@ findings. Each vector requires a stable `TV-n` ID, `status`, `evidence_confidenc
 Link existing findings without creating a duplicate canonical finding merely to populate a
 vector card.
 
+Use a `known_vulnerabilities` section for vendor-advisory matches against platform components
+(Oracle Fusion Middleware, WebLogic, Forms, Java runtime and JNLP launcher). Each entry requires
+`advisory_id` (unique), `component`, `component_family`, `affected_versions`, `vendor_source`,
+`vendor_severity` (as the vendor printed it), `applicability`, `deployed_version_evidence`,
+`source_copy`, `exposure`, `potential_consequence`, `validation_approach` and `remediation`.
+`applicability` is `CONFIRMED PRESENT`, `POTENTIAL - VERSION UNVERIFIED` or `NOT APPLICABLE`;
+`CONFIRMED PRESENT` needs `PRODUCTION` or `OWNER STATEMENT` evidence and a linked CONFIRMED
+finding. The methodology section must state how vendor advisories were reconciled. See
+[known-vulnerability scanning](known-vulnerability-scanning.md).
+
 Start with [the presentation example](../assets/templates/assessment-presentation.example.json).
 Use [the presentation schema](../assets/templates/assessment-presentation.schema.json) to check
 structure. The save and render commands require `jsonschema` when using presentation JSON.

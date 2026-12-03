@@ -21,6 +21,8 @@ VECTOR_STATUSES = (
 )
 VECTOR_CONFIDENCE = ("HIGH", "MEDIUM", "LOW", "NOT ASSESSED")
 VECTOR_SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "NOT RATED")
+VULN_APPLICABILITY = ("CONFIRMED PRESENT", "POTENTIAL - VERSION UNVERIFIED", "NOT APPLICABLE")
+VULN_PRODUCTION_SOURCES = ("PRODUCTION", "OWNER STATEMENT")
 VECTOR_FIELDS = (
     "vector_id",
     "status",
@@ -57,6 +59,7 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
     question_ids = []
     answered_ids = []
     vector_ids = []
+    advisory_ids = []
     has_risk_section = False
     for section in presentation.get("sections", []):
         purpose = section.get("purpose")
@@ -122,6 +125,14 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
                             or entry.get("evidence_status") == "CONFIRMED"
                         ):
                             errors.append(f"{question_id.group(1)}: open question carries CONFIRMED")
+            if purpose == "known_vulnerabilities":
+                advisory = entry.get("advisory_id", "<unidentified advisory>")
+                advisory_ids.append(advisory)
+                if entry.get("applicability") == "CONFIRMED PRESENT":
+                    if entry.get("source_copy") not in VULN_PRODUCTION_SOURCES:
+                        errors.append(f"{advisory}: CONFIRMED PRESENT requires production or owner-statement version evidence")
+                    if not any(by_id.get(ident, {}).get("evidence_status") == "CONFIRMED" for ident in ids):
+                        errors.append(f"{advisory}: CONFIRMED PRESENT requires a linked CONFIRMED finding")
             if purpose == "threat_vectors":
                 missing = [field for field in VECTOR_FIELDS if not entry.get(field)]
                 if missing:
@@ -158,6 +169,18 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
     duplicate_questions = sorted({ident for ident in question_ids if question_ids.count(ident) > 1})
     if duplicate_questions:
         errors.append("question ID appears in multiple sections: " + ", ".join(duplicate_questions))
+    if advisory_ids:
+        method_text = " ".join(
+            f"{entry.get('heading', '')} {entry.get('text', '')}".lower()
+            for section in presentation.get("sections", [])
+            if section.get("purpose") == "methodology"
+            for entry in section.get("entries", [])
+        )
+        if "advisor" not in method_text:
+            errors.append("methodology must state how vendor advisories were reconciled when known vulnerabilities are reported")
+    duplicate_advisories = sorted({ident for ident in advisory_ids if advisory_ids.count(ident) > 1})
+    if duplicate_advisories:
+        errors.append("advisory ID appears more than once: " + ", ".join(duplicate_advisories))
     duplicate_vectors = sorted({ident for ident in vector_ids if vector_ids.count(ident) > 1})
     if duplicate_vectors:
         errors.append("threat vector ID appears more than once: " + ", ".join(duplicate_vectors))
@@ -214,6 +237,16 @@ def validate_rendered(report, html_path, presentation=None):
                 text,
             )
         }
+        expected_advisories = {
+            (entry["advisory_id"], entry["applicability"])
+            for section in presentation.get("sections", [])
+            if section.get("purpose") == "known_vulnerabilities"
+            for entry in section.get("entries", [])
+        }
+        actual_advisories = set(re.findall(
+            r'<article class="known-vuln-card" data-advisory-id="([^"]+)" data-applicability="([^"]+)"', text))
+        if actual_advisories != expected_advisories:
+            errors.append("rendered known-vulnerability IDs/applicability differ from presentation data")
         if actual_vectors != expected_vectors:
             errors.append(
                 "rendered threat-vector IDs/statuses differ from presentation data"

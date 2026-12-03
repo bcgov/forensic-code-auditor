@@ -325,3 +325,104 @@ class AssessmentTests(unittest.TestCase):
         validate_presentation(complete)
         errors = validate_presentation_consistency(complete, [])
         self.assertTrue(any("NOT RATED" in error for error in errors))
+
+
+KNOWN_VULN = {
+    "advisory_id": "CVE-2026-21992",
+    "heading": "CVE-2026-21992: Identity Manager REST WebServices",
+    "text": "Oracle reports unauthenticated remote code execution in the named component.",
+    "component": "Oracle Identity Manager",
+    "component_family": "Oracle Fusion Middleware",
+    "affected_versions": "12.2.1.4.0, 14.1.2.1.0",
+    "vendor_source": "https://www.oracle.com/security-alerts/alert-cve-2026-21992.html",
+    "vendor_severity": "9.8 (CVSS 3.1, as printed by Oracle)",
+    "applicability": "POTENTIAL - VERSION UNVERIFIED",
+    "deployed_version_evidence": "none: no production version or patch level supplied",
+    "source_copy": "NOT EVIDENCED",
+    "exposure": "Unknown: network reachability of the component is not evidenced.",
+    "potential_consequence": "If present and reachable, an unauthenticated attacker could take over the component.",
+    "validation_approach": "Owner supplies installed product versions and latest applied patch.",
+    "remediation": "Apply the vendor fix for a supported release, or upgrade from an unsupported one.",
+}
+
+
+ADVISORY_METHOD = dict(METHOD, entries=[
+    dict(entry, text=entry["text"] + " Vendor advisories were compared with component versions.")
+    if entry["topic"] == "techniques" else entry
+    for entry in METHOD["entries"]
+])
+
+
+class KnownVulnerabilityTests(unittest.TestCase):
+    def presentation(self, **overrides):
+        entry = dict(KNOWN_VULN, **overrides)
+        return {"schema_version": 1, "sections": [METHOD, {
+            "heading": "Known platform vulnerabilities",
+            "purpose": "known_vulnerabilities",
+            "entries": [entry],
+        }]}
+
+    def report(self, status="SUSPECTED"):
+        finding = dict(id="F-1", severity="HIGH", evidence_status=status,
+                       verification="STATIC_TRACE", operation_id="op.x")
+        return dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED",
+                    findings=[finding])
+
+    def test_potential_entry_renders_without_claiming_presence(self):
+        from render_assessment import validate_presentation
+        from validate_assessment import validate_assessment
+
+        presentation = self.presentation()
+        presentation["sections"][0] = ADVISORY_METHOD
+        validate_presentation(presentation)
+        report = self.report()
+        page = render(report, presentation=presentation)
+        start = page.index('<article class="known-vuln-card" data-advisory-id="CVE-2026-21992"')
+        card = page[start:page.index("</article>", start)]
+        for expected in ("POTENTIAL - VERSION UNVERIFIED", "12.2.1.4.0, 14.1.2.1.0",
+                         "9.8 (CVSS 3.1, as printed by Oracle)", "NOT EVIDENCED",
+                         "alert-cve-2026-21992.html"):
+            self.assertIn(expected, card)
+        self.assertNotIn(">CONFIRMED PRESENT<", card)
+        with tempfile.TemporaryDirectory() as directory:
+            html_path = Path(directory) / "a.html"
+            html_path.write_text(page, encoding="utf-8")
+            self.assertEqual([e for e in validate_assessment(report, presentation, html_path)
+                              if "risk summar" not in e], [])
+
+    def test_confirmed_presence_needs_production_evidence_and_confirmed_finding(self):
+        from render_assessment import validate_presentation_consistency
+
+        lab = self.presentation(applicability="CONFIRMED PRESENT", source_copy="LAB",
+                                deployed_version_evidence="Lab image banner shows 14.1.2.1.0")
+        errors = validate_presentation_consistency(lab, [])
+        self.assertTrue(any("CVE-2026-21992" in e and "production" in e for e in errors))
+
+        unlinked = self.presentation(applicability="CONFIRMED PRESENT", source_copy="PRODUCTION",
+                                     deployed_version_evidence="Owner patch inventory 2026-12-02")
+        errors = validate_presentation_consistency(unlinked, [])
+        self.assertTrue(any("CONFIRMED finding" in e for e in errors))
+
+    def test_missing_fields_and_duplicates_are_rejected(self):
+        from render_assessment import validate_presentation, validate_presentation_consistency
+
+        bad = self.presentation()
+        del bad["sections"][1]["entries"][0]["vendor_source"]
+        with self.assertRaisesRegex(ValueError, "is a required property"):
+            validate_presentation(bad)
+
+        dup = self.presentation()
+        dup["sections"][1]["entries"].append(dict(KNOWN_VULN))
+        errors = validate_presentation_consistency(dup, [])
+        self.assertTrue(any("more than once" in e for e in errors))
+
+    def test_known_vulnerability_section_requires_advisory_methodology(self):
+        from render_assessment import validate_presentation_consistency
+
+        presentation = self.presentation()
+        errors = validate_presentation_consistency(presentation, [])
+        self.assertTrue(any("methodology" in e and "advisor" in e for e in errors))
+
+        presentation["sections"][0] = ADVISORY_METHOD
+        errors = validate_presentation_consistency(presentation, [])
+        self.assertFalse(any("advisor" in e and "methodology" in e for e in errors))
