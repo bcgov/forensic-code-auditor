@@ -157,6 +157,57 @@
                     "verification",
                     "risk_areas"
                   ]
+                },
+                "advisory_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "component": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "component_family": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "affected_versions": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "vendor_source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "vendor_severity": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "deployed_version_evidence": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "exposure": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "remediation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "applicability": {
+                  "enum": [
+                    "CONFIRMED PRESENT",
+                    "POTENTIAL - VERSION UNVERIFIED",
+                    "NOT APPLICABLE"
+                  ]
+                },
+                "source_copy": {
+                  "enum": [
+                    "PRODUCTION",
+                    "OWNER STATEMENT",
+                    "LAB",
+                    "NOT EVIDENCED"
+                  ]
                 }
               }
             }
@@ -167,6 +218,7 @@
               "methodology",
               "risk_summaries",
               "threat_vectors",
+              "known_vulnerabilities",
               "decisions",
               "questions",
               "actions",
@@ -233,6 +285,58 @@
                       "required": [
                         "findings"
                       ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "purpose": {
+                  "const": "known_vulnerabilities"
+                }
+              },
+              "required": [
+                "purpose"
+              ]
+            },
+            "then": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "required": [
+                      "advisory_id",
+                      "component",
+                      "component_family",
+                      "affected_versions",
+                      "vendor_source",
+                      "vendor_severity",
+                      "applicability",
+                      "deployed_version_evidence",
+                      "source_copy",
+                      "exposure",
+                      "potential_consequence",
+                      "validation_approach",
+                      "remediation"
+                    ],
+                    "properties": {
+                      "applicability": {
+                        "enum": [
+                          "CONFIRMED PRESENT",
+                          "POTENTIAL - VERSION UNVERIFIED",
+                          "NOT APPLICABLE"
+                        ]
+                      },
+                      "source_copy": {
+                        "enum": [
+                          "PRODUCTION",
+                          "OWNER STATEMENT",
+                          "LAB",
+                          "NOT EVIDENCED"
+                        ]
+                      }
                     }
                   }
                 }

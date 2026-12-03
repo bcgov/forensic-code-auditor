@@ -207,6 +207,28 @@ def render_threat_vector(entry):
     )
 
 
+def render_known_vulnerability(entry):
+    """Render a vendor advisory match; presence stays potential until version evidence exists."""
+    applicability = entry["applicability"]
+    badge_class = {"CONFIRMED PRESENT": "b-vector-confirmed",
+                   "POTENTIAL - VERSION UNVERIFIED": "b-vector-hypothesis"}.get(applicability, "b-status")
+    badges = (f'<span class="badge {badge_class}">{escape(applicability)}</span>'
+              f'<span class="badge b-status">{escape(entry["advisory_id"])}</span>'
+              f'<span class="badge b-status">Evidence source: {escape(entry["source_copy"])}</span>')
+    links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
+                     for ident in entry.get("findings", []))
+    source = entry["vendor_source"]
+    vendor_link = (f'<a href="{escape(source)}" rel="noopener noreferrer">{escape(source)}</a>'
+                   if source.startswith("https://") else escape(source))
+    intro = "".join(f"<p>{escape(line)}</p>" for line in entry.get("text", "").splitlines() if line)
+    values = {f: escape(entry[f]) for f in ("advisory_id", "applicability", "source_copy", "heading", "component",
+              "component_family", "affected_versions", "vendor_severity", "deployed_version_evidence", "exposure",
+              "potential_consequence", "validation_approach", "remediation")}
+    return template("known-vulnerability-entry.html", badges=badges, intro=intro, vendor_link=vendor_link,
+                    links=('<p class="known-vuln-links"><strong>Related findings</strong> '
+                           f"{links}</p>" if links else ""), **values)
+
+
 def combine_reports(reports):
     """Build a display view of separately validated reports with the same verdict."""
     primary, *additional = reports
@@ -245,6 +267,9 @@ def render_presentation(presentation, findings):
             links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
             if section.get("purpose") == "threat_vectors":
                 entries.append(render_threat_vector(entry))
+                continue
+            if section.get("purpose") == "known_vulnerabilities":
+                entries.append(render_known_vulnerability(entry))
                 continue
             paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
             entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
@@ -392,6 +417,9 @@ def render_views(presentation, findings):
                 links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
                 if section.get("purpose") == "threat_vectors":
                     entries.append(render_threat_vector(entry))
+                    continue
+                if section.get("purpose") == "known_vulnerabilities":
+                    entries.append(render_known_vulnerability(entry))
                     continue
                 paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
                 entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),

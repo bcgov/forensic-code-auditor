@@ -19,9 +19,10 @@ PRODUCTS = [
     ("Oracle Coherence", r"coherence"),
     ("Oracle Fusion Middleware", r"fusion[-_ ]middleware"),
     ("Java runtime", r"\b(?:openjdk|jdk|jre)[-_ ]?\d"),
+    ("Java launcher (JNLP / Web Start)", r"\.jnlp\b|<j2se|<jnlp|javaws|frmsal|standalone[-_ ]launcher|jinitiator"),
     ("Oracle Database listener", r"tnslsnr|listener\.ora"),
 ]
-VERSION = re.compile(r"\b(\d{1,2}\.\d+(?:\.\d+){1,3})\b")
+VERSION = re.compile(r"\b(\d{1,2}\.\d+(?:\.\d+){1,3})\b|j2se version=\"(\d+\.\d+)")
 PORT = re.compile(r"\b(7001|7002|9001|9002|7777|4443|1521|5556)\b")
 PORT_ROLE = {7001: "WebLogic HTTP/T3", 7002: "WebLogic TLS/T3S", 9001: "managed server/Forms",
              9002: "managed server TLS", 7777: "web tier", 4443: "web tier TLS",
@@ -45,7 +46,7 @@ def scan(root: Path):
                 if re.search(pattern, text, re.I):
                     version = VERSION.search(text)
                     components.append({"product": product, "file": rel, "line": number or None,
-                                       "version": version.group(1) if version else None,
+                                       "version": (version.group(1) or version.group(2)) if version else None,
                                        "evidence": text.strip()[:160]})
             if number:
                 for port in PORT.findall(text):
