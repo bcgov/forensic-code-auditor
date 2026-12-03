@@ -17,13 +17,13 @@ description: >-
 
 Read [the execution contract](instructions.md), then apply the required [analyst reasoning safeguards](agents/forensic-systems-analyst.md). Preserve
 the four evidence levels, separate verification/assurance/severity, independent policy provenance and safe local reproductions. Scanner hits,
-generated tests and report validity are not proof of vulnerability or safety. Syntax/style, dependency-CVE-only scans and generic walkthroughs are
-outside this skill's scope.
+generated tests and report validity are not proof of vulnerability or safety. Syntax/style, library-by-library dependency-CVE scans and generic walkthroughs are
+outside this skill's scope; the platform runtime that hosts authorization logic is in scope (see below).
 
 ## Mandatory discovery before routing
 
-Persist a bounded inventory of protected operations, entry points, permission stores, privileged execution identities, async paths, tenant boundaries
-and legacy UI/DB access. Include unsupported, excluded and dynamic paths explicitly. Run [inventory and path reconstruction](references/cross-entrypoint-authorization.md) before deciding which specialists apply. Supplement unsupported executable languages manually; an empty extractor result
+Persist a bounded inventory of protected operations, entry points, permission stores, privileged execution identities, async paths, tenant boundaries,
+legacy UI/DB access and the platform runtime (application server, Forms/Reports, identity/web-services manager, web tier, JDK, listener) with version, patch level, support status and reachability. Include unsupported, excluded and dynamic paths explicitly. Run [inventory and path reconstruction](references/cross-entrypoint-authorization.md) before deciding which specialists apply. Supplement unsupported executable languages manually; an empty extractor result
 is not an empty attack surface. Never call candidate extraction exhaustive ground truth. For agent systems, include ingestion, context/delegation,
 direct helper execution, memory writes, remote updates and independent audit paths; route these through the agent runtime reference below.
 
@@ -51,7 +51,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 |---|---|
 | Data-driven permissions and hierarchical menus | [Authorization data integrity](references/authorization-data-integrity.md) |
 | Multiple entry paths, procedures and grants | [Cross-entrypoint authorization](references/cross-entrypoint-authorization.md) |
-| Firewall/gateway/credential/backend dependencies | [Infrastructure trust](references/infrastructure-trust-dependencies.md) |
+| Firewall/gateway/credential/backend; middleware version, patch level and vendor advisories | [Infrastructure trust](references/infrastructure-trust-dependencies.md), [Platform runtime exposure](references/platform-runtime-exposure.md) |
 | Forms, PL/SQL, globals and DB rights | [Legacy Forms](references/prompts/legacy-forms-authorization-audit.md) |
 | Concurrency/revocation | [TOCTOU](references/prompts/concurrency-toctou-audit.md), [interleaving heuristic](references/game-simulation-rl-auditing.md) |
 | Lifecycle and tenant context | [FSM](references/prompts/state-machine-audit.md), [tenant](references/prompts/multi-tenant-context-audit.md) |
