@@ -35,13 +35,13 @@ harness. Select a harness explicitly when needed with `--target codex`, `--targe
 Run from the consuming project to install the current default branch for Codex:
 
 ```bash
-apm install https://github.com/richfrem/forensic-code-auditor --target codex
+apm install https://github.com/bcgov/forensic-code-auditor --target codex
 ```
 
 Select multiple harnesses with a comma-separated list:
 
 ```bash
-apm install https://github.com/richfrem/forensic-code-auditor --target codex,copilot,claude
+apm install https://github.com/bcgov/forensic-code-auditor --target codex,copilot,claude
 ```
 
 Other supported targets include `antigravity`, `gemini`, `cursor`, `opencode` and `windsurf`.
@@ -51,14 +51,14 @@ Use `apm install --help` for the full list. Do not repeat `--target`: only its l
 Add `--global` for user-wide installation instead of project-local installation:
 
 ```bash
-apm install https://github.com/richfrem/forensic-code-auditor --target codex,copilot,claude --global
+apm install https://github.com/bcgov/forensic-code-auditor --target codex,copilot,claude --global
 ```
 
 For reproducible installation, pin an existing commit SHA or release tag. Replace the placeholder;
 do not copy it literally:
 
 ```bash
-apm install "https://github.com/richfrem/forensic-code-auditor#<commit-sha-or-tag>" --target codex,copilot,claude
+apm install "https://github.com/bcgov/forensic-code-auditor#<commit-sha-or-tag>" --target codex,copilot,claude
 ```
 
 APM can maintain a lockfile in the consuming project for reproducibility. This dependency-free source
@@ -93,7 +93,7 @@ package at the desired commit, then pack its resolved deployed files:
 ```bash
 mkdir -p /tmp/forensic-auditor-bundle
 cd /tmp/forensic-auditor-bundle
-apm install "https://github.com/richfrem/forensic-code-auditor#<commit-sha>" --target codex
+apm install "https://github.com/bcgov/forensic-code-auditor#<commit-sha>" --target codex
 apm pack --format apm --archive --output ./dist
 ```
 
