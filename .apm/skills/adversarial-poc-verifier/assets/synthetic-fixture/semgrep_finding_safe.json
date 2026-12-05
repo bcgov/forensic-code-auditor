@@ -1,0 +1,8 @@
+{
+  "classification": "synthetic",
+  "scanner": "semgrep",
+  "rule_id": "forensic.python.fail-open-auth",
+  "operation_id": "OP-SYNTH-002",
+  "file": "safe_authz_slice.py",
+  "message": "Check whether approve_transfer can commit without user_role == 'admin'."
+}

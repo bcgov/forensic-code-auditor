@@ -7,8 +7,8 @@ Crow, Raven and other scanners may be installed separately as development tools 
 Their presence does not change this architecture or confer authority on their scan results.
 Local checkouts live in ignored `repos/`; local reports and private findings live in ignored `temp/`.
 
-The canonical distribution root is `.apm/skills/forensic-code-auditor/`. `apm.yml` includes only that
-skill. APM deploys authored source to harness-specific locations; installed copies are outputs.
+The canonical distribution roots are `.apm/skills/forensic-code-auditor/` and `.apm/skills/adversarial-poc-verifier/`. `apm.yml` includes both
+skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
 
 ## Analytical flow
 

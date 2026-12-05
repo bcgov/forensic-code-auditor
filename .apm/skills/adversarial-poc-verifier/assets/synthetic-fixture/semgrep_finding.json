@@ -1,0 +1,10 @@
+{
+  "classification": "synthetic",
+  "scanner": "semgrep",
+  "rule_id": "forensic.python.fail-open-auth",
+  "operation_id": "OP-SYNTH-001",
+  "file": "vuln_authz_slice.py",
+  "start_line": 8,
+  "end_line": 13,
+  "message": "Authorization helper returns True when user_role is None (fail-open)."
+}

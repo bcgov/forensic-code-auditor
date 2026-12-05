@@ -1,0 +1,38 @@
+{
+  "id": "F-SYNTH-001",
+  "operation_id": "OP-SYNTH-001",
+  "category": "FAIL-OPEN-AUTH",
+  "tags": ["POLICY-EVALUATION-INCONSISTENCY"],
+  "severity": "HIGH",
+  "evidence_status": "SUSPECTED",
+  "verification": "TEST_GENERATED",
+  "policy_basis": {
+    "class": "requirement_doc",
+    "ref": {
+      "file": "synthetic-policy.md",
+      "locator": "L1-L5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "location": {
+    "file": "vuln_authz_slice.py",
+    "locator": "L8-L13",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "proof": [],
+  "entry_points": ["approve_transfer"],
+  "poc_counterexample": {
+    "reachable": true,
+    "input_vector": {
+      "user_role": null,
+      "amount": 500
+    },
+    "execution_trace": [
+      "approve_transfer(user_role=None, amount=500)",
+      "require_admin(None) -> True",
+      "returns committed transfer without admin role"
+    ],
+    "preconditions": ["Caller omits user_role (None)"],
+    "expected_invariant_breach": "approve_transfer commits when user_role != 'admin'"
+  }
+}

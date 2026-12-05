@@ -16,4 +16,5 @@ dependencies:
   mcp: []
 includes:
   - .apm/skills/forensic-code-auditor
+  - .apm/skills/adversarial-poc-verifier
 scripts: {}
