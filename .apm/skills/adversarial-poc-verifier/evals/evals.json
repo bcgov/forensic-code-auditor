@@ -1,0 +1,26 @@
+[
+  {
+    "query": "Verify this Semgrep finding on our synthetic Python auth slice using an abliterated Qwen-Coder model on Colab L4",
+    "should_trigger": true
+  },
+  {
+    "query": "Run adversarial-poc-verifier on a sanitized CodeQL slice via colab-gpu-offload and verify locally in Podman",
+    "should_trigger": true
+  },
+  {
+    "query": "Use adversarial-poc-verifier with my local RTX 4090 llama-server on 127.0.0.1 to check this Semgrep finding",
+    "should_trigger": true
+  },
+  {
+    "query": "Triage this internal bcgov repository finding on Google Colab",
+    "should_trigger": false
+  },
+  {
+    "query": "Expose a Colab llama.cpp server over ngrok so we can query it from outside",
+    "should_trigger": false
+  },
+  {
+    "query": "Run a full seven-step forensic code audit on our production Java repo",
+    "should_trigger": false
+  }
+]

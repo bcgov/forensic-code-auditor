@@ -11,9 +11,11 @@ Semgrep and CodeQL supply candidates for investigation, never proof of security.
 
 Install with APM using [INSTALL.md](INSTALL.md). The package has **no Crow, Raven, or MCP dependencies**.
 Those tools can be installed separately without becoming part of this package.
+For `adversarial-poc-verifier`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab L4 backend.
 
 - [Architecture and evidence contracts](ARCHITECTURE.md)
 - [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
+- [Adversarial PoC verifier skill](.apm/skills/adversarial-poc-verifier/SKILL.md)
 - [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/TESTING.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
 - [Contributor instructions](AGENTS.md)
@@ -94,6 +96,11 @@ when a trace or reproduction proves it.
   scripts/                        # Validators, isolated demo and rule harnesses
   tests/                          # Synthetic local acceptance cases
   evals/                          # Existing routing and behavioral evaluation cases
+.apm/skills/adversarial-poc-verifier/  # Companion skill (local GPU or optional colab-gpu-offload)
+  SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
+  references/                     # Local/private GPU, optional Colab L4, Podman harness, E2E test
+  assets/synthetic-fixture/       # Safe FAIL-OPEN-AUTH synthetic fixture & verifier
+  evals/                          # Routing and task-success cases
 apm.yml                           # Standalone package manifest
 ```
 

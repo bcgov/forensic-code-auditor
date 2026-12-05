@@ -1,0 +1,62 @@
+---
+name: adversarial-poc-verifier
+description: >-
+  Verifies static-analysis findings for reachability and exploitability using
+  4-bit abliterated coding models on local GPUs or via colab-gpu-offload on a
+  Colab L4 GPU, with zero-tunnel 127.0.0.1 inference and deterministic local
+  Podman verification. Use when triaging Semgrep or CodeQL candidate findings;
+  never transmit proprietary or internal bcgov code to Colab.
+argument-hint: "[gate|local-gpu|colab-infer|verify-local|e2e-test]"
+---
+
+# Adversarial PoC Verifier (`adversarial-poc-verifier`)
+
+Verifies static-analysis findings by running 4-bit quantized abliterated coding models on either **local/private GPU compute** (no cloud account or external skills required) or **Google Colab L4** (optional cloud backend via `colab-gpu-offload`), then verifying generated counterexamples deterministically in an isolated local Podman harness.
+
+## Contents
+
+- [Constraints](#constraints) • [Execution Backends](#execution-backends) • [Quick start](#quick-start) • [Workflow](#workflow) • [Output Contract](#output-contract) • [Verification](#verification) • [References](#references)
+
+## Constraints
+
+1. **Data-Classification Gate (Hard Block for Cloud)**: Refuse Colab/cloud execution unless the target is explicitly flagged as `public`, `synthetic`, or `sanitized`/`redacted`. **NEVER** transmit proprietary, confidential, or internal `bcgov` source code to a personal Colab VM. Missing or ambiguous classification = immediate abort for cloud backends.
+2. **Zero-Tunnel Architecture**: Serve the 4-bit model (`llama.cpp` or `vLLM`) strictly bound to `127.0.0.1`. **Explicitly ban** `ngrok`, `cloudflared`, `localtunnel`, or any public tunnel URL.
+3. **Minimal Slice Only**: Transmit only the minimal Semgrep/CodeQL finding and relevant control-flow or PL/SQL slice—never whole repositories, configs, or credentials.
+4. **No LLM Authority**: Model output is `TEST_GENERATED` / `SUSPECTED` until reproduced deterministically in an isolated local Podman harness (`--network=none`).
+5. **Immediate Cloud Teardown**: When using Colab, disconnect and delete the runtime immediately after collecting the JSON output.
+
+## Execution Backends
+
+- **Pattern A / C — Local or Private GPU** ([local-gpu-compute.md](references/local-gpu-compute.md)): Runs `llama.cpp` or `vLLM` on local workstation GPU / Apple Silicon (or SSH-forwarded private GPU). Requires **no** `agent-plugins-skills` APM install, **no** `colab-mcp`, and **no** Google/Gemini account.
+- **Pattern B — Google Colab L4** ([colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md)): Optional cloud backend for users with a **Google/Gemini account** (Colab Pro / CCU) and `agent-plugins-skills` (`colab-gpu-offload`) installed globally via APM. Preferred: headless `google-colab-cli` step runner (`allocate` -> `install` -> `serve` -> `query` -> `stop`, one slow step at a time; GPU allocation takes minutes). `colab-mcp`/browser is the fallback.
+
+## Quick start
+
+1. Pick backend: **Local GPU** (offline) or **Colab L4** (verify `classification: public | synthetic | sanitized` first).
+2. Start `vLLM` (preferred) or `llama-server` on `127.0.0.1:8090` (locally or inside the Colab L4 kernel via `colab-gpu-offload`).
+3. Submit the minimal finding + slice via `scripts/verify_finding.py` (enforces the Data-Classification Gate and queries `http://127.0.0.1:8090/v1/chat/completions`), disconnect Colab if used, and run `verify_local.py` inside `--network=none` Podman.
+
+## Workflow
+
+1. **Backend & Data-Classification Gate**: Select Local/Private GPU or Colab L4. If Colab L4, enforce `classification: public | synthetic | sanitized` (abort on `internal`/`confidential`/`bcgov`/unset) and confirm `colab-gpu-offload` + Google/Gemini Colab access.
+2. **Inference Setup**: Launch `llama.cpp` or `vLLM` on `127.0.0.1` ([local-gpu-compute.md](references/local-gpu-compute.md) or [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md)).
+3. **Minimal-Slice Inference**: Query `http://127.0.0.1:<port>/v1/chat/completions` with the Semgrep/CodeQL finding + slice and capture strict JSON.
+4. **Cloud Teardown (Colab only)**: Immediately run `colab_infer_cli.py stop` (confirms 0 sessions) or, in the browser, `Runtime -> Disconnect and delete runtime`.
+5. **Model verdicts are hypotheses**: Request JSON mode (`response_format: json_object`) and never accept `reachable` on the model's word; abliterated 7B models produced a verified false positive on the negative control ([synthetic-e2e-test.md](references/synthetic-e2e-test.md)).
+6. **Local Empirical Verification**: Route the JSON counterexample into the isolated local Podman harness (`--network=none --read-only`) to record `DYNAMIC_REPRODUCED` (`CONFIRMED`), `REFUTED`, or `NON LIQUET` ([local-podman-verification.md](references/local-podman-verification.md)).
+
+## Output Contract
+
+Require the model to emit strict JSON aligned with `forensic-code-auditor`'s `report.schema.json` finding structure (`id`, `operation_id`, `category`, `severity`, `evidence_status`, `verification`, `policy_basis`, `location`, `proof`, `entry_points`, plus `poc_counterexample`). See [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md#4-strict-json-output-schema) for the exact schema.
+
+## Verification
+
+Run the safe synthetic fixture loop (`assets/synthetic-fixture/vuln_authz_slice.py`) following [synthetic-e2e-test.md](references/synthetic-e2e-test.md) to validate the gate, inference, teardown, and local Podman verdict.
+
+## References
+
+- [abliterated-model-catalog.md](references/abliterated-model-catalog.md) — Curated Hugging Face abliterated coding models by GPU tier (`T4`, `L4`, `A100`, `G4`) and supply-chain safety checklist.
+- [local-gpu-compute.md](references/local-gpu-compute.md) — Local GPU / Apple Silicon and private SSH-forwarded GPU patterns (no `agent-plugins-skills` or Google/Gemini account required).
+- [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md) — Optional Google Colab L4 backend (`colab-gpu-offload`, Google/Gemini account, `colab-mcp`, `127.0.0.1` serving, and strict JSON schema).
+- [local-podman-verification.md](references/local-podman-verification.md) — Isolated Podman verification harness, verdict mapping, and runtime teardown checklist.
+- [synthetic-e2e-test.md](references/synthetic-e2e-test.md) — Safe end-to-end test procedure using the intentional synthetic `FAIL-OPEN-AUTH` fixture.
