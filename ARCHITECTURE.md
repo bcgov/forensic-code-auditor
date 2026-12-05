@@ -42,7 +42,7 @@ authorization. New procedures are manual references, not an automatic orchestrat
 | `instructions.md` | Canonical doctrine, evidence/assurance meanings and operation completion |
 | `agents/forensic-systems-analyst.md` | Analyst role and operation-centric execution discipline |
 | `references/` | Authorization-data reconstruction, cross-entrypoint tracing, infrastructure trust, taxonomy and specialist prompts |
-| `templates/` | Report schema, operation coverage, permission matrix and assurance skeleton |
+| `assets/templates/` | Report schema, operation coverage, permission matrix, assurance skeleton, presentation, audit intake and issue-draft templates |
 | `scripts/` | Report validation, local demo and reproducible scanner testing |
 | `tests/` | Vulnerable/protected synthetic models and negative report-contract cases |
 | `evals/` | Preserved routing and behavior tasks; these are not automatically executed LLM evaluations |

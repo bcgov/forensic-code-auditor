@@ -29,7 +29,7 @@ class DocTests(unittest.TestCase):
             self.assertTrue((ROOT / 'references' / name).is_file())
 
     def test_enums_and_links(self):
-        schema=json.loads((ROOT/'templates/report.schema.json').read_text())
+        schema=json.loads((ROOT/'assets/templates/report.schema.json').read_text())
         instructions=(ROOT/'instructions.md').read_text()
         finding=schema['properties']['findings']['items']['properties']
         for name,values in [('Evidence',finding['evidence_status']['enum']),('Verification',finding['verification']['enum']),('Severity',finding['severity']['enum']),('Assurance',schema['properties']['assurance']['enum']),('Conclusion',schema['properties']['conclusion']['enum'])]:

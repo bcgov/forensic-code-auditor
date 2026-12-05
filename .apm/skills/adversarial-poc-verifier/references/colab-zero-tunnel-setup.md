@@ -76,7 +76,7 @@ print(result["choices"][0]["message"]["content"])
 
 ## 4. Strict JSON Output Schema
 
-The model must return a single JSON object matching `forensic-code-auditor` `templates/report.schema.json` finding fields plus `poc_counterexample`:
+The model must return a single JSON object matching the `forensic-code-auditor` skill's schema-v2 report finding fields (its `report.schema.json` template) plus `poc_counterexample`:
 
 ```json
 {

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def validate(report):
     """Return all structural and semantic errors without mutating the report."""
-    schema = json.loads((ROOT / 'templates/report-v1.schema.json').read_text())
+    schema = json.loads((ROOT / 'assets/templates/report-v1.schema.json').read_text())
     errors = [f'{list(e.path)}: {e.message}' for e in jsonschema.Draft202012Validator(schema).iter_errors(report)]
     if errors:
         return errors
