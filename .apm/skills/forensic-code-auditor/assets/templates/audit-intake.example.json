@@ -1,0 +1,27 @@
+{
+  "intake_version": 1,
+  "recorded_at": "2026-12-05T13:30:00-08:00",
+  "target": {
+    "repository": "https://github.com/OWNER/REPO",
+    "local_path": "repos/REPO",
+    "commit": "<full sha>"
+  },
+  "mode": "incremental_revalidation",
+  "prior_workspaces": ["temp/audits/REPO-2026-10-28"],
+  "results_location": "temp/audits/REPO-2026-12-05",
+  "classification": {
+    "value": "public",
+    "evidence": "gh repo view OWNER/REPO --json visibility -> PUBLIC"
+  },
+  "deliverables": ["report.json", "assessment.html", "maintainer-report.md"],
+  "disposition": "keep_local_only",
+  "model_verification": {
+    "enabled": false,
+    "backend": "none",
+    "gpu": null,
+    "model": null,
+    "ccu_ceiling": null
+  },
+  "defaults_used": [],
+  "notes": ""
+}

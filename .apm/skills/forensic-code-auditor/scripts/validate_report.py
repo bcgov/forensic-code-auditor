@@ -18,7 +18,7 @@ POLICY_CLASSES = {'owner_signed','regulation','requirement_doc','contract','plat
 
 
 def validate(report, *, evidence_root=None):
-    schema = json.loads((ROOT / 'templates/report.schema.json').read_text())
+    schema = json.loads((ROOT / 'assets/templates/report.schema.json').read_text())
     errors = [f'{list(e.path)}: {e.message}' for e in jsonschema.Draft202012Validator(schema).iter_errors(report)]
     if errors: return errors
     if evidence_root is None: return ['v2 requires an explicit evidence root; use validate_report_v1.py only for legacy structural checks']

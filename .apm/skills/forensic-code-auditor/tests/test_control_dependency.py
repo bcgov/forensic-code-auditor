@@ -8,7 +8,7 @@ from control_dependency import analyze
 
 
 class ControlTests(unittest.TestCase):
-    def setUp(self):self.graph=json.loads((Path(__file__).parents[1]/'templates/control-graph.json').read_text())
+    def setUp(self):self.graph=json.loads((Path(__file__).parents[1]/'assets/templates/control-graph.json').read_text())
     def test_scoped_backend_guard_and_broad_authority(self):
         self.assertEqual(analyze(self.graph),[])
         self.graph['edges'][-1]['requires']=[]
