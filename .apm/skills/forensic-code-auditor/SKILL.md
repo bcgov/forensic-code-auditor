@@ -11,7 +11,7 @@ description: >-
 
 ## Contents
 
-[Constraints](#constraints) • [Discovery](#mandatory-discovery-before-routing) • [Workflow](#workflow) • [Modes](#review-modes) • [Routing](#progressive-disclosure) • [Quick start](#quick-start) • [Verification](#verification-and-references)
+[Constraints](#constraints) • [Intake](#constraints) • [Discovery](#mandatory-discovery-before-routing) • [Workflow](#workflow) • [Modes](#review-modes) • [Routing](#progressive-disclosure) • [Quick start](#quick-start) • [Verification](#verification-and-references)
 
 ## Constraints
 
@@ -20,12 +20,11 @@ the four evidence levels, separate verification/assurance/severity, independent 
 generated tests and report validity are not proof of vulnerability or safety. Syntax/style, library-by-library dependency-CVE scans and generic walkthroughs are
 outside this skill's scope; the platform runtime that hosts authorization logic is in scope (see below).
 
+**Intake and output protocol:** before any scan, ask the [intake questions](references/audit-output-protocol.md#1-intake-interview-ask-do-not-assume) (target, mode, git-ignored results location, classification, deliverables, disposition, GPU budget) and record them in `WORKSPACE/intake.json` ([intake example](assets/templates/audit-intake.example.json); draft issues use [issue-draft.template.md](assets/templates/issue-draft.template.md)). Never store or send results anywhere outward without explicit approval at that time.
+
 ## Mandatory discovery before routing
 
-Persist a bounded inventory of protected operations, entry points, permission stores, privileged execution identities, async paths, tenant boundaries,
-legacy UI/DB access and the platform runtime (application server, Forms/Reports, identity/web-services manager, web tier, JDK, listener) with version, patch level, support status and reachability. Include unsupported, excluded and dynamic paths explicitly. Run [inventory and path reconstruction](references/cross-entrypoint-authorization.md) before deciding which specialists apply. Supplement unsupported executable languages manually; an empty extractor result
-is not an empty attack surface. Never call candidate extraction exhaustive ground truth. For agent systems, include ingestion, context/delegation,
-direct helper execution, memory writes, remote updates and independent audit paths; route these through the agent runtime reference below.
+Persist a bounded inventory of protected operations, entry points, permission stores, privileged execution identities, async paths, tenant boundaries, legacy UI/DB access and the platform runtime (application server, Forms/Reports, identity/web-services manager, web tier, JDK, listener) with version, patch level, support status and reachability. Include unsupported, excluded and dynamic paths explicitly. Run [inventory and path reconstruction](references/cross-entrypoint-authorization.md) before deciding which specialists apply. Supplement unsupported executable languages manually; an empty extractor result is not an empty attack surface. Never call candidate extraction exhaustive ground truth. For agent systems, include ingestion, context/delegation, direct helper execution, memory writes, remote updates and independent audit paths; route these through the agent runtime reference below.
 
 ## Workflow
 
@@ -62,6 +61,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 | CI, releases, artifact provenance and deployment/runtime identity | [CI/release authority](references/prompts/ci-release-trust-audit.md), [deployment evidence](references/cicd-deployment-evidence.md) |
 | GitHub/Copilot scanner permissions and repository configuration | [GitHub scanner security](references/github-ai-scanner-security.md) |
 | Hidden skill behavior, metadata/prompt injection, dormant triggers, MCP or memory poisoning | [Agent runtime threats](references/agent-runtime-threats.md) |
+| Optional model-assisted reachability checks (abliterated model on local GPU or Colab) | [Output protocol §4](references/audit-output-protocol.md#4-model-assisted-verification-optional-gpu) with the `adversarial-poc-verifier` skill; replies stay `TEST_GENERATED` until reproduced locally |
 | Replay, perimeter and agent tools | [Replay](references/prompts/idempotency-replay-audit.md), [perimeter](references/prompts/authorization-perimeter-audit.md), [tools](references/prompts/agentic-tool-boundary-audit.md) |
 
 ## Quick start

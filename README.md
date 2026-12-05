@@ -92,7 +92,7 @@ when a trace or reproduction proves it.
   instructions.md                 # Seven-step doctrine and completion contract
   agents/                         # Forensic analyst persona
   references/                     # Specialist procedures and candidate rules
-  templates/                      # Structured report schema and evidence artifacts
+  assets/templates/               # Report schema, evidence artifacts, intake and presentation templates
   scripts/                        # Validators, isolated demo and rule harnesses
   tests/                          # Synthetic local acceptance cases
   evals/                          # Existing routing and behavioral evaluation cases

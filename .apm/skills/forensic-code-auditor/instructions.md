@@ -140,7 +140,7 @@ exit codes and outputs; a failed scanner is not a zero-hit scan.
 
 ## Structured reports and evidence
 
-Schema v2 is canonical: [report.schema.json](templates/report.schema.json). Markdown finding sections
+Schema v2 is canonical: [report.schema.json](assets/templates/report.schema.json). Markdown finding sections
 are a readable rendering of the same report: use identical enum casing. Reconcile counts and
 refuted/unresolved dispositions across the Markdown, JSON and any SARIF. For maintainer delivery,
 include the evidence needed to reproduce and fix each finding without local issue files; follow
@@ -150,7 +150,7 @@ obstructions include MISSING-POLICY and MISSING-EXPORT. Hypothetical severity de
 impact and does not establish a vulnerability. Source and artifact references are structured objects
 with relative path, SHA-256 and optional line range or CSV/JSON row key.
 
-Run from the skill directory, keeping output under an ignored workspace such as `temp/`:
+Run from the skill directory, keeping output in the git-ignored workspace recorded at intake ([output protocol](references/audit-output-protocol.md)), for example `temp/audits/<target>-<date>/`:
 
 ```bash
 python3 scripts/build_operation_graph.py --source-root TARGET --evidence-root WORKSPACE --manual-operations WORKSPACE/manual-ops.json --output WORKSPACE/operations.json
