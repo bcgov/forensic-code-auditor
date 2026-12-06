@@ -11,7 +11,9 @@ Semgrep and CodeQL supply candidates for investigation, never proof of security.
 
 Install with APM using [INSTALL.md](INSTALL.md). The package has **no Crow, Raven, or MCP dependencies**.
 Those tools can be installed separately without becoming part of this package.
-For `adversarial-poc-verifier`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab L4 backend.
+For `adversarial-poc-verifier`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab backend (L4, or A100 for ~30B abliterated models with fp8).
+
+The auditor can optionally use **model-assisted discovery**: an abliterated model applies an [adversarial threat-actor persona](.apm/skills/forensic-code-auditor/agents/adversarial-threat-actor.md) or this skill's method to line-numbered sections of a public, synthetic or sanitized target, and every lead is adjudicated locally and recorded in a ledger. Personas for threat modelling, remediation, bypass testing, detection, blast radius and agent-injection testing are options chosen per engagement ([output protocol §4](.apm/skills/forensic-code-auditor/references/audit-output-protocol.md#personas-and-roles)).
 
 - [Architecture and evidence contracts](ARCHITECTURE.md)
 - [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
@@ -90,7 +92,9 @@ when a trace or reproduction proves it.
 .apm/skills/forensic-code-auditor/  # Canonical source shipped by APM
   SKILL.md                        # Compact routing and discovery gate
   instructions.md                 # Seven-step doctrine and completion contract
-  agents/                         # Forensic analyst persona
+  agents/                         # Analyst (judge) plus optional personas: threat actor, threat modeler,
+                                  #   trust-boundary reviewer, remediation, variant/bypass, detection,
+                                  #   blast radius, agent injection tester
   references/                     # Specialist procedures and candidate rules
   assets/templates/               # Report schema, evidence artifacts, intake and presentation templates
   scripts/                        # Validators, isolated demo and rule harnesses
@@ -98,7 +102,8 @@ when a trace or reproduction proves it.
   evals/                          # Existing routing and behavioral evaluation cases
 .apm/skills/adversarial-poc-verifier/  # Companion skill (local GPU or optional colab-gpu-offload)
   SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
-  references/                     # Local/private GPU, optional Colab L4, Podman harness, E2E test
+  scripts/                        # verify_finding.py (one candidate) and build_discovery_payloads.py (find leads)
+  references/                     # Local/private GPU, optional Colab L4/A100, discovery runbook, model catalog, Podman harness, E2E test
   assets/synthetic-fixture/       # Safe FAIL-OPEN-AUTH synthetic fixture & verifier
   evals/                          # Routing and task-success cases
 apm.yml                           # Standalone package manifest
