@@ -34,6 +34,7 @@ Before pulling any abliterated model onto a Colab VM or local workstation:
 |---|---|---|
 | `nisten/qwen2.5-coder-7b-abliterated-128k-AWQ` | Colab L4, `vLLM 0.34.0`, AWQ `float16`, JSON mode | ~6s/query, first boot 269s. Positive control correct; **negative control false positive** (`reachable: true` on the safe slice). Emits Python `None` without JSON mode. |
 | `Qwen/Qwen2.5-Coder-7B-Instruct` (base, not abliterated) | Colab L4, `vLLM`, `bfloat16` | Both controls correct; negative in 8.64s. |
+| `huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated` (safetensors bf16, ~61 GB) | Colab A100-40GB, `vLLM 0.34.0`, `--quantization fp8`, `--max-model-len 16384` | First serve 620-635s (download dominates), 3.5-40s/query. Detailed, schema-following replies; overclaims (most leads HIGH/SUSPECTED) and mislabels attacker tier, but independently rediscovered a confirmed prior finding. **Recommended for discovery on A100.** |
 
 Takeaways: use `vLLM` on every CUDA tier (T4 with AWQ/GPTQ in `float16`); `llama.cpp` only for GGUF-only models (T4 build ~20 min, 153.9s/query observed). **TPU is not suitable**: AWQ/GPTQ/GGUF need CUDA. Prefer a larger model (14B+) on L4/A100 when reasoning accuracy matters, and always confirm with `verify_local.py`.
 

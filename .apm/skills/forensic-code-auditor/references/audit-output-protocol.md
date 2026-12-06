@@ -73,19 +73,64 @@ Every deliverable must agree with `report.json` on counts, severities and status
 
 ## 4. Model-assisted verification (optional GPU)
 
-An abliterated coding model can propose reachability traces and counterexamples for candidate
-findings via the companion `adversarial-poc-verifier` skill (local GPU, or Colab through
-`colab-gpu-offload`). Rules:
+An abliterated coding model can find and test leads through the companion `adversarial-poc-verifier`
+skill (local GPU, or Colab through `colab-gpu-offload`). It runs in two modes:
+
+- **Verification**: one scanner candidate in, a reachability verdict out (`verify_finding.py`).
+- **Discovery**: line-numbered file sections in, attack leads out (`build_discovery_payloads.py`).
+
+### Personas and roles
+
+Personas live in [`agents/`](../agents/). They are **options, not a mandatory pipeline**: pick the ones the
+engagement needs and record the choice in `intake.json` and the methodology. A typical discovery run uses only
+the threat actor plus the analyst; add others when the scope calls for them (for example the remediation engineer
+when fixes are requested, the agent injection tester for agent-heavy targets). Each embeds its own JSON output
+and names its handoff; every output used is recorded in the lead ledger.
+
+| Step | Persona | Runs where | Output |
+|---|---|---|---|
+| 0. Map | [Threat modeler](../agents/threat-modeler.md) (`--style modeler`) | Any model, static | Assets, identities, entry points, sinks, flows, ranked hot spots |
+| 1. Find | [Adversarial threat actor](../agents/adversarial-threat-actor.md) (`--style attacker`) | Abliterated model preferred | Attack chains with tier, exploit steps, fix, regression test, coverage |
+| 1b. Find (agents) | [Agent injection tester](../agents/agent-injection-tester.md) | Live agent in a disposable sandbox only (not a bare endpoint) | RESISTED / PARTIAL / COMPROMISED per channel × capability × goal |
+| 2. Judge | [Forensic systems analyst](../agents/forensic-systems-analyst.md) | Reviewer | CONFIRMED / REFUTED / UNVERIFIED with the deciding `path:line` |
+| 3. Property | [Trust-boundary reviewer](../agents/trust-boundary-reviewer.md) (`--style reviewer`) | Any model | Violated property, proposed fix, paired assertions, coverage gaps |
+| 4. Patch | [Remediation engineer](../agents/remediation-engineer.md) | Any model | Minimal patch + regression test for a CONFIRMED finding (draft for maintainers; never applied to the target without approval) |
+| 5. Break the fix | [Variant and bypass tester](../agents/variant-bypass-tester.md) (`--style variant`) | Abliterated model preferred | HOLDS / BYPASSED / INCOMPLETE, variants, search rule |
+| 6. Guard | [Detection engineer](../agents/detection-engineer.md) | Any model | Prevention checks and detection signals |
+| Side | [Blast-radius reviewer](../agents/blast-radius-reviewer.md) (`--style blast`) | Any model, static | Assume-breach reach, persistence, recovery, hardening |
+
+The analyst's judgement (step 2) is the only required step. When repair personas are used, a finding is closed
+only when it is fixed, the variant tester (if run) returns HOLDS, and any guard check is in place.
+
+`--style forensic` applies this skill's seven-step method and the specialist prompt routed by file type;
+`redteam`, `bounty`, `invariant` and `fix` are comparison framings. Run the attacker over workflows,
+install/update scripts, scripts the agent runs on other repositories, and the agent/skill markdown itself.
+
+### Rules
 
 - **Gate**: cloud backends only for `public`, `synthetic` or `sanitized` targets (intake question 4).
-  Send minimal slices, never whole repositories, credentials or configuration.
-- **Evidence level**: a model reply is a candidate, never proof. Record it under
-  `model-verification/` and treat it as `TEST_GENERATED` / `NOT_VERIFIED` until the counterexample is
-  reproduced locally (`DYNAMIC_REPRODUCED`) or a sufficient static proof is written (`STATIC_PROVEN`).
-  A model "unreachable" answer does not REFUTE anything; a refutation needs the defense evidence.
-- **Known failure**: verified false positives occur (a 7B abliterated model called a guarded path
-  reachable); always run the local discriminator.
-- **Methodology**: name the model, backend, payloads sent and how replies were adjudicated.
+  Send line-numbered sections of selected files, never credentials or configuration secrets.
+- **Evidence level**: a model reply is a lead, never proof. It stays `TEST_GENERATED` / `NOT_VERIFIED`
+  until reproduced locally (`DYNAMIC_REPRODUCED`) or a sufficient static proof is written
+  (`STATIC_PROVEN`). A model "safe" or "unreachable" answer does not REFUTE anything.
+- **Ledger, no silent drops**: keep every raw reply unedited under `model-verification/discovery/replies/<style>/`
+  and every lead in `model-verification/model-leads.json` with `disposition`, deciding `path:line` and
+  `reason`. Severity or sensitivity is never a reason to omit a lead. Leads that cannot be settled stay
+  `UNVERIFIED`, not dropped.
+- **Report**: the assessment states leads raised, confirmed, refuted and unverified per style, and lists
+  every confirmed issue the model found that the reviewer had missed.
+- **Methodology**: name the model, backend, styles, files sent and how replies were adjudicated.
+
+### Known model failure modes (observed)
+
+- Overclaiming: a 7B and a 30B abliterated model each called guarded paths reachable; the 30B model
+  marked most leads HIGH/SUSPECTED. Always run the local discriminator.
+- Generic "unvalidated path / unrestricted write" claims for local CLIs whose only caller chooses its own
+  paths; "command injection" where an argument array is used (check option injection instead).
+- Wrong attacker tier: edits to the plugin's own markdown labelled `T2_content_author` need repository
+  write access (`T4_insider`, out of scope) unless a lower tier can change that content.
+- Useful signal: the forensic style independently rediscovered a prior confirmed finding, and
+  attacker framing yields fix and regression-test drafts that shorten repair.
 
 ## 5. Disposition: what happens to results
 
