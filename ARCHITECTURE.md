@@ -40,12 +40,33 @@ authorization. New procedures are manual references, not an automatic orchestrat
 |---|---|
 | `SKILL.md` | Trigger, discovery gate, progressive disclosure and concise workflow |
 | `instructions.md` | Canonical doctrine, evidence/assurance meanings and operation completion |
-| `agents/forensic-systems-analyst.md` | Analyst role and operation-centric execution discipline |
+| `agents/forensic-systems-analyst.md` | Analyst role, operation-centric execution discipline, and adjudication of persona/model leads (the only required role) |
+| `agents/*.md` (other personas) | Optional roles chosen per engagement: threat modeler, adversarial threat actor, trust-boundary reviewer, agent injection tester, remediation engineer, variant/bypass tester, detection engineer, blast-radius reviewer. Each embeds its JSON output and handoff |
 | `references/` | Authorization-data reconstruction, cross-entrypoint tracing, infrastructure trust, taxonomy and specialist prompts |
 | `assets/templates/` | Report schema, operation coverage, permission matrix, assurance skeleton, presentation, audit intake and issue-draft templates |
 | `scripts/` | Report validation, local demo and reproducible scanner testing |
 | `tests/` | Vulnerable/protected synthetic models and negative report-contract cases |
 | `evals/` | Preserved routing and behavior tasks; these are not automatically executed LLM evaluations |
+
+## Model-assisted verification and discovery
+
+The companion `adversarial-poc-verifier` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
+**verification** (one scanner candidate to a reachability verdict, `verify_finding.py`) and **discovery** (line-numbered file
+sections to attack leads, `build_discovery_payloads.py --style attacker|reviewer|modeler|variant|blast|forensic`). Persona
+styles load their system prompt from `forensic-code-auditor/agents/`, so each persona has one source. A classification gate
+blocks anything but public, synthetic or sanitized input. Model output is a lead (`TEST_GENERATED`), never proof: the analyst
+records every lead in `model-verification/model-leads.json` as CONFIRMED, REFUTED, UNVERIFIED or OUT_OF_SCOPE with the
+deciding `path:line`, and no lead is dropped silently. See [output protocol §4](.apm/skills/forensic-code-auditor/references/audit-output-protocol.md#4-model-assisted-verification-optional-gpu).
+
+```mermaid
+flowchart LR
+    M[Threat modeler] -.optional.-> A[Threat actor / model discovery]
+    A --> J[Forensic systems analyst: ledger]
+    J --> R[Remediation engineer]
+    R --> V[Variant and bypass tester]
+    V --> D[Detection engineer]
+    J -.optional.-> B[Blast-radius reviewer]
+```
 
 Reference and analyst Markdown filenames use kebab-case. Python module filenames retain underscores.
 Specialist references extend operation tracing to derived data/deletion/restore, resource budgets and

@@ -25,8 +25,11 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 7. Keep target checkouts in ignored `repos/`; private findings, local state and evidence belong in ignored
    `temp/` or `evidence/`. Runtime downloads, installed tools and private recovery bundles are not public assets.
 8. Crow and Raven may be optional local tools/targets; do not add them as package dependencies.
-9. Do not claim a tool compiled, a test executed or detection improved without actual recorded results.
-10. Pro login first: do planning, editing and all heavy lifting in the normal subscription session. Never
+9. Personas in `.apm/skills/forensic-code-auditor/agents/` are optional per engagement; the analyst's adjudication is
+   the only required step. Record every model or persona lead in the lead ledger with its disposition and deciding
+   `path:line`; never drop or soften a lead because it is severe or sensitive.
+10. Do not claim a tool compiled, a test executed or detection improved without actual recorded results.
+11. Pro login first: do planning, editing and all heavy lifting in the normal subscription session. Never
     export `ANTHROPIC_API_KEY` or run `cvp` in an agent shell. Use the Cyber Verification Program (CVP) API key
     only for scoped Defense Access jobs through `setting-up-cyber-verification`'s `headless` command (capped,
     read-only, output in ignored `evidence/`). API-key runs are pay-per-token: never raise caps, add tools,
