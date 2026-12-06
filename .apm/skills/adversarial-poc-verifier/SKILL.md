@@ -55,6 +55,8 @@ Run the safe synthetic fixture loop (`assets/synthetic-fixture/vuln_authz_slice.
 
 ## References
 
+- [references/discovery-runbook.md](references/discovery-runbook.md) — Find leads with persona styles (`attacker`, `reviewer`, `forensic`), batch timing, idle reclaim and hang handling.
+
 - [abliterated-model-catalog.md](references/abliterated-model-catalog.md) — Curated Hugging Face abliterated coding models by GPU tier (`T4`, `L4`, `A100`, `G4`) and supply-chain safety checklist.
 - [local-gpu-compute.md](references/local-gpu-compute.md) — Local GPU / Apple Silicon and private SSH-forwarded GPU patterns (no `agent-plugins-skills` or Google/Gemini account required).
 - [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md) — Optional Google Colab L4 backend (`colab-gpu-offload`, Google/Gemini account, `colab-mcp`, `127.0.0.1` serving, and strict JSON schema).

@@ -61,7 +61,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 | CI, releases, artifact provenance and deployment/runtime identity | [CI/release authority](references/prompts/ci-release-trust-audit.md), [deployment evidence](references/cicd-deployment-evidence.md) |
 | GitHub/Copilot scanner permissions and repository configuration | [GitHub scanner security](references/github-ai-scanner-security.md) |
 | Hidden skill behavior, metadata/prompt injection, dormant triggers, MCP or memory poisoning | [Agent runtime threats](references/agent-runtime-threats.md) |
-| Optional model-assisted reachability checks (abliterated model on local GPU or Colab) | [Output protocol §4](references/audit-output-protocol.md#4-model-assisted-verification-optional-gpu) with the `adversarial-poc-verifier` skill; replies stay `TEST_GENERATED` until reproduced locally |
+| Model-assisted discovery, repair and guarding (abliterated model on local GPU or Colab) | [Persona lifecycle](references/audit-output-protocol.md#personas-and-roles): threat modeler → [threat actor](agents/adversarial-threat-actor.md) → analyst → remediation → variant/bypass → detection; replies stay `TEST_GENERATED` until confirmed |
 | Replay, perimeter and agent tools | [Replay](references/prompts/idempotency-replay-audit.md), [perimeter](references/prompts/authorization-perimeter-audit.md), [tools](references/prompts/agentic-tool-boundary-audit.md) |
 
 ## Quick start
