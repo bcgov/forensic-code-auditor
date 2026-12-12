@@ -62,7 +62,6 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 | GitHub/Copilot scanner permissions and repository configuration | [GitHub scanner security](references/github-ai-scanner-security.md) |
 | Hidden skill behavior, metadata/prompt injection, dormant triggers, MCP or memory poisoning | [Agent runtime threats](references/agent-runtime-threats.md) |
 | Model-assisted discovery, repair and guarding (abliterated model on local GPU or Colab) | [Persona lifecycle](references/audit-output-protocol.md#personas-and-roles): threat modeler → [threat actor](agents/adversarial-threat-actor.md) → analyst → remediation → variant/bypass → detection; replies stay `TEST_GENERATED` until confirmed |
-| Creating or updating report JSON, presentation JSON and branded HTML | [Assessment workflow](references/assessment-workflow.md) |
 | Replay, perimeter and agent tools | [Replay](references/prompts/idempotency-replay-audit.md), [perimeter](references/prompts/authorization-perimeter-audit.md), [tools](references/prompts/agentic-tool-boundary-audit.md) |
 
 ## Quick start
