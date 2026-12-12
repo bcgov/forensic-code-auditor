@@ -178,6 +178,8 @@ def validate_presentation(presentation, report, *, check_risk_coverage=True):
         )
         if "advisor" not in method_text:
             errors.append("methodology must state how vendor advisories were reconciled when known vulnerabilities are reported")
+        if not ("enumerat" in method_text and any(k in method_text for k in ("nvd", "opencve", "cve database", "cve feed", "cpe"))):
+            errors.append("methodology must state that every vendor advisory for each platform component was enumerated and a CVE database (NVD or OpenCVE) was queried by product and version, not only the advisories supplied by the requester")
     duplicate_advisories = sorted({ident for ident in advisory_ids if advisory_ids.count(ident) > 1})
     if duplicate_advisories:
         errors.append("advisory ID appears more than once: " + ", ".join(duplicate_advisories))

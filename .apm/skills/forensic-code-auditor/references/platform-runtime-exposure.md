@@ -29,6 +29,29 @@ Scanner coverage and the tools that fit each evidence type are in
 [known-vulnerability scanning](known-vulnerability-scanning.md). Include the Java launcher
 (JNLP / Web Start, Forms Standalone Launcher) and client JRE as a separate boundary.
 
+## Advisory enumeration (mandatory, before reconciliation)
+
+Never start from the advisory the requester supplied. A requester-named CVE is one candidate in a set
+you must build yourself; auditing it in depth does not cover the component. For **each** platform
+component and major version in the inventory (for example Oracle Forms 14.1.2, WebLogic, OWSM, JDK):
+
+1. List every vendor Critical Patch Update and Security Alert from the last 12 months (and any older
+   one newer than the evidenced patch level) from the vendor's security-alerts pages.
+2. Query a CVE database by vendor, product and version, not by CVE ID: NVD (CPE or keyword search)
+   and OpenCVE. Send only vendor, product and version strings, never source code or hostnames.
+   The vendor site may block automated fetches (HTTP 403); then use the database result as the
+   candidate list and ask the owner for the vendor page, or record the gap. Do not skip.
+3. Record per component: sources queried, query date, candidate count, and each candidate's ID,
+   score, affected versions and how it was found. Include candidates in sibling products only to
+   mark them not applicable.
+4. If a source could not be queried (offline, blocked), set the component to
+   `ENUMERATION INCOMPLETE`. That is a reported gap, never a clean result.
+5. Rank by network reachability and authentication: a pre-authentication network flaw in the
+   component that hosts the audited logic outranks a deeper analysis of any single CVE.
+
+The methodology section must say that advisories were enumerated and which CVE database was queried
+(the validator rejects a `known_vulnerabilities` section without it).
+
 ## Advisory reconciliation
 
 1. Name the vendor advisory (Critical Patch Update, Security Alert) with its date and URL. Fetch it
