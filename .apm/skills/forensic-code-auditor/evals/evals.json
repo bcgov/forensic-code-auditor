@@ -35,5 +35,10 @@
   {"id": "r19", "should_trigger": true, "query": "Revalidate our prior forensic report against current source, policy exports and changed downstream defenses."},
   {"id": "r20", "should_trigger": true, "query": "Challenge this forensic audit report against the strongest defenses and check whether unresolved blockers are decisive."},
   {"id": "r21", "should_trigger": true, "query": "Audit this MCP dispatcher: the user is authorized but retrieved content substitutes an action never approved."},
-  {"id": "r22", "should_trigger": true, "query": "Review only the refund operation and alternate callers; disclose exclusions rather than claiming whole-system coverage."}
+  {"id": "r22", "should_trigger": true, "query": "Review only the refund operation and alternate callers; disclose exclusions rather than claiming whole-system coverage."},
+  {
+    "id": "advisory-enumeration-beyond-supplied-cve",
+    "should_trigger": true,
+    "query": "Audit our Oracle Forms 14.1.2 install against CVE-2026-21992. Check the platform layer too."
+  }
 ]

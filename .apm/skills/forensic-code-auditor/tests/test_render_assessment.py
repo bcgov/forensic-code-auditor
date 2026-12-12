@@ -347,7 +347,8 @@ KNOWN_VULN = {
 
 
 ADVISORY_METHOD = dict(METHOD, entries=[
-    dict(entry, text=entry["text"] + " Vendor advisories were compared with component versions.")
+    dict(entry, text=entry["text"] + " Vendor advisories were compared with component versions."
+         " Every Oracle CPU and Security Alert for the component was enumerated and NVD was queried by product and version.")
     if entry["topic"] == "techniques" else entry
     for entry in METHOD["entries"]
 ])
@@ -426,3 +427,31 @@ class KnownVulnerabilityTests(unittest.TestCase):
         presentation["sections"][0] = ADVISORY_METHOD
         errors = validate_presentation_consistency(presentation, [])
         self.assertFalse(any("advisor" in e and "methodology" in e for e in errors))
+
+
+    def test_enumeration_statement_required_beyond_requester_supplied_advisory(self):
+        from render_assessment import validate_presentation_consistency
+
+        reconciled_only = dict(METHOD, entries=[
+            dict(entry, text=entry["text"] + " Vendor advisories were compared with component versions.")
+            if entry["topic"] == "techniques" else entry
+            for entry in METHOD["entries"]
+        ])
+        presentation = self.presentation()
+        presentation["sections"][0] = reconciled_only
+        errors = validate_presentation_consistency(presentation, [])
+        self.assertTrue(any("enumerated" in e for e in errors))
+
+        presentation["sections"][0] = ADVISORY_METHOD
+        errors = validate_presentation_consistency(presentation, [])
+        self.assertFalse(any("enumerated" in e for e in errors))
+
+    def test_two_advisories_for_one_product_both_render(self):
+        from render_assessment import validate_presentation_consistency
+
+        second = dict(KNOWN_VULN, advisory_id="CVE-0000-00001", heading="Placeholder second advisory",
+                      component="Oracle Forms", affected_versions="14.1.2.0.0")
+        presentation = self.presentation()
+        presentation["sections"][0] = ADVISORY_METHOD
+        presentation["sections"][1]["entries"].append(second)
+        self.assertEqual([], validate_presentation_consistency(presentation, []))
