@@ -1,5 +1,7 @@
 # Offline assessment publishing
 
+For the end-to-end commands (build, update, render, troubleshooting) see [assessment workflow](assessment-workflow.md).
+
 Validate each schema-v2 evidence report with the corresponding evidence root. Keep the reports,
 presentation drafts and generated HTML in the consuming project. Classification, paths and evidence
 come from the reports. The optional presentation JSON holds context, decisions, owner questions and plain-language risk

@@ -62,6 +62,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 | GitHub/Copilot scanner permissions and repository configuration | [GitHub scanner security](references/github-ai-scanner-security.md) |
 | Hidden skill behavior, metadata/prompt injection, dormant triggers, MCP or memory poisoning | [Agent runtime threats](references/agent-runtime-threats.md) |
 | Model-assisted discovery, repair and guarding (abliterated model on local GPU or Colab) | [Persona lifecycle](references/audit-output-protocol.md#personas-and-roles): threat modeler → [threat actor](agents/adversarial-threat-actor.md) → analyst → remediation → variant/bypass → detection; replies stay `TEST_GENERATED` until confirmed |
+| Creating or updating report JSON, presentation JSON and branded HTML | [Assessment workflow](references/assessment-workflow.md) |
 | Replay, perimeter and agent tools | [Replay](references/prompts/idempotency-replay-audit.md), [perimeter](references/prompts/authorization-perimeter-audit.md), [tools](references/prompts/agentic-tool-boundary-audit.md) |
 
 ## Quick start
@@ -76,5 +77,5 @@ fixtures are worked examples, not blind accuracy evidence. [Taxonomy](references
 examples, optionally consult the [first-principles prompt](references/prompts/first-principles-forensic-systems-analysis.md); the execution contract
 remains authoritative for code-audit proof and classifications.
 
-After validation, run `python3 scripts/render_assessment.py report.json assessment.html` for an offline heat map and evidence details. Use `--design-assets PATH` for offline B.C. styling. See [assessment publishing](references/assessment-html.md) for JSON validation and deterministic rendering. Include one `risk_summaries` entry per finding. Add architectural threat or validation hypotheses as structured `threat_vectors` entries with explicit established/unresolved evidence and confirm/refute gates; do not duplicate or upgrade findings to supply vector links.
+After validation, produce or update the report JSON, presentation JSON and HTML with the [assessment workflow](references/assessment-workflow.md): script commands, update rules, `--design-assets` from the `bc-gov-design-system` skill and a troubleshooting table. [Assessment publishing](references/assessment-html.md) covers presentation rules. Every finding needs a plain-language `risk_summaries` entry that preserves its evidence status and uncertainty.
 For structured report revisions, use `scripts/reconcile_report.py` with an explicit change file instead of a repository-specific updater. It supports idempotent finding/operation replacement and split IDs. Before delivery, run `scripts/validate_assessment.py REPORT --presentation PRESENTATION [--html OUTPUT]`; it checks summary severity/status parity, open/answered questions, source-snapshot/handling metadata, heat-map IDs and rendered totals.
