@@ -1,0 +1,69 @@
+flowchart TD
+    subgraph W0["W0 · Intake"]
+        W0_INTAKE["Intake interview<br/>intake.json"]
+        W0_CHK["Initialize checklist<br/>audit_checklist.py init"]
+        W0_INTAKE --> W0_CHK
+    end
+
+    subgraph W1["W1 · Parallel discovery"]
+        W1_SINKS["Inventory operation sinks<br/>inventory_sinks.py → operations.json"]
+        W1_PLAT["Inventory platform<br/>inventory_platform.py → platform.json"]
+        W1_SEMGREP["Run static analysis · Optional<br/>Semgrep / CodeQL"]
+        W1_ADV["Initialize and enumerate advisories<br/>platform_advisories.py init + enumerate<br/>→ platform-advisories.json"]
+        W1_PLAT --> W1_ADV
+    end
+
+    subgraph W2["W2 · Triage and routing"]
+        W2_JOIN["Join discovery results<br/>Triage and route by surface"]
+    end
+
+    subgraph W3["W3 · Parallel specialist review"]
+        W3_SURF["Review applicable surfaces<br/>references/ and prompts/"]
+        W3_PERS["Consult read-only personas · Optional<br/>agents/*.md / adversarial-poc-verifier"]
+    end
+
+    subgraph W4["W4 · Adjudication"]
+        W4_ANALYST["Adjudicate findings and synthesize report<br/>forensic-systems-analyst → report.json"]
+    end
+
+    subgraph W5["W5 · Validation and closeout"]
+        W5_VAL_REP["Validate report evidence<br/>validate_report.py --evidence-root WORKSPACE"]
+        W5_PRES["Save and render assessment<br/>save_assessment_json.py + render_assessment.py<br/>→ assessment.html"]
+        W5_VAL_ASSESS["Validate assessment<br/>validate_assessment.py"]
+        W5_CHK_VER["Verify checklist<br/>audit_checklist.py verify --workspace WORKSPACE"]
+        W5_RETRO["Run post-audit retrospective<br/>audit-output-protocol.md §6"]
+        W5_VAL_REP --> W5_PRES --> W5_VAL_ASSESS --> W5_CHK_VER --> W5_RETRO
+    end
+
+    W0_CHK --> W1_SINKS
+    W0_CHK --> W1_PLAT
+    W0_CHK -.-> W1_SEMGREP
+
+    W1_SINKS --> W2_JOIN
+    W1_ADV --> W2_JOIN
+    W1_SEMGREP -.-> W2_JOIN
+
+    W2_JOIN --> W3_SURF
+    W2_JOIN -.-> W3_PERS
+    W3_SURF --> W4_ANALYST
+    W3_PERS -.-> W4_ANALYST
+    W4_ANALYST --> W5_VAL_REP
+
+    classDef task fill:#FFFFFF,stroke:#94A3B8,color:#0F172A
+    classDef optional fill:#F8FAFC,stroke:#64748B,stroke-dasharray:5 4,color:#334155
+    classDef join fill:#1E3A5F,stroke:#1E3A5F,color:#FFFFFF
+    classDef check fill:#FFF7E6,stroke:#B45309,color:#78350F
+    classDef closeout fill:#E6F4ED,stroke:#2D6A4F,color:#14452F
+
+    class W0_INTAKE,W0_CHK,W1_SINKS,W1_PLAT,W1_ADV,W3_SURF,W5_PRES task
+    class W1_SEMGREP,W3_PERS optional
+    class W2_JOIN,W4_ANALYST join
+    class W5_VAL_REP,W5_VAL_ASSESS,W5_CHK_VER check
+    class W5_RETRO closeout
+
+    style W0 fill:#F1F5F9,stroke:#CBD5E1,color:#0F172A
+    style W1 fill:#EFF6FF,stroke:#BFDBFE,color:#0F172A
+    style W2 fill:#F1F5F9,stroke:#CBD5E1,color:#0F172A
+    style W3 fill:#EFF6FF,stroke:#BFDBFE,color:#0F172A
+    style W4 fill:#F1F5F9,stroke:#CBD5E1,color:#0F172A
+    style W5 fill:#F8FAFC,stroke:#CBD5E1,color:#0F172A

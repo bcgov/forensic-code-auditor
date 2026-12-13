@@ -9,7 +9,7 @@
 ## Scope and discovery
 
 Use for discovered caches, search/index/embedding stores, reports, object links, exports, backups,
-imports, migrations, deletion and restore paths. Apply [the contract](../instructions.md) and
+imports, migrations, deletion and restore paths. Apply [the contract](instructions.md) and
 [tenant context](prompts/multi-tenant-context-audit.md). A tenant column or deletion endpoint does
 not establish isolation or completion. Source the exact access, retention or revocation guarantee;
 an undocumented preference is not an invented invariant.

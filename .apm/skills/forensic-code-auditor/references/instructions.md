@@ -54,7 +54,7 @@ platform specifications may establish mechanics, but verify that the target actu
 
 ## Conflicting evidence and revision
 
-Apply the [analyst safeguards](agents/forensic-systems-analyst.md) throughout the audit. In each
+Apply the [analyst safeguards](../agents/forensic-systems-analyst.md) throughout the audit. In each
 operation dossier, distinguish observations, deductions and assumptions. Record the strongest
 evidence for the failure hypothesis and the strongest relevant defense or counterexample, with
 their source/version and applicability. Repeated claims derived from one source are not independent
@@ -99,8 +99,8 @@ named operation, boundary or source change; discover its callers, defenses and e
 Record discovered exclusions/deferred operations and missing dependencies explicitly. A focused pass
 does not establish whole-system coverage. Do not omit unresolved items to obtain VERIFIED_SCOPE.
 
-For prior reports or changed snapshots, use [incremental revalidation](references/revalidating-audits.md).
-For a second pass over claims and coverage, use [independent challenge review](references/reviewing-audit-evidence.md).
+For prior reports or changed snapshots, use [incremental revalidation](revalidating-audits.md).
+For a second pass over claims and coverage, use [independent challenge review](reviewing-audit-evidence.md).
 Modes change scope or review purpose, never the evidence bar, nine-item dossier or Step 0 plus seven
 steps. Additional agents still require user authorization. Record reviewer independence separately
 from evidence status, verification, severity and assurance.
@@ -116,41 +116,41 @@ Run lightweight discovery first. Candidate extraction is bounded and is never an
 for languages/features it cannot resolve. Unknown surfaces must survive into the report. For developer
 tooling, inventory installation, configuration, hooks, credentialed execution and release writes as
 protected operations; prioritize transitions into stronger authority. Route CI/release paths through
-the [CI/release authority prompt](references/prompts/ci-release-trust-audit.md).
+the [CI/release authority prompt](prompts/ci-release-trust-audit.md).
 
 | Discovered surface | Reference | Tool | Artifact |
 |---|---|---|---|
-| State-changing procedures/routes and alternate callers | [Cross-entrypoint authorization](references/cross-entrypoint-authorization.md) | `inventory_sinks.py`, `build_operation_graph.py` | `operations.json` |
-| Permission stores, wrong effective rows or obscure menu branches | [Authorization data integrity](references/authorization-data-integrity.md) | `authz_effective.py` | `matrix.csv`, `coverage.json`, `diff.json`, `owner_questions.json` |
-| Legacy Forms/database authority | [Forms/PLSQL](references/prompts/legacy-forms-authorization-audit.md) | Inventory rules plus authorized exports | Navigation/caller graph and unknown bindings |
-| Firewall/gateway/shared account dependencies | [Infrastructure trust](references/infrastructure-trust-dependencies.md) | Configured control graph when supplied | Trust edges, compromise assumptions and scoped effects |
-| Middleware/runtime versions, patch level and vendor advisories | [Platform runtime exposure](references/platform-runtime-exposure.md) | `inventory_platform.py` | `platform.json`, advisory reconciliation and owner questions |
-| Concurrency/revocation | [TOCTOU](references/prompts/concurrency-toctou-audit.md) | Reviewed local reproduction with a post-check hook | Interleaving trace and durable ledger |
-| GitHub/Copilot scanner containment and repository settings | [GitHub scanner security](references/github-ai-scanner-security.md) | `collect_github_security.py` (authorized GETs only) | Private snapshots, endpoint status and collection gaps |
-| Agent ingestion, hidden helpers, delegation, mutable assets and memory | [Agent runtime threats](references/agent-runtime-threats.md) | Manual source/context/authority tracing; authorized independent observation | Input-to-effect chain, trigger/defense evidence and telemetry gaps |
-| Derived stores, exports, deletion, migration and restore | [Data lifecycles](references/auditing-data-lifecycles.md) | Manual copy/reader/lifecycle tracing | Copy graph, current policy and stale-state evidence |
-| Shared cost, quotas, cancellation and recovery | [Resource budgets](references/auditing-resource-budgets.md) | Static cost/bound analysis; authorized bounded local counters | Input/resource/bound table and recovery trace |
-| RPC, queues, streams and callbacks | [Message authority](references/auditing-message-authority.md) | Manual producer/consumer and interpretation tracing | Peer/application identity, delivery semantics and effects |
-| Local IPC, helpers, deep links and webviews | [Local authority](references/auditing-local-authority.md) | Manual peer/packaging/final-object tracing | Peer/operation matrix and unavailable OS controls |
-| Workflow/tenant/replay/tool boundaries | Relevant [inspection prompt](references/prompts/) | Candidate rules and discriminating tests | Operation dossier and effect evidence |
+| State-changing procedures/routes and alternate callers | [Cross-entrypoint authorization](cross-entrypoint-authorization.md) | `inventory_sinks.py`, `build_operation_graph.py` | `operations.json` |
+| Permission stores, wrong effective rows or obscure menu branches | [Authorization data integrity](authorization-data-integrity.md) | `authz_effective.py` | `matrix.csv`, `coverage.json`, `diff.json`, `owner_questions.json` |
+| Legacy Forms/database authority | [Forms/PLSQL](prompts/legacy-forms-authorization-audit.md) | Inventory rules plus authorized exports | Navigation/caller graph and unknown bindings |
+| Firewall/gateway/shared account dependencies | [Infrastructure trust](infrastructure-trust-dependencies.md) | Configured control graph when supplied | Trust edges, compromise assumptions and scoped effects |
+| Middleware/runtime versions, patch level and vendor advisories | [Platform runtime exposure](platform-runtime-exposure.md) | `inventory_platform.py` | `platform.json`, advisory reconciliation and owner questions |
+| Concurrency/revocation | [TOCTOU](prompts/concurrency-toctou-audit.md) | Reviewed local reproduction with a post-check hook | Interleaving trace and durable ledger |
+| GitHub/Copilot scanner containment and repository settings | [GitHub scanner security](github-ai-scanner-security.md) | `collect_github_security.py` (authorized GETs only) | Private snapshots, endpoint status and collection gaps |
+| Agent ingestion, hidden helpers, delegation, mutable assets and memory | [Agent runtime threats](agent-runtime-threats.md) | Manual source/context/authority tracing; authorized independent observation | Input-to-effect chain, trigger/defense evidence and telemetry gaps |
+| Derived stores, exports, deletion, migration and restore | [Data lifecycles](auditing-data-lifecycles.md) | Manual copy/reader/lifecycle tracing | Copy graph, current policy and stale-state evidence |
+| Shared cost, quotas, cancellation and recovery | [Resource budgets](auditing-resource-budgets.md) | Static cost/bound analysis; authorized bounded local counters | Input/resource/bound table and recovery trace |
+| RPC, queues, streams and callbacks | [Message authority](auditing-message-authority.md) | Manual producer/consumer and interpretation tracing | Peer/application identity, delivery semantics and effects |
+| Local IPC, helpers, deep links and webviews | [Local authority](auditing-local-authority.md) | Manual peer/packaging/final-object tracing | Peer/operation matrix and unavailable OS controls |
+| Workflow/tenant/replay/tool boundaries | Relevant [inspection prompt](prompts/) | Candidate rules and discriminating tests | Operation dossier and effect evidence |
 
-Classify with the existing [taxonomy](references/logic-invariants-taxonomy.md). Semgrep and CodeQL
+Classify with the existing [taxonomy](logic-invariants-taxonomy.md). Semgrep and CodeQL
 outputs remain candidates, including protected code requiring defense review. Preserve tool versions,
 exit codes and outputs; a failed scanner is not a zero-hit scan.
 
 ## Structured reports and evidence
 
-Schema v2 is canonical: [report.schema.json](assets/templates/report.schema.json). Markdown finding sections
+Schema v2 is canonical: [report.schema.json](../assets/templates/report.schema.json). Markdown finding sections
 are a readable rendering of the same report: use identical enum casing. Reconcile counts and
 refuted/unresolved dispositions across the Markdown, JSON and any SARIF. For maintainer delivery,
 include the evidence needed to reproduce and fix each finding without local issue files; follow
-the [GHAS completion checks](references/ghas-security-reporting.md) for submission metadata. NON LIQUET is a finding with
+the [GHAS completion checks](ghas-security-reporting.md) for submission metadata. NON LIQUET is a finding with
 `obstruction_mechanism`, `candidate_models`, `telemetry_spec` and unresolved prerequisites; relevant
 obstructions include MISSING-POLICY and MISSING-EXPORT. Hypothetical severity describes conditional
 impact and does not establish a vulnerability. Source and artifact references are structured objects
 with relative path, SHA-256 and optional line range or CSV/JSON row key.
 
-Run from the skill directory, keeping output in the git-ignored workspace recorded at intake ([output protocol](references/audit-output-protocol.md)), for example `temp/audits/<target>-<date>/`:
+Run from the skill directory, keeping output in the git-ignored workspace recorded at intake ([output protocol](audit-output-protocol.md)), for example `temp/audits/<target>-<date>/`:
 
 ```bash
 python3 scripts/build_operation_graph.py --source-root TARGET --evidence-root WORKSPACE --manual-operations WORKSPACE/manual-ops.json --output WORKSPACE/operations.json
@@ -197,4 +197,4 @@ sequential committed-state models, not Oracle/PostgreSQL lock-equivalence claims
 On missing context, continue useful read-only work and record uncertainty rather than silently
 assuming a defense or a flaw. Local fixture tests, candidate-rule accuracy, validator integrity and
 blind agent discovery are different measurements. Model runs require separate authorization and
-matched tool/context/time budgets. [TESTING.md](TESTING.md) records actual gates and remaining limits.
+matched tool/context/time budgets. [testing.md](testing.md) records actual gates and remaining limits.

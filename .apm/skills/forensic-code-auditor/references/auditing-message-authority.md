@@ -9,7 +9,7 @@
 ## Scope and discovery
 
 Use for discovered RPC, streaming, subscriptions, broker/queue, webhook, callback and event-bus paths.
-Apply [the contract](../instructions.md), [operation paths](cross-entrypoint-authorization.md) and
+Apply [the contract](instructions.md), [operation paths](cross-entrypoint-authorization.md) and
 [replay](prompts/idempotency-replay-audit.md). Schema validity and an authenticated channel establish
 neither per-resource authority nor intended ordering. Obtain authorized configuration exports for
 external ACLs and delivery guarantees; do not contact brokers or providers to fill missing evidence.

@@ -1,7 +1,7 @@
 # Inspection Prompt: Multi-Tenant Context Isolation Audit
 
 > [!IMPORTANT]
-> **Governing Doctrine**: All inspections are governed by `instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. PostgreSQL Row-Level Security, schema-per-tenant isolation, cryptographically partitioned caches) if the isolation invariant is demonstrably maintained.
+> **Governing Doctrine**: All inspections are governed by `references/instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. PostgreSQL Row-Level Security, schema-per-tenant isolation, cryptographically partitioned caches) if the isolation invariant is demonstrably maintained.
 
 Execute this inspection to evaluate tenant boundaries, authorization context propagation, and cross-tenant leakage.
 

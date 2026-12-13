@@ -10,7 +10,7 @@
 ## Local commands
 
 Run from this source skill directory. Use Python 3.11.14 for CodeQL extraction and the exact
-versions in [tools.lock](tools.lock). Keep environments/results under ignored temp/ paths.
+versions in [tools.lock](../tools.lock). Keep environments/results under ignored temp/ paths.
 
 ```bash
 python3 -m venv WORKSPACE/venv
@@ -65,10 +65,10 @@ The data-lifecycle, resource-budget, message/local-authority, incremental revali
 review references add manual procedures. They do not add scanner rules, automatic lineage, cross-run
 identity validation or autonomous reviewers. Routing/behavior cases for these procedures are authored
 expectations; no matched model run or measured detection gain is claimed. See the bundled
-[Cloudflare source notice](assets/cloudflare-security-audit-skill.LICENSE) for attribution. New runbooks
+[Cloudflare source notice](../assets/cloudflare-security-audit-skill.LICENSE) for attribution. New runbooks
 use existing schema-v2 dossier evidence references; no schema migration is required.
 
-The [agent runtime threat reference](references/agent-runtime-threats.md) supplies manual discovery,
+The [agent runtime threat reference](agent-runtime-threats.md) supplies manual discovery,
 source-to-effect tracing and proposed paired cases for metadata injection, dormant behavior,
 delegation, memory and audit boundaries. It does not add automated detectors. A deterministic mock
 of a model's tool choice tests the mock; live model resistance, hidden-trigger coverage and detection
@@ -146,7 +146,7 @@ environment, caller identity (`/user`), OAuth scope header capture (`X-OAuth-Sco
 artifact endpoints, endpoint-specific JSON payload validation, multi-header block parsing, pagination,
 access denial, timeouts, required-control coverage profiles (`control_coverage`) and refusal to
 overwrite evidence. These tests do not establish live GitHub configuration, cloud access or resistance
-to prompt injection. Use [GitHub scanner security](references/github-ai-scanner-security.md) for
+to prompt injection. Use [GitHub scanner security](github-ai-scanner-security.md) for
 collection scope and limits.
 Assessment reconciliation/render acceptance:
 

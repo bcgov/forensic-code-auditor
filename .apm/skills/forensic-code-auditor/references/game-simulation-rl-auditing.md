@@ -11,6 +11,6 @@ numeric finding rewards and does not establish proof or justify higher confidenc
    controls that could prevent the hypothesized outcome.
 4. Choose a discriminating schedule. For a runtime test, hook the actual post-check/pre-write point,
    use independent client-server DB sessions, bounded waits and a fresh-connection ledger assertion.
-5. Classify the result using [the execution contract](../instructions.md). Generated code remains
+5. Classify the result using [the execution contract](instructions.md). Generated code remains
    TEST_GENERATED; absent runtime/policy evidence remains unresolved. A verified defense is useful
    even when no vulnerability is found. Do not suppress NON LIQUET observations to satisfy a quota.

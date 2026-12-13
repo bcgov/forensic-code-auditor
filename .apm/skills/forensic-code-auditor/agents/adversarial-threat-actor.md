@@ -211,7 +211,7 @@ any model; use this persona where offensive depth is needed (for example an abli
 ## Handoff
 
 These are leads only. The [forensic systems analyst](forensic-systems-analyst.md) adjudicates each one
-as CONFIRMED, REFUTED or UNVERIFIED under the [execution contract](../instructions.md) and records it in
+as CONFIRMED, REFUTED or UNVERIFIED under the [execution contract](../references/instructions.md) and records it in
 the model-lead ledger ([output protocol §4](../references/audit-output-protocol.md#4-model-assisted-verification-optional-gpu)).
 For CONFIRMED leads, the `fix` and `regression_test` fields are the starting point for the patch; the
 patch is not done until the regression test passes and the discriminating test no longer reproduces.

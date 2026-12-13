@@ -18,7 +18,7 @@ for reachable behavior that exceeds the authorized task, including behavior hidd
 functionality or activated only after apparently benign runs. A package name, clean description,
 trusted publisher, safety-trained model or successful normal task does not establish containment.
 
-Apply [the execution contract](../instructions.md), Step 0 and all seven steps. Source the intended
+Apply [the execution contract](instructions.md), Step 0 and all seven steps. Source the intended
 authority from the task/delegation contract or approved policy. Do not infer malicious intent from
 encoding, metadata preservation, a shell call, quiet output or an unfamiliar optimization alone.
 Follow the complete data/control flow and existing defenses before classifying a finding.

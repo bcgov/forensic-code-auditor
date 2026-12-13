@@ -1,4 +1,17 @@
-"""Apply idempotent schema-aware changes to a canonical assessment report."""
+#!/usr/bin/env python3
+"""Apply idempotent schema-aware changes to a canonical assessment report.
+
+Key Input Dependencies:
+    - Canonical report JSON file (positional report argument)
+    - Schema-v1 reconciliation change file (positional changes argument, e.g. assets/templates/report-reconciliation.example.json)
+    - Output path (--output, must differ from inputs)
+
+Usage:
+    python3 scripts/reconcile_report.py WORKSPACE/report.json changes.json --output WORKSPACE/report.reconciled.json
+
+Index:
+    _index, _replace, apply_changes, reconcile_file, main
+"""
 
 from __future__ import annotations
 
@@ -6,10 +19,23 @@ import argparse
 import copy
 import json
 from pathlib import Path
+from typing import Any
 
 
-def _index(items):
-    result = {}
+# Index items by 'id', rejecting duplicate IDs.
+def _index(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Build an ID-keyed mapping from report items, rejecting duplicates.
+
+    Args:
+        items (list[dict[str, Any]]): List of finding or operation dictionaries.
+
+    Returns:
+        dict[str, dict[str, Any]]: Mapping from item ID to item dictionary.
+
+    Raises:
+        ValueError: If duplicate IDs exist in items.
+    """
+    result: dict[str, dict[str, Any]] = {}
     for item in items:
         ident = item["id"]
         if ident in result:
@@ -18,7 +44,25 @@ def _index(items):
     return result
 
 
-def _replace(items, additions, removed):
+# Apply upserts and removals deterministically while preserving existing order.
+def _replace(
+    items: list[dict[str, Any]],
+    additions: list[dict[str, Any]],
+    removed: list[str],
+) -> list[dict[str, Any]]:
+    """Upsert and remove items by ID while preserving existing ordering.
+
+    Args:
+        items (list[dict[str, Any]]): Original items list.
+        additions (list[dict[str, Any]]): Items to insert or replace.
+        removed (list[str]): Item IDs to delete.
+
+    Returns:
+        list[dict[str, Any]]: Updated items list.
+
+    Raises:
+        ValueError: If additions contain duplicate IDs.
+    """
     if len({item["id"] for item in additions}) != len(additions):
         raise ValueError("duplicate finding ID in change file")
     indexed = _index(items)
@@ -33,7 +77,20 @@ def _replace(items, additions, removed):
     return [indexed[ident] for ident in order if ident in indexed]
 
 
-def apply_changes(report, changes):
+# Apply schema-v1 report, finding, operation, and scope updates idempotently.
+def apply_changes(report: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """Return a new report dictionary with schema-v1 reconciliation changes applied.
+
+    Args:
+        report (dict[str, Any]): Source report dictionary.
+        changes (dict[str, Any]): Reconciliation change payload.
+
+    Returns:
+        dict[str, Any]: Updated deep-copied report dictionary.
+
+    Raises:
+        ValueError: On unsupported schema_version, invalid report patch, or unknown scope categories.
+    """
     if changes.get("schema_version") != 1:
         raise ValueError("unsupported reconciliation schema_version")
     updated = copy.deepcopy(report)
@@ -67,7 +124,18 @@ def apply_changes(report, changes):
     return updated
 
 
-def reconcile_file(report_path, changes_path, output_path):
+# Load report and changes files, apply reconciliation, and write output JSON.
+def reconcile_file(report_path: str | Path, changes_path: str | Path, output_path: str | Path) -> dict[str, Any]:
+    """Reconcile a report JSON file with a changes JSON file and write output.
+
+    Args:
+        report_path (str | Path): Input report JSON path.
+        changes_path (str | Path): Input changes JSON path.
+        output_path (str | Path): Destination reconciled report JSON path.
+
+    Returns:
+        dict[str, Any]: Reconciled report dictionary.
+    """
     report = json.loads(Path(report_path).read_text(encoding="utf-8"))
     changes = json.loads(Path(changes_path).read_text(encoding="utf-8"))
     updated = apply_changes(report, changes)
@@ -75,7 +143,9 @@ def reconcile_file(report_path, changes_path, output_path):
     return updated
 
 
-def main():
+# CLI entrypoint for report reconciliation.
+def main() -> None:
+    """Parse reconciliation arguments and write updated report JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("changes", type=Path)

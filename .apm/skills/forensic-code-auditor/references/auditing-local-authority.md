@@ -9,7 +9,7 @@
 ## Scope and principals
 
 Use for discovered local daemons/IPC, privileged helpers, native messaging, deep links, file-open
-handlers, webviews and mobile exported components. Apply [the contract](../instructions.md). Name the
+handlers, webviews and mobile exported components. Apply [the contract](instructions.md). Name the
 starting capability: another OS user, another app, sandboxed child, remote frame or untrusted file.
 Same-account intended authority is not automatically a privilege boundary. Source actual OS/app
 isolation, entitlement and consent requirements; a process name or path is not peer authentication.
