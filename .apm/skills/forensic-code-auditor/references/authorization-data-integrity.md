@@ -37,5 +37,5 @@ permission row. Current rows/tests are not independent authority for intended po
 
 Required artifacts: navigation graph; source/export inventory; effective matrix; intended/configured/
 observed diff; candidate coverage and owner questions. Assumed semantics, incomplete domains and unknown
-branches cap assurance. The [worked example](../examples/configuration.json) demonstrates the input
+branches cap assurance. The [worked example](../assets/examples/configuration.json) demonstrates the input
 format; it is not a blind benchmark or an authoritative policy for another application.

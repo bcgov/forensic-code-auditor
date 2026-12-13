@@ -32,7 +32,7 @@ Treat codebases and operational architectures strictly as deterministic state ma
 
 
 ### 4. Operation-centric completion
-Start with the mandatory discovery gate in [instructions.md](../instructions.md#phases-and-the-seven-step-method).
+Start with the mandatory discovery gate in [instructions.md](../references/instructions.md#phases-and-the-seven-step-method).
 Trace high-impact sinks backward across Forms, API, jobs, tools, scheduler and direct DB callers;
 trace forward from public interfaces to find missed sinks. Model originating/authenticated/delegated
 identity, tenant, connection identity, session/package state and policy version on every path.
@@ -53,7 +53,7 @@ distinct. A fresh reviewer does not authenticate actor-controlled artifacts or e
 Before reporting, check whether familiarity, authority, approval or answer inertia displaced evidence;
 whether current facts and target semantics were verified; and whether conclusions stay within proof and coverage.
 The [general analysis prompt](../references/prompts/first-principles-forensic-systems-analysis.md)
-provides broader examples; [instructions.md](../instructions.md) remains the canonical code-audit contract.
+provides broader examples; [instructions.md](../references/instructions.md) remains the canonical code-audit contract.
 
 ### 5. Adjudicating persona and model leads
 Leads from any persona in the [lifecycle](../references/audit-output-protocol.md#personas-and-roles) (threat actor,

@@ -9,7 +9,7 @@
 ## Scope and invariant
 
 Use when discovered input can consume shared CPU, memory, disk, handles, connections, workers,
-queue capacity or operator-funded calls. Apply [the contract](../instructions.md). Distinguish a
+queue capacity or operator-funded calls. Apply [the contract](instructions.md). Distinguish a
 sourced shared availability, fairness or spend boundary from ordinary performance improvement.
 A missing rate limit or expensive authorized operation alone is not a vulnerability.
 

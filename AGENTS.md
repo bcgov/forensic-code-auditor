@@ -8,7 +8,7 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 - [Installation and migration](INSTALL.md)
 - [Canonical skill source](.apm/skills/forensic-code-auditor/SKILL.md)
 - [Adversarial PoC verifier skill](.apm/skills/adversarial-poc-verifier/SKILL.md)
-- [Tests and limits](.apm/skills/forensic-code-auditor/TESTING.md)
+- [Tests and limits](.apm/skills/forensic-code-auditor/references/testing.md)
 
 ## Invariants
 

@@ -35,7 +35,7 @@ root causes without establishing that distinction.
 
 Artifacts: operations.json caller/entry graph, effective permission matrix, per-path decision rationale,
 source/export provenance and durable observations. Observed runtime behavior stays separate from static
-configuration models. Read [the contract](../instructions.md) for proof, evidence and assurance gates.
+configuration models. Read [the contract](instructions.md) for proof, evidence and assurance gates.
 
 When discovery finds RPC/streams, local helpers or derived data, apply the directly routed specialist
 for [messages](auditing-message-authority.md), [local authority](auditing-local-authority.md) or

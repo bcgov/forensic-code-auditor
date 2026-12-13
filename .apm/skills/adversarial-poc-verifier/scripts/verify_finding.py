@@ -1,23 +1,45 @@
+#!/usr/bin/env python3
 """Minimal-slice reachability verifier for adversarial-poc-verifier.
 
-Enforces the Data-Classification Gate before sending any finding/slice to a
-cloud endpoint, queries an OpenAI-compatible 127.0.0.1 endpoint (vLLM or
-llama.cpp), and writes strict JSON for deterministic local Podman verification.
+Key Input Dependencies:
+    - Finding JSON file (--finding) with classification field
+    - Minimal code slice file (--slice)
+    - Loopback-only OpenAI-compatible inference endpoint (http://127.0.0.1:8090/v1/chat/completions)
+
+Usage:
+    python3 scripts/verify_finding.py --finding finding.json --slice slice.py --output out.json
+    python3 scripts/verify_finding.py --finding finding.json --slice slice.py --output payload.json --emit-payload
+
+Index:
+    check_data_classification, _validate_loopback_endpoint, build_payload,
+    query_endpoint, main
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
-import urllib.request
 from pathlib import Path
+import sys
+import urllib.parse
+import urllib.request
 
 ALLOWED_CLOUD_CLASSIFICATIONS = {"public", "synthetic", "sanitized", "redacted"}
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+MAX_RESPONSE_BYTES = 2_000_000
 
 
+# Enforce hard data-classification gate before any cloud/Colab inference.
 def check_data_classification(finding: dict, is_local_offline: bool) -> None:
-    """Hard-block non-public/internal findings from reaching cloud VMs."""
+    """Hard-block non-public/internal findings from reaching cloud VMs.
+
+    Args:
+        finding (dict): Finding JSON dictionary.
+        is_local_offline (bool): True only when running on local/private GPU compute.
+
+    Raises:
+        SystemExit: If classification is missing or not public/synthetic/sanitized/redacted.
+    """
     if is_local_offline:
         return
     classification = str(finding.get("classification", "")).strip().lower()
@@ -28,8 +50,33 @@ def check_data_classification(finding: dict, is_local_offline: bool) -> None:
         )
 
 
+# Enforce Zero-Tunnel architecture: only loopback endpoints are permitted.
+def _validate_loopback_endpoint(endpoint: str) -> None:
+    """Verify that endpoint uses http(s) bound strictly to a loopback host.
+
+    Args:
+        endpoint (str): OpenAI-compatible chat-completions URL.
+
+    Raises:
+        ValueError: If scheme is not http/https or hostname is not loopback.
+    """
+    parsed = urllib.parse.urlparse(endpoint)
+    if parsed.scheme not in ("http", "https") or parsed.hostname not in LOOPBACK_HOSTS:
+        raise ValueError(f"Zero-Tunnel violation: endpoint host must be loopback, got {endpoint!r}")
+
+
+# Construct the strict JSON-mode reachability verification prompt payload.
 def build_payload(model: str, finding: dict, code_slice: str) -> dict:
-    """Build the ordered step_by_step_execution_trace JSON prompt payload."""
+    """Build the ordered step_by_step_execution_trace JSON prompt payload.
+
+    Args:
+        model (str): Model identifier string.
+        finding (dict): Static-analysis finding dictionary.
+        code_slice (str): Minimal source/PLSQL slice text.
+
+    Returns:
+        dict: OpenAI-compatible chat-completions request payload.
+    """
     return {
         "model": model,
         "temperature": 0.0,
@@ -56,8 +103,24 @@ def build_payload(model: str, finding: dict, code_slice: str) -> dict:
     }
 
 
+# Query loopback LLM server and parse the strict JSON reachability response.
 def query_endpoint(endpoint: str, model: str, finding: dict, code_slice: str, timeout: int) -> dict:
-    """Submit minimal finding + slice to 127.0.0.1 OpenAI-compatible server."""
+    """Submit minimal finding + slice to a loopback OpenAI-compatible server.
+
+    Args:
+        endpoint (str): Loopback chat-completions URL.
+        model (str): Model identifier string.
+        finding (dict): Finding JSON dictionary.
+        code_slice (str): Minimal source slice string.
+        timeout (int): Request timeout in seconds.
+
+    Returns:
+        dict: Parsed reachability JSON verdict from the model.
+
+    Raises:
+        ValueError: If endpoint is non-loopback, response exceeds limit, or JSON shape is invalid.
+    """
+    _validate_loopback_endpoint(endpoint)
     payload = build_payload(model, finding, code_slice)
     req = urllib.request.Request(
         endpoint,
@@ -65,11 +128,28 @@ def query_endpoint(endpoint: str, model: str, finding: dict, code_slice: str, ti
         headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = json.loads(resp.read().decode("utf-8"))
-    return json.loads(raw["choices"][0]["message"]["content"])
+        raw_bytes = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw_bytes) > MAX_RESPONSE_BYTES:
+            raise ValueError("endpoint response exceeds byte limit")
+        raw = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("choices"), list) or not raw["choices"]:
+        raise ValueError("invalid chat-completions response shape")
+    content = raw["choices"][0].get("message", {}).get("content")
+    if not isinstance(content, str):
+        raise ValueError("missing message content in chat-completions response")
+    return json.loads(content)
 
 
-def main() -> int:
+# CLI entrypoint for minimal-slice reachability verification.
+def main(argv: list[str] | None = None) -> int:
+    """Run the verify_finding CLI.
+
+    Args:
+        argv (list[str] | None): Optional CLI argument list for testing.
+
+    Returns:
+        int: 0 on success.
+    """
     parser = argparse.ArgumentParser(description="Query 127.0.0.1 LLM for static-finding reachability.")
     parser.add_argument("--finding", required=True, help="Path to finding JSON.")
     parser.add_argument("--slice", required=True, help="Path to minimal code slice.")
@@ -79,7 +159,7 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--local-offline", action="store_true", help="Set only for local workstation GPUs.")
     parser.add_argument("--emit-payload", action="store_true", help="Emit gated chat-completions payload JSON without calling HTTP.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     finding = json.loads(Path(args.finding).read_text(encoding="utf-8"))
     check_data_classification(finding, is_local_offline=args.local_offline)

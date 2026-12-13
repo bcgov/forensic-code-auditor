@@ -67,6 +67,10 @@
                     "REFUTED"
                   ]
                 },
+                "question_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
                 "question_status": {
                   "enum": [
                     "open",

@@ -18,9 +18,22 @@ The auditor can optionally use **model-assisted discovery**: an abliterated mode
 - [Architecture and evidence contracts](ARCHITECTURE.md)
 - [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
 - [Adversarial PoC verifier skill](.apm/skills/adversarial-poc-verifier/SKILL.md)
-- [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/TESTING.md)
+- [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/references/testing.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
 - [Contributor instructions](AGENTS.md)
+
+## Repository layout
+
+```text
+.
+├── .apm/skills/
+│   ├── forensic-code-auditor/       # Core auditing skill, references, templates, scripts, rules, tests
+│   ├── adversarial-poc-verifier/    # Optional local/Colab GPU verification + Podman harness
+│   └── setting-up-cyber-verification/ # CVP workspace-scoped API key setup helper
+├── apm.yml                          # APM package manifest
+├── ARCHITECTURE.md                  # Analytical flow and evidence/assurance contracts
+└── INSTALL.md                       # APM installation and migration guide
+```
 
 ## Executive summary
 
@@ -66,13 +79,18 @@ All paths below are relative to `.apm/skills/forensic-code-auditor/`.
    intended, configured and enforced access using declared semantics (default deny, leaf-only
    inheritance), without calling live systems. `scripts/control_dependency.py` checks what
    happens if any single control in the declared trust edges fails.
-4. **Forensic invariant audit:** the seven-step method in `instructions.md` (scope, observed
+4. **Forensic invariant audit:** the seven-step method in `references/instructions.md` (scope, observed
    facts, boundary conditions, competing reconstructions, degradation, trust dynamics, failure
    points and discriminating proof). It produces a nine-item dossier for each protected operation.
-5. **Reproduction and validation gates:** `scripts/run_repro.py` records local synthetic
+5. **Platform & multi-source advisory enumeration:** `scripts/inventory_platform.py` inventories
+   runtime/middleware components (excluding docs/lockfiles and local workspace dirs by default) and
+   `scripts/platform_advisories.py` queries NVD, CISA KEV, and engagement-specific vendor feeds into
+   `WORKSPACE/platform-advisories.json` (`references/known-vulnerability-scanning.md`).
+6. **Reproduction, completeness, and validation gates:** `scripts/run_repro.py` records local synthetic
    reproductions with explicit arguments and a time limit. `scripts/reconcile_report.py` merges
-   changes into the canonical report idempotently. `scripts/validate_report.py` checks report
-   schema v2, the evidence artifacts and declared discovery coverage.
+   changes into the canonical report idempotently. `scripts/validate_report.py`,
+   `scripts/validate_assessment.py`, and `scripts/audit_checklist.py` verify schema v2, evidence
+   artifacts, presentation parity, and W0–W5 check completeness (`scripts/simulate_audit_workflow.py`).
 
 Semgrep and CodeQL results are only candidates for investigation. A finding is confirmed only
 when a trace or reproduction proves it.
@@ -90,15 +108,17 @@ when a trace or reproduction proves it.
 
 ```text
 .apm/skills/forensic-code-auditor/  # Canonical source shipped by APM
-  SKILL.md                        # Compact routing and discovery gate
-  instructions.md                 # Seven-step doctrine and completion contract
+  SKILL.md                        # Compact routing, intake protocol, and discovery gate
+  requirements.in                 # Runtime Python dependencies
+  requirements-tests.in / .txt    # Test Python dependencies
   agents/                         # Analyst (judge) plus optional personas: threat actor, threat modeler,
                                   #   trust-boundary reviewer, remediation, variant/bypass, detection,
                                   #   blast radius, agent injection tester
-  references/                     # Specialist procedures and candidate rules
-  assets/templates/               # Report schema, evidence artifacts, intake and presentation templates
-  scripts/                        # Validators, isolated demo and rule harnesses
-  tests/                          # Synthetic local acceptance cases
+  references/                     # instructions.md, testing.md, W0-W5 DAG (.mmd), simulators, and rules
+  assets/templates/               # Report/presentation schemas, checklist, advisory, intake, and issue templates
+  assets/examples/                # Example configuration and policy fixtures
+  scripts/                        # Validators, platform/advisory scanners, checklist, DAG simulator, demo
+  tests/                          # Synthetic local acceptance and workflow simulation tests
   evals/                          # Existing routing and behavioral evaluation cases
 .apm/skills/adversarial-poc-verifier/  # Companion skill (local GPU or optional colab-gpu-offload)
   SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
@@ -109,11 +129,13 @@ when a trace or reproduction proves it.
 apm.yml                           # Standalone package manifest
 ```
 
-See [CHANGELOG-hardening.md](CHANGELOG-hardening.md) for actual tests, migrations and remaining limits.
+See [testing.md](.apm/skills/forensic-code-auditor/references/testing.md) for actual tests, migrations and remaining limits.
 
 Local `repos/`, `temp/`, `issues/`, runtime downloads, installed harness copies and build outputs
-are ignored. Optional checkouts in `repos/` are audit targets or development tools, not package dependencies.
-Only authored source belongs in `.apm/`; make changes there and install through APM.
+are ignored. Audit outputs default to an external workspace (`../security-audits/<target>-<YYYY-MM-DD>/`)
+outside both target and skill repositories. Optional checkouts in `repos/` are audit targets or
+development tools, not package dependencies. Only authored source belongs in `.apm/`; make changes
+there and install through APM.
 
 The former skill/package name was `code-logic-auditor`. See the migration instructions in
 [INSTALL.md](INSTALL.md). Existing CodeQL pack names and original query IDs remain stable for consumers.

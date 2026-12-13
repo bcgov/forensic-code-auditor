@@ -25,7 +25,7 @@ atomicity and storage defenses before a finding. Two arguments or a method name 
 Raw SQL/setter candidates can include unrelated work; retain this false-positive class explicitly.
 
 Candidate precision is not vulnerability precision. Clean query output does not establish complete
-operation discovery or safety. See [TESTING.md](../TESTING.md) for actual counts and evaluation limits.
+operation discovery or safety. See [TESTING.md](testing.md) for actual counts and evaluation limits.
 
 Known regression boundary: the pinned Python taint query currently misses the two added
 `get_object_or_404` unscoped/attacker-scope cases. The companion inventory query lists all

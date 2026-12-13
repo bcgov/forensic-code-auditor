@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "description": "Audit-specific advisory sources stored in WORKSPACE/advisory-sources.json to augment generic NVD/CISA KEV enumeration.",
+  "platform_sources": {
+    "Oracle Forms": [
+      {
+        "source": "oracle_monthly_cpu_2026_09",
+        "kind": "web_advisory",
+        "url": "https://www.oracle.com/security-alerts/cspusep2026.html",
+        "query": "Oracle Forms 14.1.2.0.0 cspusep2026"
+      },
+      {
+        "source": "oracle_security_alerts",
+        "kind": "web_advisory",
+        "url": "https://www.oracle.com/security-alerts/",
+        "query": "Oracle Forms Fusion Middleware alert-cve"
+      }
+    ]
+  }
+}

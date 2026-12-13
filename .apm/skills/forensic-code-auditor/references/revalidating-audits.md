@@ -9,7 +9,7 @@
 ## Scope and retained evidence
 
 Use when resuming an audit or comparing a prior report with a new source/policy/runtime snapshot.
-Apply [the contract](../instructions.md). Prior findings, source paths and verdicts are claims to
+Apply [the contract](instructions.md). Prior findings, source paths and verdicts are claims to
 recheck; their existence does not establish current behavior. Run mandatory discovery on the current
 scope before routing. A diff helps prioritize work but does not discover unchanged alternate callers,
 external policy changes or generated/runtime paths by itself.

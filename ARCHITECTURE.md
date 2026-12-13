@@ -5,7 +5,9 @@
 `forensic-code-auditor` is an independent APM package with no package or MCP dependencies.
 Crow, Raven and other scanners may be installed separately as development tools or audited as targets.
 Their presence does not change this architecture or confer authority on their scan results.
-Local checkouts live in ignored `repos/`; local reports and private findings live in ignored `temp/`.
+Local checkouts live in ignored `repos/`; temporary scratch state lives in ignored `temp/`, and
+audit workspaces/findings default to an external directory (`../security-audits/<target>-<YYYY-MM-DD>/`)
+outside both the target and skill repositories.
 
 The canonical distribution roots are `.apm/skills/forensic-code-auditor/` and `.apm/skills/adversarial-poc-verifier/`. `apm.yml` includes both
 skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
@@ -39,12 +41,12 @@ authorization. New procedures are manual references, not an automatic orchestrat
 | Component | Responsibility |
 |---|---|
 | `SKILL.md` | Trigger, discovery gate, progressive disclosure and concise workflow |
-| `instructions.md` | Canonical doctrine, evidence/assurance meanings and operation completion |
+| `references/instructions.md` | Canonical doctrine, evidence/assurance meanings and operation completion |
 | `agents/forensic-systems-analyst.md` | Analyst role, operation-centric execution discipline, and adjudication of persona/model leads (the only required role) |
 | `agents/*.md` (other personas) | Optional roles chosen per engagement: threat modeler, adversarial threat actor, trust-boundary reviewer, agent injection tester, remediation engineer, variant/bypass tester, detection engineer, blast-radius reviewer. Each embeds its JSON output and handoff |
-| `references/` | Authorization-data reconstruction, cross-entrypoint tracing, infrastructure trust, taxonomy and specialist prompts |
-| `assets/templates/` | Report schema, operation coverage, permission matrix, assurance skeleton, presentation, audit intake and issue-draft templates |
-| `scripts/` | Report validation, local demo and reproducible scanner testing |
+| `references/` | Execution contract (`instructions.md`), testing protocol (`testing.md`), W0–W5 execution DAG (`audit-workflow-dag.mmd`), simulation guides, authorization-data reconstruction, infrastructure/advisory trust, taxonomy and specialist prompts |
+| `assets/templates/` | Report/presentation schemas, audit checklist, advisory sources/inventories, operation coverage, permission matrix, assurance skeleton, audit intake and issue-draft templates |
+| `scripts/` | Report/assessment validators, checklist ledger (`audit_checklist.py`), platform/advisory scanners (`inventory_platform.py`, `platform_advisories.py`), deterministic W0–W5 DAG simulator (`simulate_audit_workflow.py`), local demo and rule harnesses |
 | `tests/` | Vulnerable/protected synthetic models and negative report-contract cases |
 | `evals/` | Preserved routing and behavior tasks; these are not automatically executed LLM evaluations |
 
@@ -112,4 +114,4 @@ concurrency and a matched-model before/after skill comparison remain separate ve
 
 All reproductions require explicitly authorized disposable local resources and synthetic data.
 Rollback alone cannot isolate autonomous commits or external effects. See
-[TESTING.md](.apm/skills/forensic-code-auditor/TESTING.md) for commands and limitations.
+[testing.md](.apm/skills/forensic-code-auditor/references/testing.md) for commands and limitations.

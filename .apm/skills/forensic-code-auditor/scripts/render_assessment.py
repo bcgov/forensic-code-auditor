@@ -1,27 +1,70 @@
-"""Render an offline assessment from a validated schema-v2 report."""
+#!/usr/bin/env python3
+"""Render an offline assessment from a validated schema-v2 report.
+
+Key Input Dependencies:
+    - Canonical schema-v2 report JSON (positional report argument)
+    - HTML templates under assets/assessment/ and assets/templates/assessment-presentation.schema.json
+    - Optional presentation JSON (--presentation) and B.C. Design System assets (--design-assets)
+    - jsonschema package
+
+Usage:
+    python3 scripts/render_assessment.py WORKSPACE/report.json WORKSPACE/assessment.html --presentation WORKSPACE/assessment.json
+
+Index:
+    template, heatmap, finding_detail, design_theme, validate_presentation,
+    methodology_gaps, threat_vector_badges, render_threat_vector,
+    render_known_vulnerability, combine_reports, _validate_risk_summaries,
+    render_presentation, render_methodology, risk_summary_map, render_kpis,
+    render_filters, _entry_badge_html, render_views, render,
+    validate_presentation_consistency, main
+"""
+
 import argparse
 import base64
 from collections import Counter
-import json
-import re
 from html import escape
+import json
 from pathlib import Path
+import re
 from string import Template
+from typing import Any
 from urllib.parse import quote
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "assessment"
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
+METHODOLOGY_TOPICS = ("scope", "techniques", "verification", "risk_areas")
 
 
-def template(name, **fields):
+# Load and substitute an HTML template fragment from assets/assessment.
+def template(name: str, **fields: Any) -> str:
+    """Render a string.Template file from assets/assessment with provided fields.
+
+    Args:
+        name (str): Template filename under assets/assessment.
+        **fields (Any): Template substitution keyword arguments.
+
+    Returns:
+        str: Rendered HTML fragment.
+    """
     return Template((ASSETS / name).read_text(encoding="utf-8")).substitute(fields)
 
 
-def heatmap(findings):
-    """Link active findings to matching detail IDs in the containing document."""
-    groups = {}
-    seen = set()
+# Build the severity x evidence-status heat map linking active findings.
+def heatmap(findings: list[dict[str, Any]]) -> str:
+    """Link active findings to matching detail IDs in the containing document.
+
+    Args:
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        str: Rendered heatmap HTML table.
+
+    Raises:
+        ValueError: On unknown classification or missing/duplicate finding ID.
+    """
+    groups: dict[tuple[str, str], list[str]] = {}
+    seen: set[str] = set()
     for finding in findings:
         severity, status, ident = (finding[k] for k in ("severity", "evidence_status", "id"))
         if severity not in SEVERITIES or status not in (*ACTIVE, "REFUTED"):
@@ -32,9 +75,9 @@ def heatmap(findings):
         link = f'<a class="hm-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
         groups.setdefault((severity, status), []).append(link)
 
-    rows = []
+    rows: list[str] = []
     for severity in SEVERITIES:
-        cells = []
+        cells: list[str] = []
         for status in ACTIVE:
             links = groups.get((severity, status), [])
             shade = f' class="hm-{severity.lower()}"' if links else ' class="hm-none"'
@@ -43,77 +86,98 @@ def heatmap(findings):
     return template("heatmap.html", rows="\n".join(rows))
 
 
-def finding_detail(finding, summary=None, order=0):
+# Render a single collapsible finding detail card with evidence and path metadata.
+def finding_detail(finding: dict[str, Any], summary: str | None = None, order: int = 0) -> str:
+    """Render an HTML detail article card for one canonical finding.
+
+    Args:
+        finding (dict[str, Any]): Finding dictionary.
+        summary (str | None): Optional plain-language risk summary text.
+        order (int): Zero-based display order attribute.
+
+    Returns:
+        str: Rendered finding detail HTML string.
+    """
     ident = escape(finding["id"])
     category = finding.get("category", "")
     sev = escape(finding["severity"])
     stat = escape(finding["evidence_status"])
     verif = escape(finding["verification"])
     attrs = (
-        f'id="{ident}" class="finding-card"'
-        f' data-order="{order}"'
-        f' data-severity="{sev}"'
-        f' data-status="{stat}"'
-        f' data-category="{escape(category)}"'
+        f'id="{ident}" class="finding-card" data-order="{order}" '
+        f'data-severity="{sev}" data-status="{stat}" data-category="{escape(category)}"'
     )
     badges = (
-        f'<div class="badges">'
-        f'<span class="badge b-{finding["severity"].lower()}">{sev}</span>'
-        f'<span class="badge b-status">{stat}</span>'
-        f'<span class="badge b-status">{verif}</span>'
+        f'<div class="badges"><span class="badge b-{finding["severity"].lower()}">{sev}</span>'
+        f'<span class="badge b-status">{stat}</span><span class="badge b-status">{verif}</span>'
         + (f'<span class="badge b-status">{escape(category)}</span>' if category else "")
-        + '</div>'
+        + "</div>"
     )
     parts = [f'<article {attrs}><div class="finding-head"><h3>{ident} · {escape(finding["operation_id"])}</h3>{badges}</div>']
     if summary:
         parts.append(f'<div class="plain-box"><strong>Plain-language summary</strong>{escape(summary)}</div>')
     parts.append('<details class="tech-details"><summary>Technical evidence &amp; decision path</summary><dl>')
-    for key, label in (("severity", "Severity"), ("evidence_status", "Evidence"),
-                       ("verification", "Verification")):
-        parts.append(f'<dt>{label}</dt><dd>{escape(finding[key])}</dd>')
+    for key, label in (("severity", "Severity"), ("evidence_status", "Evidence"), ("verification", "Verification")):
+        parts.append(f"<dt>{label}</dt><dd>{escape(finding[key])}</dd>")
     if category:
-        parts.append(f'<dt>Category</dt><dd>{escape(category)}</dd>')
+        parts.append(f"<dt>Category</dt><dd>{escape(category)}</dd>")
     if summary:
-        parts.append(f'<dt>Plain-language summary</dt><dd>{escape(summary)}</dd>')
+        parts.append(f"<dt>Plain-language summary</dt><dd>{escape(summary)}</dd>")
     for path in finding.get("paths", []):
         parts.append(f'<dt>Entry point</dt><dd>{escape(path["entry_point"])}</dd>')
         for edge in path["edges"]:
             description = f'{edge["from"]} → {edge["to"]} ({edge["status"]}). {edge["kind"]}'
-            parts.append(f'<dt>Decision path</dt><dd>{escape(description)}</dd>')
+            parts.append(f"<dt>Decision path</dt><dd>{escape(description)}</dd>")
     for ref in finding.get("proof", []):
-        location = ref["path"]
-        if "line" in ref:
-            location += f' (line {ref["line"]})'
-        parts.append(f'<dt>Evidence location</dt><dd>{escape(location)}</dd>')
+        location = ref["path"] + (f' (line {ref["line"]})' if "line" in ref else "")
+        parts.append(f"<dt>Evidence location</dt><dd>{escape(location)}</dd>")
     for item in finding.get("candidate_models", []):
-        parts.append(f'<dt>Competing explanation</dt><dd>{escape(item)}</dd>')
+        parts.append(f"<dt>Competing explanation</dt><dd>{escape(item)}</dd>")
     for item in finding.get("unresolved", []):
-        parts.append(f'<dt>Evidence needed</dt><dd>{escape(item)}</dd>')
+        parts.append(f"<dt>Evidence needed</dt><dd>{escape(item)}</dd>")
     return "".join(parts) + "</dl></details></article>"
 
 
-def design_theme(assets):
-    """Embed fonts and palette from a trusted local B.C. Design System skill."""
-    if assets is None:
-        return dict(theme="", header="", footer="")
+# Embed offline fonts, colors, logo, and footer from a B.C. Design System directory.
+def design_theme(assets: Path | None) -> dict[str, str]:
+    """Embed fonts and palette from a trusted local B.C. Design System skill.
 
-    def embed(name):
+    Args:
+        assets (Path | None): Local B.C. Design System assets directory or None.
+
+    Returns:
+        dict[str, str]: Dictionary with theme CSS, header HTML, and footer HTML.
+    """
+    if assets is None:
+        return {"theme": "", "header": "", "footer": ""}
+
+    def embed(name: str) -> str:
         return base64.b64encode((assets / name).read_bytes()).decode("ascii")
 
     css = (assets / "colors_and_type.css").read_text(encoding="utf-8")
     rules = re.findall(r":root\s*\{[^}]*\}", css)
     for weight, name in ((400, "Regular"), (700, "Bold")):
         encoded = embed(f"fonts/BCSans-{name}.woff2")
-        rules.append("@font-face{font-family:'BC Sans';font-display:swap;"
-                     f"font-weight:{weight};src:url(data:font/woff2;base64,{encoded}) format('woff2')}}")
+        rules.append(
+            f"@font-face{{font-family:'BC Sans';font-display:swap;font-weight:{weight};"
+            f"src:url(data:font/woff2;base64,{encoded}) format('woff2')}}"
+        )
     logo = embed("icons/bc-logo.png")
     header = f'<header><img alt="Government of British Columbia" src="data:image/png;base64,{logo}"></header>'
     licence = (assets / "fonts/LICENSE").read_text(encoding="utf-8")
-    return dict(theme="\n".join(rules), header=header,
-                footer=template("bc-footer.html", licence=escape(licence)))
+    return {"theme": "\n".join(rules), "header": header, "footer": template("bc-footer.html", licence=escape(licence))}
 
 
-def validate_presentation(presentation):
+# Validate presentation JSON against assessment-presentation.schema.json.
+def validate_presentation(presentation: dict[str, Any]) -> None:
+    """Validate presentation JSON against schema and required methodology topics.
+
+    Args:
+        presentation (dict[str, Any]): Parsed presentation JSON dictionary.
+
+    Raises:
+        ValueError: If jsonschema is missing, methodology has gaps, or schema fails.
+    """
     try:
         from jsonschema import Draft202012Validator
     except ImportError as error:
@@ -128,23 +192,39 @@ def validate_presentation(presentation):
         raise ValueError(f"{error.json_path}: {error.message}")
 
 
-METHODOLOGY_TOPICS = ("scope", "techniques", "verification", "risk_areas")
+# Return required methodology topics not yet covered in presentation sections.
+def methodology_gaps(presentation: dict[str, Any]) -> list[str]:
+    """List required methodology topics missing from presentation.
 
+    Args:
+        presentation (dict[str, Any]): Presentation JSON dictionary.
 
-def methodology_gaps(presentation):
-    covered = {entry.get("topic") for section in presentation.get("sections", [])
-               if section.get("purpose") == "methodology" for entry in section.get("entries", [])}
+    Returns:
+        list[str]: Missing methodology topic names.
+    """
+    covered = {
+        entry.get("topic")
+        for section in presentation.get("sections", [])
+        if section.get("purpose") == "methodology"
+        for entry in section.get("entries", [])
+    }
     return [topic for topic in METHODOLOGY_TOPICS if topic not in covered]
 
 
-def threat_vector_badges(entry):
-    """Render explicit state, confidence and impact dimensions without conflating them."""
+# Render badge HTML for a threat vector card.
+def threat_vector_badges(entry: dict[str, Any]) -> str:
+    """Render explicit state, confidence and impact dimensions without conflating them.
+
+    Args:
+        entry (dict[str, Any]): Threat-vector entry dictionary.
+
+    Returns:
+        str: Concatenated badge HTML spans.
+    """
     status = entry["status"]
     status_class = (
-        "b-vector-hypothesis"
-        if status == "HYPOTHESIS - NOT TESTED"
-        else "b-vector-confirmed"
-        if status == "CONFIRMED MECHANISM"
+        "b-vector-hypothesis" if status == "HYPOTHESIS - NOT TESTED"
+        else "b-vector-confirmed" if status == "CONFIRMED MECHANISM"
         else "b-status"
     )
     severity = entry["current_severity"]
@@ -152,40 +232,26 @@ def threat_vector_badges(entry):
     return "".join([
         f'<span class="badge {status_class}">{escape(status)}</span>',
         f'<span class="badge b-status">Evidence confidence: {escape(entry["evidence_confidence"])}</span>',
-        (
-            f'<span class="badge b-{severity.lower()}">Current severity: {escape(severity)}</span>'
-            if severity != "NOT RATED"
-            else '<span class="badge b-status">Current severity: NOT RATED</span>'
-        ),
-        (
-            f'<span class="badge b-{potential.lower()}">Potential severity: {escape(potential)}</span>'
-            if potential != "NOT RATED"
-            else '<span class="badge b-status">Potential severity: NOT RATED</span>'
-        ),
+        f'<span class="badge b-{severity.lower()}">Current severity: {escape(severity)}</span>' if severity != "NOT RATED" else '<span class="badge b-status">Current severity: NOT RATED</span>',
+        f'<span class="badge b-{potential.lower()}">Potential severity: {escape(potential)}</span>' if potential != "NOT RATED" else '<span class="badge b-status">Potential severity: NOT RATED</span>',
     ])
 
 
-def render_threat_vector(entry):
-    """Render a structured threat hypothesis without presenting it as a finding."""
-    links = " ".join(
-        f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
-        for ident in entry.get("findings", [])
-    )
-    intro = "".join(
-        f"<p>{escape(line)}</p>"
-        for line in entry["text"].splitlines()
-        if line
-    )
+# Render a structured threat-vector hypothesis card.
+def render_threat_vector(entry: dict[str, Any]) -> str:
+    """Render a structured threat hypothesis without presenting it as a finding.
+
+    Args:
+        entry (dict[str, Any]): Threat-vector entry dictionary.
+
+    Returns:
+        str: Rendered threat-vector HTML card.
+    """
+    links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in entry.get("findings", []))
+    intro = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
     scalar_fields = (
-        "established",
-        "unresolved",
-        "potential_consequence",
-        "prerequisites",
-        "security_boundary",
-        "evidence_required",
-        "validation_approach",
-        "confirms",
-        "refutes",
+        "established", "unresolved", "potential_consequence", "prerequisites",
+        "security_boundary", "evidence_required", "validation_approach", "confirms", "refutes",
     )
     values = {field: escape(entry[field]) for field in scalar_fields}
     return template(
@@ -197,40 +263,62 @@ def render_threat_vector(entry):
         badges=threat_vector_badges(entry),
         heading=escape(entry["heading"]),
         intro=intro,
-        links=(
-            '<p class="threat-vector-links"><strong>Related findings</strong> '
-            f"{links}</p>"
-            if links
-            else '<p class="threat-vector-links"><strong>Related findings:</strong> none yet</p>'
-        ),
+        links=f'<p class="threat-vector-links"><strong>Related findings</strong> {links}</p>' if links else '<p class="threat-vector-links"><strong>Related findings:</strong> none yet</p>',
         **values,
     )
 
 
-def render_known_vulnerability(entry):
-    """Render a vendor advisory match; presence stays potential until version evidence exists."""
+# Render a known-vulnerability advisory card.
+def render_known_vulnerability(entry: dict[str, Any]) -> str:
+    """Render a vendor advisory match; presence stays potential until version evidence exists.
+
+    Args:
+        entry (dict[str, Any]): Known-vulnerability entry dictionary.
+
+    Returns:
+        str: Rendered known-vulnerability HTML card.
+    """
     applicability = entry["applicability"]
-    badge_class = {"CONFIRMED PRESENT": "b-vector-confirmed",
-                   "POTENTIAL - VERSION UNVERIFIED": "b-vector-hypothesis"}.get(applicability, "b-status")
-    badges = (f'<span class="badge {badge_class}">{escape(applicability)}</span>'
-              f'<span class="badge b-status">{escape(entry["advisory_id"])}</span>'
-              f'<span class="badge b-status">Evidence source: {escape(entry["source_copy"])}</span>')
-    links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>'
-                     for ident in entry.get("findings", []))
+    badge_class = {"CONFIRMED PRESENT": "b-vector-confirmed", "POTENTIAL - VERSION UNVERIFIED": "b-vector-hypothesis"}.get(applicability, "b-status")
+    badges = (
+        f'<span class="badge {badge_class}">{escape(applicability)}</span>'
+        f'<span class="badge b-status">{escape(entry["advisory_id"])}</span>'
+        f'<span class="badge b-status">Evidence source: {escape(entry["source_copy"])}</span>'
+    )
+    links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in entry.get("findings", []))
     source = entry["vendor_source"]
-    vendor_link = (f'<a href="{escape(source)}" rel="noopener noreferrer">{escape(source)}</a>'
-                   if source.startswith("https://") else escape(source))
+    vendor_link = f'<a href="{escape(source)}" rel="noopener noreferrer">{escape(source)}</a>' if source.startswith("https://") else escape(source)
     intro = "".join(f"<p>{escape(line)}</p>" for line in entry.get("text", "").splitlines() if line)
-    values = {f: escape(entry[f]) for f in ("advisory_id", "applicability", "source_copy", "heading", "component",
-              "component_family", "affected_versions", "vendor_severity", "deployed_version_evidence", "exposure",
-              "potential_consequence", "validation_approach", "remediation")}
-    return template("known-vulnerability-entry.html", badges=badges, intro=intro, vendor_link=vendor_link,
-                    links=('<p class="known-vuln-links"><strong>Related findings</strong> '
-                           f"{links}</p>" if links else ""), **values)
+    fields = (
+        "advisory_id", "applicability", "source_copy", "heading", "component",
+        "component_family", "affected_versions", "vendor_severity",
+        "deployed_version_evidence", "exposure", "potential_consequence",
+        "validation_approach", "remediation",
+    )
+    values = {f: escape(entry[f]) for f in fields}
+    return template(
+        "known-vulnerability-entry.html",
+        badges=badges,
+        intro=intro,
+        vendor_link=vendor_link,
+        links=f'<p class="known-vuln-links"><strong>Related findings</strong> {links}</p>' if links else "",
+        **values,
+    )
 
 
-def combine_reports(reports):
-    """Build a display view of separately validated reports with the same verdict."""
+# Merge findings across compatible schema-v2 reports.
+def combine_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build a display view of separately validated reports with the same verdict.
+
+    Args:
+        reports (list[dict[str, Any]]): List of compatible report dictionaries.
+
+    Returns:
+        dict[str, Any]: Combined report dictionary.
+
+    Raises:
+        ValueError: If reports disagree on schema_version, assurance, or conclusion.
+    """
     primary, *additional = reports
     for report in additional:
         if any(report[key] != primary[key] for key in ("schema_version", "assurance", "conclusion")):
@@ -238,27 +326,54 @@ def combine_reports(reports):
     return dict(primary, findings=[finding for report in reports for finding in report["findings"]])
 
 
-def render_presentation(presentation, findings):
+# Validate unique 1:1 coverage between risk_summaries entries and known finding IDs.
+def _validate_risk_summaries(presentation: dict[str, Any], known_ids: set[str]) -> None:
+    """Ensure risk_summaries sections cover every finding ID exactly once.
+
+    Args:
+        presentation (dict[str, Any]): Presentation JSON dictionary.
+        known_ids (set[str]): Set of finding IDs from report.json.
+
+    Raises:
+        ValueError: If a summary links != 1 finding, duplicates an ID, or omits a finding.
+    """
+    risk_sections = [s for s in presentation["sections"] if s.get("purpose") == "risk_summaries"]
+    if not risk_sections:
+        return
+    summarized: list[str] = []
+    for section in risk_sections:
+        for entry in section["entries"]:
+            ids = entry.get("findings", [])
+            if len(ids) != 1:
+                raise ValueError("Each risk summary must link exactly one finding ID")
+            summarized.extend(ids)
+    duplicates = sorted({ident for ident in summarized if summarized.count(ident) > 1})
+    missing = sorted(known_ids - set(summarized))
+    if duplicates:
+        raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
+    if missing:
+        raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
+
+
+# Render all presentation sections into HTML section blocks.
+def render_presentation(presentation: dict[str, Any], findings: list[dict[str, Any]]) -> str:
+    """Render presentation sections into HTML cards after verifying finding IDs.
+
+    Args:
+        presentation (dict[str, Any]): Presentation JSON dictionary.
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        str: Concatenated HTML sections.
+
+    Raises:
+        ValueError: On risk-summary coverage errors or unknown finding IDs.
+    """
     known_ids = {finding["id"] for finding in findings}
-    risk_sections = [section for section in presentation["sections"]
-                     if section.get("purpose") == "risk_summaries"]
-    if risk_sections:
-        summarized = []
-        for section in risk_sections:
-            for entry in section["entries"]:
-                ids = entry.get("findings", [])
-                if len(ids) != 1:
-                    raise ValueError("Each risk summary must link exactly one finding ID")
-                summarized.extend(ids)
-        duplicates = sorted({ident for ident in summarized if summarized.count(ident) > 1})
-        missing = sorted(known_ids - set(summarized))
-        if duplicates:
-            raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
-        if missing:
-            raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
-    sections = []
+    _validate_risk_summaries(presentation, known_ids)
+    sections: list[str] = []
     for section in presentation["sections"]:
-        entries = []
+        entries: list[str] = []
         for entry in section["entries"]:
             ids = entry.get("findings", [])
             unknown = set(ids) - known_ids
@@ -272,35 +387,58 @@ def render_presentation(presentation, findings):
                 entries.append(render_known_vulnerability(entry))
                 continue
             paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
-            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
-                                    paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
-        sections.append(template("presentation-section.html", heading=escape(section["heading"]),
-                                 entries="".join(entries)))
+            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]), paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
+        sections.append(template("presentation-section.html", heading=escape(section["heading"]), entries="".join(entries)))
     return "".join(sections)
 
 
-def render_methodology(presentation):
-    """Plain-language method panel: presentation `methodology` sections, else the default text."""
+# Render the methodology panel from presentation or default template.
+def render_methodology(presentation: dict[str, Any] | None) -> str:
+    """Plain-language method panel: presentation `methodology` sections, else default text.
+
+    Args:
+        presentation (dict[str, Any] | None): Optional presentation JSON dictionary.
+
+    Returns:
+        str: Rendered methodology HTML section.
+    """
     sections = [s for s in (presentation or {}).get("sections", []) if s.get("purpose") == "methodology"]
     if not sections:
         return template("methodology-default.html")
-    rendered = []
+    rendered: list[str] = []
+    order = {topic: i for i, topic in enumerate(METHODOLOGY_TOPICS)}
     for section in sections:
-        order = {topic: i for i, topic in enumerate(METHODOLOGY_TOPICS)}
         entries = "".join(
-            template("presentation-entry.html", heading=escape(entry["heading"]), severity="", badge="",
-                     paragraphs="".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line),
-                     links="")
-            for entry in sorted(section["entries"], key=lambda e: order.get(e.get("topic"), len(order))))
-        rendered.append(template("presentation-section.html", heading=escape(section["heading"]), entries=entries)
-                        .replace('<section class="card-section">', '<section class="card-section methodology">', 1))
+            template(
+                "presentation-entry.html",
+                heading=escape(entry["heading"]),
+                severity="",
+                badge="",
+                paragraphs="".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line),
+                links="",
+            )
+            for entry in sorted(section["entries"], key=lambda e: order.get(e.get("topic"), len(order)))
+        )
+        rendered.append(
+            template("presentation-section.html", heading=escape(section["heading"]), entries=entries)
+            .replace('<section class="card-section">', '<section class="card-section methodology">', 1)
+        )
     return "".join(rendered)
 
 
-def risk_summary_map(presentation):
+# Build a finding-ID to plain-language summary text lookup.
+def risk_summary_map(presentation: dict[str, Any] | None) -> dict[str, str]:
+    """Map finding IDs to plain-language risk summary text from presentation.
+
+    Args:
+        presentation (dict[str, Any] | None): Optional presentation dictionary.
+
+    Returns:
+        dict[str, str]: Finding ID to summary text mapping.
+    """
     if not presentation:
         return {}
-    mapping = {}
+    mapping: dict[str, str] = {}
     for section in presentation["sections"]:
         if section.get("purpose") == "risk_summaries":
             for entry in section["entries"]:
@@ -309,7 +447,16 @@ def risk_summary_map(presentation):
     return mapping
 
 
-def render_kpis(findings):
+# Render interactive KPI summary buttons by evidence status.
+def render_kpis(findings: list[dict[str, Any]]) -> str:
+    """Render status KPI filter buttons for the findings explorer.
+
+    Args:
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        str: Rendered KPI grid HTML or empty string when there are no findings.
+    """
     if not findings:
         return ""
     counts = {s: sum(1 for f in findings if f["evidence_status"] == s) for s in (*ACTIVE, "REFUTED")}
@@ -324,10 +471,19 @@ def render_kpis(findings):
         f'<button type="button" class="kpi-btn" data-filter-status="{escape(status)}">'
         f'<span class="kpi-num">{num}</span><span class="kpi-lbl">{escape(label)}</span></button>'
         for status, num, label in cards
-    ) + '</div>'
+    ) + "</div>"
 
 
-def render_filters(findings):
+# Render severity/status/category/keyword filter controls for findings.
+def render_filters(findings: list[dict[str, Any]]) -> str:
+    """Render filter controls and topic chips for the findings explorer.
+
+    Args:
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        str: Rendered filter toolbar HTML or empty string when there are no findings.
+    """
     if not findings:
         return ""
     categories = sorted({f["category"] for f in findings if f.get("category")})
@@ -335,111 +491,138 @@ def render_filters(findings):
     stat_opts = "".join(f'<option value="{s}">{s}</option>' for s in (*ACTIVE, "REFUTED"))
     cat_opts = "".join(f'<option value="{escape(c)}">{escape(c)}</option>' for c in categories)
     topics = ("authentication", "authorization", "password", "role", "menu")
-    chips = "".join(
-        f'<button type="button" class="chip" data-topic="{t}" aria-pressed="false">{t.title()}</button>'
-        for t in topics
-    )
+    chips = "".join(f'<button type="button" class="chip" data-topic="{t}" aria-pressed="false">{t.title()}</button>' for t in topics)
     total = len(findings)
     return (
         '<div class="filters" role="region" aria-label="Filter findings">'
-        '<label>Severity<select id="f-sev"><option value="">All</option>' + sev_opts + '</select></label>'
-        '<label>Evidence<select id="f-stat"><option value="">All</option>' + stat_opts + '</select></label>'
-        '<label>Category<select id="f-cat"><option value="">All</option>' + cat_opts + '</select></label>'
-        '<label>Sort<select id="f-sort">'
-        '<option value="default">Default order</option>'
+        f'<label>Severity<select id="f-sev"><option value="">All</option>{sev_opts}</select></label>'
+        f'<label>Evidence<select id="f-stat"><option value="">All</option>{stat_opts}</select></label>'
+        f'<label>Category<select id="f-cat"><option value="">All</option>{cat_opts}</select></label>'
+        '<label>Sort<select id="f-sort"><option value="default">Default order</option>'
         '<option value="severity">Severity (Critical → Low)</option>'
-        '<option value="status">Evidence (Confirmed first)</option>'
-        '<option value="id">Finding ID</option>'
-        '</select></label>'
+        '<option value="status">Evidence (Confirmed first)</option><option value="id">Finding ID</option></select></label>'
         '<label>Search / query<input id="f-kw" type="search" placeholder="e.g. authentication, password, severity:high"></label>'
-        '<div class="filter-chips">' + chips + '<button type="button" class="chip" id="f-reset">Reset</button></div>'
+        f'<div class="filter-chips">{chips}<button type="button" class="chip" id="f-reset">Reset</button></div>'
         f'<div class="filter-meta"><p id="f-count" class="filter-count" aria-live="polite">Showing {total} of {total} findings</p>'
         '<div class="bulk-actions"><button type="button" class="chip" id="f-expand">Expand all</button>'
-        '<button type="button" class="chip" id="f-collapse">Collapse all</button></div></div>'
-        '</div>'
+        '<button type="button" class="chip" id="f-collapse">Collapse all</button></div></div></div>'
     )
 
 
-def render_views(presentation, findings):
+# Compute max_sev and badge HTML for a narrative entry linked to findings.
+def _entry_badge_html(
+    entry: dict[str, Any],
+    section: dict[str, Any],
+    by_id: dict[str, dict[str, Any]],
+    sev_order: dict[str, int],
+) -> tuple[str, str]:
+    """Build severity/status badge HTML for a narrative entry.
+
+    Args:
+        entry (dict[str, Any]): Presentation entry dictionary.
+        section (dict[str, Any]): Parent section dictionary.
+        by_id (dict[str, dict[str, Any]]): Finding lookup map.
+        sev_order (dict[str, int]): Severity ordering map.
+
+    Returns:
+        tuple[str, str]: (max_severity, badge_html) tuple.
+    """
+    ids = entry.get("findings", [])
+    if not ids:
+        return "", ""
+    linked = [by_id[ident] for ident in ids]
+    max_sev = min((f["severity"] for f in linked), key=lambda s: sev_order.get(s, 99))
+    statuses = sorted({f["evidence_status"] for f in linked})
+    question_status = entry.get("question_status") if section.get("purpose") == "questions" else None
+    if question_status:
+        label = "OPEN QUESTION" if question_status == "open" else "ANSWERED"
+        return "", f'<div class="badges"><span class="badge b-status">{label}</span></div>'
+    badge_html = (
+        f'<div class="badges"><span class="badge b-{max_sev.lower()}">{escape(max_sev)}</span>'
+        + "".join(f'<span class="badge b-status">{escape(st)}</span>' for st in statuses)
+        + "</div>"
+    )
+    return max_sev, badge_html
+
+
+# Render tabbed navigation buttons, overview narrative, and secondary view panels.
+def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, Any]]) -> tuple[str, str, str]:
+    """Render view tabs, overview narrative, and secondary tab panels.
+
+    Args:
+        presentation (dict[str, Any] | None): Optional presentation dictionary.
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        tuple[str, str, str]: (nav_html, overview_narrative_html, extra_panels_html).
+
+    Raises:
+        ValueError: If risk summaries are invalid or unknown finding IDs are linked.
+    """
     nav_items = [
         '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Overview &amp; Heat Map</button>',
         f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
     ]
     overview_narrative = ""
-    extra_panels = []
-    if presentation:
-        by_id = {finding["id"]: finding for finding in findings}
-        known_ids = set(by_id)
-        sev_order = {s: i for i, s in enumerate(SEVERITIES)}
-        risk_sections = [s for s in presentation["sections"] if s.get("purpose") == "risk_summaries"]
-        if risk_sections:
-            summarized = []
-            for section in risk_sections:
-                for entry in section["entries"]:
-                    ids = entry.get("findings", [])
-                    if len(ids) != 1:
-                        raise ValueError("Each risk summary must link exactly one finding ID")
-                    summarized.extend(ids)
-            duplicates = sorted({ident for ident in summarized if summarized.count(ident) > 1})
-            missing = sorted(known_ids - set(summarized))
-            if duplicates:
-                raise ValueError(f"Duplicate risk summaries for finding IDs: {', '.join(duplicates)}")
-            if missing:
-                raise ValueError(f"Missing plain-language risk summaries for finding IDs: {', '.join(missing)}")
-        narrative_sections = [s for s in presentation["sections"] if s.get("purpose") != "methodology"]
-        for idx, section in enumerate(narrative_sections):
-            entries = []
-            for entry in section["entries"]:
-                ids = entry.get("findings", [])
-                unknown = set(ids) - known_ids
-                if unknown:
-                    raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
-                max_sev = ""
-                badge_html = ""
-                if ids:
-                    linked = [by_id[ident] for ident in ids]
-                    max_sev = min((f["severity"] for f in linked), key=lambda s: sev_order.get(s, 99))
-                    statuses = sorted({f["evidence_status"] for f in linked})
-                    question_status = entry.get("question_status") if section.get("purpose") == "questions" else None
-                    if question_status:
-                        max_sev = ""
-                        badge_html = (
-                            '<div class="badges"><span class="badge b-status">'
-                            + ("OPEN QUESTION" if question_status == "open" else "ANSWERED")
-                            + '</span></div>'
-                        )
-                    else:
-                        badge_html = (
-                            f'<div class="badges"><span class="badge b-{max_sev.lower()}">{escape(max_sev)}</span>'
-                            + "".join(f'<span class="badge b-status">{escape(st)}</span>' for st in statuses)
-                            + '</div>'
-                        )
-                links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
-                if section.get("purpose") == "threat_vectors":
-                    entries.append(render_threat_vector(entry))
-                    continue
-                if section.get("purpose") == "known_vulnerabilities":
-                    entries.append(render_known_vulnerability(entry))
-                    continue
-                paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
-                entries.append(template("presentation-entry.html", heading=escape(entry["heading"]),
-                                        severity=escape(max_sev), badge=badge_html,
-                                        paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
-            rendered_sec = template("presentation-section.html", heading=escape(section["heading"]),
-                                    entries="".join(entries))
-            if idx == 0:
-                overview_narrative = rendered_sec
-            else:
-                vid = f"view-sec-{idx}"
-                nav_items.append(
-                    f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">'
-                    f'{escape(section["heading"])} <span class="nav-count">{len(section["entries"])}</span></button>'
-                )
-                extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
+    extra_panels: list[str] = []
+    if not presentation:
+        return "".join(nav_items), overview_narrative, ""
+
+    by_id = {finding["id"]: finding for finding in findings}
+    known_ids = set(by_id)
+    sev_order = {s: i for i, s in enumerate(SEVERITIES)}
+    _validate_risk_summaries(presentation, known_ids)
+
+    narrative_sections = [s for s in presentation["sections"] if s.get("purpose") != "methodology"]
+    for idx, section in enumerate(narrative_sections):
+        entries: list[str] = []
+        for entry in section["entries"]:
+            ids = entry.get("findings", [])
+            unknown = set(ids) - known_ids
+            if unknown:
+                raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
+            max_sev, badge_html = _entry_badge_html(entry, section, by_id, sev_order)
+            links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+            if section.get("purpose") == "threat_vectors":
+                entries.append(render_threat_vector(entry))
+                continue
+            if section.get("purpose") == "known_vulnerabilities":
+                entries.append(render_known_vulnerability(entry))
+                continue
+            paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
+            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]), severity=escape(max_sev), badge=badge_html, paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
+        rendered_sec = template("presentation-section.html", heading=escape(section["heading"]), entries="".join(entries))
+        if idx == 0:
+            overview_narrative = rendered_sec
+        else:
+            vid = f"view-sec-{idx}"
+            nav_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{escape(section["heading"])} <span class="nav-count">{len(section["entries"])}</span></button>')
+            extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
     return "".join(nav_items), overview_narrative, "".join(extra_panels)
 
 
-def render(report, *, title="Security assessment", design_assets=None, presentation=None):
+# Render a complete self-contained offline HTML assessment page.
+def render(
+    report: dict[str, Any],
+    *,
+    title: str = "Security assessment",
+    design_assets: Path | None = None,
+    presentation: dict[str, Any] | None = None,
+) -> str:
+    """Render an offline single-file HTML assessment from a schema-v2 report.
+
+    Args:
+        report (dict[str, Any]): Validated schema-v2 report dictionary.
+        title (str): Page title.
+        design_assets (Path | None): Optional B.C. Design System assets directory.
+        presentation (dict[str, Any] | None): Optional presentation JSON dictionary.
+
+    Returns:
+        str: Complete HTML document string.
+
+    Raises:
+        ValueError: If schema_version != 2 or presentation consistency fails.
+    """
     if report["schema_version"] != 2:
         raise ValueError("Expected schema version 2")
     if presentation:
@@ -449,55 +632,56 @@ def render(report, *, title="Security assessment", design_assets=None, presentat
     summaries = risk_summary_map(presentation)
     nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
     counts = Counter(finding["evidence_status"] for finding in report["findings"])
-    count_data = json.dumps({
-        "total": len(report["findings"]),
-        **{status: counts[status] for status in (*ACTIVE, "REFUTED")},
-    }, separators=(",", ":")).replace("<", "\\u003c")
+    count_data = json.dumps(
+        {"total": len(report["findings"]), **{status: counts[status] for status in (*ACTIVE, "REFUTED")}},
+        separators=(",", ":"),
+    ).replace("<", "\\u003c")
     snapshot = report.get("source_snapshot", {})
     handling = report.get("handling", {})
-    metadata = []
+    metadata: list[str] = []
     if handling:
-        metadata.append(
-            '<span class="status-pill">Handling: '
-            + escape(handling.get("marking", ""))
-            + ' — '
-            + escape(handling.get("distribution", ""))
-            + '</span>'
-        )
+        metadata.append(f'<span class="status-pill">Handling: {escape(handling.get("marking", ""))} — {escape(handling.get("distribution", ""))}</span>')
     if snapshot:
-        metadata.append(
-            '<span class="status-pill">Source snapshot: '
-            + escape(snapshot.get("id", ""))
-            + '</span>'
-        )
-    return template("page.html", title=escape(title), **design_theme(design_assets),
-                    assurance=escape(report["assurance"]),
-                    conclusion=escape(report["conclusion"]),
-                    metadata="".join(metadata),
-                    count_data=count_data,
-                    nav=nav,
-                    kpis=render_kpis(report["findings"]),
-                    methodology=render_methodology(presentation),
-                    ai_limits=template("ai-limits-notice.html"),
-                    dashboard=heatmap(report["findings"]),
-                    overview_narrative=overview_narrative,
-                    narrative_panels=narrative_panels,
-                    filters=render_filters(report["findings"]),
-                    details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>")
-
-
-def validate_presentation_consistency(presentation, findings):
-    from validate_assessment import validate_presentation
-
-    errors = validate_presentation(
-        presentation,
-        {"findings": findings},
-        check_risk_coverage=False,
+        metadata.append(f'<span class="status-pill">Source snapshot: {escape(snapshot.get("id", ""))}</span>')
+    return template(
+        "page.html",
+        title=escape(title),
+        **design_theme(design_assets),
+        assurance=escape(report["assurance"]),
+        conclusion=escape(report["conclusion"]),
+        metadata="".join(metadata),
+        count_data=count_data,
+        nav=nav,
+        kpis=render_kpis(report["findings"]),
+        methodology=render_methodology(presentation),
+        ai_limits=template("ai-limits-notice.html"),
+        dashboard=heatmap(report["findings"]),
+        overview_narrative=overview_narrative,
+        narrative_panels=narrative_panels,
+        filters=render_filters(report["findings"]),
+        details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>",
     )
-    return errors
 
 
-def main():
+# Check presentation consistency against findings without requiring full risk coverage.
+def validate_presentation_consistency(presentation: dict[str, Any], findings: list[dict[str, Any]]) -> list[str]:
+    """Validate presentation consistency against report findings.
+
+    Args:
+        presentation (dict[str, Any]): Presentation dictionary.
+        findings (list[dict[str, Any]]): Report findings list.
+
+    Returns:
+        list[str]: List of validation error messages.
+    """
+    from validate_assessment import validate_presentation as _validate_pres
+
+    return _validate_pres(presentation, {"findings": findings}, check_risk_coverage=False)
+
+
+# CLI entrypoint for rendering an offline HTML assessment.
+def main() -> None:
+    """Parse CLI arguments, validate presentation, combine reports, and write HTML."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)

@@ -11,6 +11,7 @@ decision, not the agent's.
 - [3. Deliverables and the commands that produce them](#3-deliverables-and-the-commands-that-produce-them)
 - [4. Model-assisted verification (optional GPU)](#4-model-assisted-verification-optional-gpu)
 - [5. Disposition: what happens to results](#5-disposition-what-happens-to-results)
+- [6. Deterministic checklist closeout and skill improvement](#6-deterministic-checklist-closeout-and-skill-improvement)
 
 ## 1. Intake interview (ask, do not assume)
 
@@ -21,8 +22,7 @@ before running any tool. Do not start scanning, cloud inference or publishing un
 1. **Target and snapshot**: repository/path and commit to audit. [current `HEAD`, recorded in `snapshot.json`]
 2. **Mode**: full audit, focused operation, incremental revalidation of a prior run, or challenge review.
    If a prior run exists for the same target, propose revalidation and name it. [revalidation when prior evidence exists]
-3. **Results location**: where the workspace lives. It must be git-ignored or outside any repository
-   that will be pushed. [`temp/audits/<target>-<YYYY-MM-DD>/` in the consuming project]
+3. **Results location**: where the workspace lives. Store results outside both the target repo and the skill repo (or in a strictly git-ignored folder if required). [`../security-audits/<target>-<YYYY-MM-DD>/` (default recommended)]
 4. **Classification**: `public` / `synthetic` / `sanitized` / `internal` / `confidential`. Verify
    `public` from the source of truth (e.g. `gh repo view OWNER/REPO --json visibility`). This gates
    cloud model use (section 4). [`internal` when unknown]
@@ -38,11 +38,15 @@ methodology. Never default to a public or shared location.
 ## 2. Standard workspace layout
 
 ```
-WORKSPACE/                      # e.g. temp/audits/crow-2026-12-05/
+WORKSPACE/                      # e.g. ../security-audits/oracle-forms-workbench-14c-2026-12-13/
   intake.json                   # answers to section 1
+  audit-checklist.json          # per-run scan/surface/persona completeness ledger (audit_checklist.py)
   snapshot.json                 # repository, commit, file digests
   source/                       # read-only copy of audited files (or a pinned checkout path)
   operations.json               # discovery / inventory
+  platform.json                 # discovered runtime/middleware components
+  advisory-sources.json         # optional audit-specific sources (from advisory-sources.example.json)
+  platform-advisories.json      # multi-source CVE/advisory inventory (from platform-advisories.example.json)
   logs/                         # every tool run: command, version, exit code, stdout/stderr
   runs/  repros/                # run_repro.py records and reviewed local reproductions
   model-verification/           # optional section 4 payloads, replies and local verdicts
@@ -138,3 +142,10 @@ Confirm the disposition (intake question 6) again before any outward step. Priva
 reports, issue creation, SARIF upload and sharing HTML are outward-facing and need explicit approval
 at that time. Do not commit workspaces, payloads or unpatched findings to a pushed branch. Retain the
 workspace until the requester says otherwise.
+
+## 6. Deterministic checklist closeout and skill improvement
+
+1. **Initialize at start:** Run `scripts/audit_checklist.py init --checklist WORKSPACE/audit-checklist.json --target <target>` alongside `intake.json`.
+2. **Update on every step:** Record each completed scan, specialist surface, persona, and gate with `scripts/audit_checklist.py update` (marking out-of-scope items `NOT_APPLICABLE` / `NOT_SELECTED` with a reason, never leaving them silently skipped).
+3. **Verify before delivery:** Run `scripts/audit_checklist.py verify --checklist WORKSPACE/audit-checklist.json` (must exit `0` — `CHECKLIST COMPLETE`).
+4. **Refactor missed steps into the skill:** If an agent misses a step, hits a blind spot (e.g., an unqueried advisory source, missing alias, or ambiguous gate), or triggers a `BLOCKED` item caused by a skill/tool gap, record the root cause in `WORKSPACE/audit-retrospective.md` and refactor the fix into the skill (`scripts/`, `references/`, `assets/templates/`, and `tests/`) before closing the improvement loop.

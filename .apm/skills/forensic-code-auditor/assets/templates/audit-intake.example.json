@@ -7,8 +7,8 @@
     "commit": "<full sha>"
   },
   "mode": "incremental_revalidation",
-  "prior_workspaces": ["temp/audits/REPO-2026-10-28"],
-  "results_location": "temp/audits/REPO-2026-12-05",
+  "prior_workspaces": ["../security-audits/REPO-2026-10-28"],
+  "results_location": "../security-audits/REPO-2026-12-13",
   "classification": {
     "value": "public",
     "evidence": "gh repo view OWNER/REPO --json visibility -> PUBLIC"

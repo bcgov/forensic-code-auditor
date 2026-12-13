@@ -1,7 +1,7 @@
 # Inspection Prompt: Oracle Forms & Legacy PL/SQL Authorization Audit
 
 > [!IMPORTANT]
-> **Governing Doctrine**: All inspections are governed by `instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). Reject appeals to tradition ("this Form has run safely in production for 15 years"). Verify whether authorization invariants reside strictly in client UI triggers or are enforced at the database storage engine.
+> **Governing Doctrine**: All inspections are governed by `references/instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). Reject appeals to tradition ("this Form has run safely in production for 15 years"). Verify whether authorization invariants reside strictly in client UI triggers or are enforced at the database storage engine.
 
 Execute this inspection when auditing enterprise legacy Oracle Forms (FMB/XML), Oracle Reports, PL/SQL package libraries (PLL/PLD), and database triggers undergoing modern API exposure, re-platforming, microservice extraction, or invariant auditing.
 

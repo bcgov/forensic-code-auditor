@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "target": "REPO",
+  "created_at": "2026-12-13T08:45:00Z",
+  "updated_at": "2026-12-13T08:45:00Z",
+  "intake_and_discovery": {
+    "intake_recorded": {"status": "PENDING", "evidence": "intake.json", "notes": ""},
+    "snapshot_recorded": {"status": "PENDING", "evidence": "snapshot.json", "notes": ""},
+    "operations_inventoried": {"status": "PENDING", "evidence": "operations.json", "notes": ""},
+    "platform_inventoried": {"status": "PENDING", "evidence": "platform.json", "notes": ""},
+    "advisories_enumerated": {"status": "PENDING", "evidence": "platform-advisories.json", "notes": ""}
+  },
+  "scanners": {
+    "inventory_sinks": {"status": "PENDING", "evidence": "operations.json", "notes": ""},
+    "inventory_platform": {"status": "PENDING", "evidence": "platform.json", "notes": ""},
+    "platform_advisories": {"status": "PENDING", "evidence": "platform-advisories.json", "notes": ""},
+    "semgrep": {"status": "PENDING", "evidence": "", "notes": ""},
+    "codeql": {"status": "PENDING", "evidence": "", "notes": ""}
+  },
+  "surfaces": {
+    "authorization_data": {"status": "PENDING", "evidence": "", "notes": ""},
+    "cross_entrypoint": {"status": "PENDING", "evidence": "", "notes": ""},
+    "platform_runtime": {"status": "PENDING", "evidence": "", "notes": ""},
+    "known_vulnerabilities": {"status": "PENDING", "evidence": "", "notes": ""},
+    "legacy_forms": {"status": "PENDING", "evidence": "", "notes": ""},
+    "concurrency_toctou": {"status": "PENDING", "evidence": "", "notes": ""},
+    "state_machine": {"status": "PENDING", "evidence": "", "notes": ""},
+    "multi_tenant": {"status": "PENDING", "evidence": "", "notes": ""},
+    "data_lifecycles": {"status": "PENDING", "evidence": "", "notes": ""},
+    "resource_budgets": {"status": "PENDING", "evidence": "", "notes": ""},
+    "message_authority": {"status": "PENDING", "evidence": "", "notes": ""},
+    "local_authority": {"status": "PENDING", "evidence": "", "notes": ""},
+    "ci_release_trust": {"status": "PENDING", "evidence": "", "notes": ""},
+    "github_scanner_security": {"status": "PENDING", "evidence": "", "notes": ""},
+    "agent_runtime_threats": {"status": "PENDING", "evidence": "", "notes": ""},
+    "idempotency_replay": {"status": "PENDING", "evidence": "", "notes": ""},
+    "authorization_perimeter": {"status": "PENDING", "evidence": "", "notes": ""},
+    "agentic_tool_boundary": {"status": "PENDING", "evidence": "", "notes": ""}
+  },
+  "personas": {
+    "forensic-systems-analyst": {"status": "PENDING", "evidence": "", "notes": "Required adjudicator"},
+    "threat-modeler": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "adversarial-threat-actor": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "trust-boundary-reviewer": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "agent-injection-tester": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "remediation-engineer": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "variant-bypass-tester": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "detection-engineer": {"status": "NOT_SELECTED", "evidence": "", "notes": ""},
+    "blast-radius-reviewer": {"status": "NOT_SELECTED", "evidence": "", "notes": ""}
+  },
+  "verification_gates": {
+    "validate_report": {"status": "PENDING", "evidence": "report.json", "notes": ""},
+    "validate_assessment": {"status": "PENDING", "evidence": "assessment.html", "notes": ""}
+  }
+}

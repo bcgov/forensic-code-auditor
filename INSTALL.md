@@ -86,7 +86,7 @@ unnecessary changes to scanner consumers. No installed copies are changed by edi
 
 ## Verify or package
 
-See [TESTING.md](.apm/skills/forensic-code-auditor/TESTING.md) for executable acceptance and scanner tests.
+See [testing.md](.apm/skills/forensic-code-auditor/references/testing.md) for executable acceptance and scanner tests.
 For a distributable APM bundle, use a separate disposable consumer workspace, install this
 package at the desired commit, then pack its resolved deployed files:
 

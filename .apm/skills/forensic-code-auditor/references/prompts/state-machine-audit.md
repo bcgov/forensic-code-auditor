@@ -1,7 +1,7 @@
 # Inspection Prompt: Finite State Machine (FSM) & Lifecycle Audit
 
 > [!IMPORTANT]
-> **Governing Doctrine**: All inspections are governed by `instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. database-level check constraints, event-sourcing invariants, or distributed workflow engines) if transition safety is demonstrably maintained.
+> **Governing Doctrine**: All inspections are governed by `references/instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. database-level check constraints, event-sourcing invariants, or distributed workflow engines) if transition safety is demonstrably maintained.
 
 Execute this inspection when auditing lifecycle transitions, transaction states, and workflow engines.
 

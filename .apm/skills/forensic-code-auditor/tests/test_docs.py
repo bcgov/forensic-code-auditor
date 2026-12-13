@@ -30,7 +30,7 @@ class DocTests(unittest.TestCase):
 
     def test_enums_and_links(self):
         schema=json.loads((ROOT/'assets/templates/report.schema.json').read_text())
-        instructions=(ROOT/'instructions.md').read_text()
+        instructions = (ROOT / 'references' / 'instructions.md').read_text()
         finding=schema['properties']['findings']['items']['properties']
         for name,values in [('Evidence',finding['evidence_status']['enum']),('Verification',finding['verification']['enum']),('Severity',finding['severity']['enum']),('Assurance',schema['properties']['assurance']['enum']),('Conclusion',schema['properties']['conclusion']['enum'])]:
             line=next(line for line in instructions.splitlines() if line.startswith('**'+name+':**'))

@@ -31,4 +31,4 @@ a local pattern hypothesis.
 
 The previous small-corpus comparison (55 candidate locations, baseline FP=3/revised FP=0) belonged to
 the earlier 15-rule implementation. It is historical and does not measure the expanded suite or blind
-agent detection. See [TESTING.md](../TESTING.md) and the hardening changelog for current executed gates.
+agent detection. See [TESTING.md](testing.md) and the hardening changelog for current executed gates.

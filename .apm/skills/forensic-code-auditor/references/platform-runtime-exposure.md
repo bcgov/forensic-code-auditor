@@ -1,5 +1,9 @@
 # Platform runtime exposure
 
+## Contents
+
+- [Required inventory](#required-inventory) • [Advisory enumeration](#advisory-enumeration-mandatory-before-reconciliation) • [Advisory reconciliation](#advisory-reconciliation) • [Verdict rules](#verdict-rules) • [Owner questions](#owner-questions-to-emit) • [Report handling](#report-handling)
+
 Application authorization is only as strong as the runtime that hosts it. A pre-authentication
 flaw in the middleware (application server, Forms/Reports server, identity or web-services
 manager, web tier, JDK, database listener) bypasses every application, Forms and PL/SQL check, so
@@ -9,7 +13,7 @@ dependency-CVE appendix. Scoring individual libraries from a lock file stays out
 
 ## Required inventory
 
-Run `scripts/inventory_platform.py --source-root TARGET --output WORKSPACE/platform.json` first. It
+Run `scripts/inventory_platform.py --source-root TARGET --output WORKSPACE/platform.json` first (pass `--catalog WORKSPACE/custom-products.json` for engagement-specific products). It
 lists candidate components with file and line. Complete it manually: an empty result is not a
 clean platform, and Dockerfiles, install notes or lab images may describe a lab rather than production.
 
@@ -37,15 +41,24 @@ component and major version in the inventory (for example Oracle Forms 14.1.2, W
 
 1. List every vendor Critical Patch Update and Security Alert from the last 12 months (and any older
    one newer than the evidenced patch level) from the vendor's security-alerts pages.
-2. Query a CVE database by vendor, product and version, not by CVE ID: NVD (CPE or keyword search)
-   and OpenCVE. Send only vendor, product and version strings, never source code or hostnames.
-   The vendor site may block automated fetches (HTTP 403); then use the database result as the
-   candidate list and ask the owner for the vendor page, or record the gap. Do not skip.
-3. Record per component: sources queried, query date, candidate count, and each candidate's ID,
-   score, affected versions and how it was found. Include candidates in sibling products only to
-   mark them not applicable.
-4. If a source could not be queried (offline, blocked), set the component to
-   `ENUMERATION INCOMPLETE`. That is a reported gap, never a clean result.
+2. Query multiple independent CVE/advisory sources by vendor, product and version, not by CVE ID:
+   NVD API v2, OpenCVE, and CISA KEV, in addition to vendor CPUs and Security Alerts (which often
+   omit or split advisories differently from NVD). Send only vendor, product and version strings,
+   never source code or hostnames. The vendor site may block automated fetches (HTTP 403); then
+   use NVD/OpenCVE/web search as the candidate list and ask the owner for the vendor page, or record
+   the gap. Do not skip.
+3. Persist every discovered candidate and source-query status in `WORKSPACE/platform-advisories.json`
+   (template: [platform-advisories.example.json](../assets/templates/platform-advisories.example.json))
+   using `scripts/platform_advisories.py` (`init`, `enumerate`, `add`, `query`). Pass
+   `--sources-config WORKSPACE/advisory-sources.json` (template: [advisory-sources.example.json](../assets/templates/advisory-sources.example.json))
+   to dynamically augment the generic NVD/CISA KEV foundation with audit-specific or monthly vendor
+   sources (e.g., Oracle monthly/quarterly CPUs such as `cspusep2026.html` and `alert-cve-*.html`).
+   Query `platform-advisories.json` before and after manual web searches so already-discovered CVEs
+   and `recommended_sources` are retained, deduplicated across sources, and never stored inside the
+   skill repository. Include candidates in sibling products only to mark them not applicable.
+4. Require at least two independent `OK` sources per component (`ENUMERATION_COMPLETE`). If fewer
+   than two sources succeeded (offline, blocked), keep the component `ENUMERATION_INCOMPLETE`. That
+   is a reported gap, never a clean result.
 5. Rank by network reachability and authentication: a pre-authentication network flaw in the
    component that hosts the audited logic outranks a deeper analysis of any single CVE.
 

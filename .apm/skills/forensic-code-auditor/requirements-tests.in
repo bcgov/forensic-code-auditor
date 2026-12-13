@@ -1,0 +1,4 @@
+# Test and static-rule verification dependencies for forensic-code-auditor
+-r requirements.in
+semgrep>=1.182.1
+ruamel.yaml>=0.19.1

@@ -1,7 +1,7 @@
 # Inspection Prompt: Concurrency & TOCTOU (Time-of-Check to Time-of-Use) Audit
 
 > [!IMPORTANT]
-> **Governing Doctrine**: All inspections are governed by `instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. database-level optimistic versioning, atomic conditional updates `UPDATE ... WHERE balance >= :amt`, or deterministic serializable transactions).
+> **Governing Doctrine**: All inspections are governed by `references/instructions.md` (First-Principles Epistemology, Invariant Sourcing, and Four Evidence Levels). The criteria below are investigative prompts, NOT rigid checklist constraints. Accept verified alternative enforcement mechanisms (e.g. database-level optimistic versioning, atomic conditional updates `UPDATE ... WHERE balance >= :amt`, or deterministic serializable transactions).
 
 Execute this inspection when auditing shared resources, balance updates, token redemptions, inventory decrementing, or critical sections.
 
