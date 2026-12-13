@@ -186,6 +186,31 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "deployment_ref": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "sha256",
+                    "source_kind"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "source_kind": {
+                      "enum": [
+                        "source_code",
+                        "deployed_artifact",
+                        "runtime_observation"
+                      ]
+                    }
+                  }
+                },
                 "deployed_version_evidence": {
                   "type": "string",
                   "minLength": 1
@@ -212,6 +237,36 @@
                     "LAB",
                     "NOT EVIDENCED"
                   ]
+                },
+                "priority": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "timeframe": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "technical_steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "technical_details": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -221,6 +276,7 @@
               "overview",
               "methodology",
               "risk_summaries",
+              "recommendations",
               "threat_vectors",
               "known_vulnerabilities",
               "decisions",
@@ -341,6 +397,59 @@
                           "NOT EVIDENCED"
                         ]
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "purpose"
+              ],
+              "properties": {
+                "purpose": {
+                  "enum": [
+                    "recommendations"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "properties": {
+                      "priority": false,
+                      "timeframe": false,
+                      "technical_steps": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "purpose"
+              ],
+              "properties": {
+                "purpose": {
+                  "enum": [
+                    "overview",
+                    "risk_summaries"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "properties": {
+                      "technical_details": false
                     }
                   }
                 }

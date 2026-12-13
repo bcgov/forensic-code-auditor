@@ -5,6 +5,7 @@ Key Input Dependencies:
     - Report JSON file (positional report argument)
     - Evidence root directory (--evidence-root)
     - assets/templates/report.schema.json, scripts/evidence.py, scripts/run_repro.py
+    - scripts/exclusion_review.py (shared exclusion and evidence checks)
     - jsonschema package
 
 Usage:
@@ -26,6 +27,7 @@ from typing import Any
 import jsonschema
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from exclusion_review import refutation_errors
 from evidence import all_references, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -263,6 +265,8 @@ def _validate_findings(
             finding["policy_basis"]["class"] not in POLICY_CLASSES or finding["policy_basis"]["ref"] is None
         ):
             errors.append("independent policy basis required by classification")
+        if status == "REFUTED":
+            errors.extend(refutation_errors(finding, evidence_root))
         if status in ("CONFIRMED", "REFUTED"):
             if verification not in ("STATIC_PROVEN", "DYNAMIC_REPRODUCED") or not finding["proof"]:
                 errors.append("established verdict requires proof")

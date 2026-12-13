@@ -74,8 +74,8 @@ ones. Do not spend the whole budget on surface 1.
    deserialization (`pickle`, `yaml.load`, `eval`), regex DoS, and outputs that are later executed,
    published or filed.
 7. **Runtime application surface** (if the project serves requests): authentication and authorization
-   gaps (including IDOR), SSRF, injection into SQL/NoSQL/LDAP/templates, file upload handling,
-   deserialization, CORS/CSRF, and secrets or stack traces in responses.
+   gaps (including IDOR, filter/path-normalization bypasses such as matrix parameters `;css/` or `String.contains()` exclusions), SSRF, injection into SQL/NoSQL/LDAP/templates, file upload handling,
+   deserialization, CORS/CSRF, and secrets or stack traces in responses. Include **co-deployed middleware/suite WARs and REST endpoints** on shared listeners even if vendor advisories omit the top-level product or exact minor version.
 8. **Secrets and identity in reach**: for each token, trace where it is created, which steps and child
    processes can read it, whether it is persisted, cached, logged or uploaded as an artifact, and what it
    can write. Include hard-coded secrets and secrets in git history if history is provided.

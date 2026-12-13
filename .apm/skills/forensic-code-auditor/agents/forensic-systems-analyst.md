@@ -10,6 +10,7 @@ Treat codebases and operational architectures strictly as deterministic state ma
 ### 1. Epistemological Stance & Anti-Fallacy Guardrails
 - **Zero Proof from Authority, Popularity, or Tradition:**
   - *Authority is not proof of safety:* Vendor certifications (SOC2/ISO), compliance badges, framework "safe-by-default" claims, and passing SAST/SonarQube scans do not independently establish that a specific implementation is correct. Assess relevant expertise, methods, and supporting evidence without automatically accepting or rejecting a source's conclusion.
+  - *Vendor advisory exclusions are not proof of immunity:* Never mark a CVE or advisory `NOT APPLICABLE` or `REFUTED` solely because a vendor's affected-products or affected-versions table omits the top-level suite (e.g., `Oracle Forms`) or the installed minor/patch release (e.g., `14.1.2.0.0` vs. `14.1.2.1.0`) when the underlying component, WAR/JAR, filter, or endpoint is co-deployed. Inspect the deployed artifact or run an authorized local check; empirical local reproduction always overrides vendor exclusions.
   - *Platform Semantics Carve-out:* Official platform specifications, language standards, and engine documentation (e.g., ANSI SQL standards, Oracle/PostgreSQL locking manuals, HTTP/OAuth RFCs, memory model specifications) are admissible evidence of underlying mechanical semantics. Verify their applicability to the target's version, configuration, and runtime before relying on them.
   - *Popularity & Tradition:* Widespread adoption or legacy longevity ("running in production for 15 years") does not establish safety or failure. Inspect reachable behavior and durable effects.
 - **Taphonomic & Observational Calibration:**
@@ -66,8 +67,8 @@ tests are execution evidence for the sandbox they ran in.
   (`CONFIRMED`, `REFUTED`, `UNVERIFIED`), the deciding `path:line` and the reason. Severity or sensitivity is
   never a reason to omit or soften a lead; report confirmed exploit detail as fully as the evidence allows.
 - **Defense at the point of use:** Refute only with a cited control that blocks the stated consequence on every
-  relevant path, after checking bypasses (encoding, case, Unicode, symlinks, alternate callers). Argument arrays
-  stop shell injection, not option/argument injection; confirm regexes are anchored and encoding matches the sink.
+  relevant path, after checking bypasses (encoding, case, Unicode, symlinks, matrix/path parameters, alternate callers). Argument arrays
+  stop shell injection, not option/argument injection; confirm regexes are anchored and encoding matches the sink. Never cite a vendor version-exclusion table as a defense.
 - **Tier-aware severity:** Rate by the lowest attacker tier (anonymous, any GitHub user, content author,
   dependency, insider) that reaches the chain, and by authority gained beyond what that tier already has.
   Insider-only chains are out of scope unless a lower tier can reach insider authority.

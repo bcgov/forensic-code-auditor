@@ -32,6 +32,7 @@ from urllib.parse import quote
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "assessment"
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+SEVERITY_ORDER = {severity: index for index, severity in enumerate(SEVERITIES)}
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
 METHODOLOGY_TOPICS = ("scope", "techniques", "verification", "risk_areas")
 
@@ -369,27 +370,10 @@ def render_presentation(presentation: dict[str, Any], findings: list[dict[str, A
     Raises:
         ValueError: On risk-summary coverage errors or unknown finding IDs.
     """
-    known_ids = {finding["id"] for finding in findings}
-    _validate_risk_summaries(presentation, known_ids)
-    sections: list[str] = []
-    for section in presentation["sections"]:
-        entries: list[str] = []
-        for entry in section["entries"]:
-            ids = entry.get("findings", [])
-            unknown = set(ids) - known_ids
-            if unknown:
-                raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
-            links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
-            if section.get("purpose") == "threat_vectors":
-                entries.append(render_threat_vector(entry))
-                continue
-            if section.get("purpose") == "known_vulnerabilities":
-                entries.append(render_known_vulnerability(entry))
-                continue
-            paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
-            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]), paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
-        sections.append(template("presentation-section.html", heading=escape(section["heading"]), entries="".join(entries)))
-    return "".join(sections)
+    by_id = {finding["id"]: finding for finding in findings}
+    _validate_risk_summaries(presentation, set(by_id))
+    return "".join(_render_section(section, by_id) for section in presentation["sections"])
+
 
 
 # Render the methodology panel from presentation or default template.
@@ -404,7 +388,8 @@ def render_methodology(presentation: dict[str, Any] | None) -> str:
     """
     sections = [s for s in (presentation or {}).get("sections", []) if s.get("purpose") == "methodology"]
     if not sections:
-        return template("methodology-default.html")
+        workflow = (ASSETS.parent / "templates" / "methodology-default.html").read_text(encoding="utf-8")
+        return template("methodology-default.html", workflow=workflow)
     rendered: list[str] = []
     order = {topic: i for i, topic in enumerate(METHODOLOGY_TOPICS)}
     for section in sections:
@@ -514,7 +499,6 @@ def _entry_badge_html(
     entry: dict[str, Any],
     section: dict[str, Any],
     by_id: dict[str, dict[str, Any]],
-    sev_order: dict[str, int],
 ) -> tuple[str, str]:
     """Build severity/status badge HTML for a narrative entry.
 
@@ -522,16 +506,21 @@ def _entry_badge_html(
         entry (dict[str, Any]): Presentation entry dictionary.
         section (dict[str, Any]): Parent section dictionary.
         by_id (dict[str, dict[str, Any]]): Finding lookup map.
-        sev_order (dict[str, int]): Severity ordering map.
 
     Returns:
         tuple[str, str]: (max_severity, badge_html) tuple.
     """
+    if section.get("purpose") == "recommendations":
+        labels = [
+            f'<span class="badge b-status">{key.title()}: {escape(entry[key])}</span>'
+            for key in ("priority", "timeframe") if key in entry
+        ]
+        return "", '<div class="badges">' + "".join(labels) + "</div>" if labels else ""
     ids = entry.get("findings", [])
     if not ids:
         return "", ""
     linked = [by_id[ident] for ident in ids]
-    max_sev = min((f["severity"] for f in linked), key=lambda s: sev_order.get(s, 99))
+    max_sev = min((f["severity"] for f in linked), key=lambda severity: SEVERITY_ORDER.get(severity, 99))
     statuses = sorted({f["evidence_status"] for f in linked})
     question_status = entry.get("question_status") if section.get("purpose") == "questions" else None
     if question_status:
@@ -543,6 +532,57 @@ def _entry_badge_html(
         + "</div>"
     )
     return max_sev, badge_html
+
+
+def _technical_details(value: str | list[str]) -> str:
+    """Render optional engineering notes as a collapsed list.
+
+    Args:
+        value: A note or a list of individual notes.
+
+    Returns:
+        Escaped disclosure markup, or an empty string when there are no notes.
+    """
+    notes = [value] if isinstance(value, str) else value
+    if not notes:
+        return ""
+    items = "".join(f"<li>{escape(note)}</li>" for note in notes)
+    return f'<details class="tech-details"><summary>Technical details</summary><ul>{items}</ul></details>'
+
+
+def _render_section(section: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> str:
+    """Render one narrative section, resolving links against the report.
+
+    Args:
+        section: Presentation section containing the cards to render.
+        by_id: Canonical findings indexed by ID.
+
+    Returns:
+        Section markup with one card per entry.
+    """
+    purpose = section.get("purpose")
+    cards = []
+    for entry in section["entries"]:
+        ids = entry.get("findings", [])
+        unknown = set(ids) - by_id.keys()
+        if unknown:
+            raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
+        if purpose == "threat_vectors":
+            cards.append(render_threat_vector(entry))
+            continue
+        if purpose == "known_vulnerabilities":
+            cards.append(render_known_vulnerability(entry))
+            continue
+        severity, badges = _entry_badge_html(entry, section, by_id)
+        links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
+        paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
+        field = "technical_steps" if purpose == "recommendations" else "technical_details"
+        cards.append(template(
+            "presentation-entry.html", heading=escape(entry["heading"]), severity=escape(severity),
+            badge=badges, paragraphs=paragraphs + _technical_details(entry.get(field, [])),
+            links=f"<p>{links}</p>" if links else "",
+        ))
+    return template("presentation-section.html", heading=escape(section["heading"]), entries="".join(cards))
 
 
 # Render tabbed navigation buttons, overview narrative, and secondary view panels.
@@ -570,28 +610,11 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
 
     by_id = {finding["id"]: finding for finding in findings}
     known_ids = set(by_id)
-    sev_order = {s: i for i, s in enumerate(SEVERITIES)}
     _validate_risk_summaries(presentation, known_ids)
 
     narrative_sections = [s for s in presentation["sections"] if s.get("purpose") != "methodology"]
     for idx, section in enumerate(narrative_sections):
-        entries: list[str] = []
-        for entry in section["entries"]:
-            ids = entry.get("findings", [])
-            unknown = set(ids) - known_ids
-            if unknown:
-                raise ValueError(f"Unknown finding IDs: {', '.join(sorted(unknown))}")
-            max_sev, badge_html = _entry_badge_html(entry, section, by_id, sev_order)
-            links = " ".join(f'<a class="id-pill" href="#{quote(ident, safe="")}">{escape(ident)}</a>' for ident in ids)
-            if section.get("purpose") == "threat_vectors":
-                entries.append(render_threat_vector(entry))
-                continue
-            if section.get("purpose") == "known_vulnerabilities":
-                entries.append(render_known_vulnerability(entry))
-                continue
-            paragraphs = "".join(f"<p>{escape(line)}</p>" for line in entry["text"].splitlines() if line)
-            entries.append(template("presentation-entry.html", heading=escape(entry["heading"]), severity=escape(max_sev), badge=badge_html, paragraphs=paragraphs, links=f"<p>{links}</p>" if links else ""))
-        rendered_sec = template("presentation-section.html", heading=escape(section["heading"]), entries="".join(entries))
+        rendered_sec = _render_section(section, by_id)
         if idx == 0:
             overview_narrative = rendered_sec
         else:

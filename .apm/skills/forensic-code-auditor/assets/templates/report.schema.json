@@ -625,6 +625,8 @@
             "minItems": 0
           }
         },
+        "if": {"properties": {"evidence_status": {"const": "REFUTED"}}},
+        "then": {"properties": {"proof": {"minItems": 1}}},
         "required": [
           "id",
           "operation_id",
@@ -792,6 +794,9 @@
         "path": {
           "type": "string",
           "minLength": 1
+        },
+        "source_kind": {
+          "enum": ["source_code", "deployed_artifact", "runtime_observation", "vendor_advisory"]
         },
         "sha256": {
           "type": "string",

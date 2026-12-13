@@ -3,6 +3,7 @@
 
 Key Input Dependencies:
     - WORKSPACE/audit-checklist.json (created at audit start, verified at audit end)
+    - scripts/exclusion_review.py (shared exclusion and evidence checks)
     - assets/templates/audit-checklist.example.json (canonical checklist structure)
 
 Usage:
@@ -12,7 +13,7 @@ Usage:
 
 Index:
     _utc_now, init_checklist, update_item, _verify_evidence_path,
-    verify_checklist, _build_parser, main
+    _entry_errors, verify_checklist, _build_parser, main
 """
 
 import argparse
@@ -22,6 +23,8 @@ import json
 from pathlib import Path
 import sys
 from typing import Any
+
+from exclusion_review import review_workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_PATH = ROOT / "assets" / "templates" / "audit-checklist.example.json"
@@ -127,6 +130,27 @@ def _verify_evidence_path(evidence: str, workspace: Path, label: str, errors: li
         errors.append(f"{label}: evidence path missing or outside workspace: {evidence}")
 
 
+def _entry_errors(section: str, item: str, entry: Any, workspace: Path | None) -> list[str]:
+    """Validate an individual gate's terminal status, rationale, and evidence."""
+    label = f"{section}.{item}"
+    status = entry.get("status", "PENDING") if isinstance(entry, dict) else "INVALID"
+    if status not in TERMINAL_STATUSES:
+        return [f"{label}: still {status}"]
+    if section in MANDATORY_COMPLETED_SECTIONS and status != "COMPLETED":
+        return [f"{label}: mandatory gate must be COMPLETED (got {status})"]
+    evidence = str(entry.get("evidence") or "").strip()
+    if status == "COMPLETED":
+        if not evidence:
+            return [f"{label}: COMPLETED requires evidence"]
+        if workspace is not None:
+            errors: list[str] = []
+            _verify_evidence_path(evidence, workspace, label, errors)
+            return errors
+    if status in ("BLOCKED", "NOT_APPLICABLE") and not str(entry.get("notes") or "").strip():
+        return [f"{label}: {status} requires notes explaining the reason"]
+    return []
+
+
 # Verify that all template sections/items exist, mandatory gates passed, and states are valid.
 def verify_checklist(checklist_path: Path, *, workspace: Path | None = None) -> list[str]:
     """Audit WORKSPACE/audit-checklist.json for completeness, mandatory gates, and evidence.
@@ -150,26 +174,11 @@ def verify_checklist(checklist_path: Path, *, workspace: Path | None = None) -> 
             if req_item not in sec_data:
                 errors.append(f"{section}.{req_item}: missing required checklist item")
         for item, entry in sec_data.items():
-            label = f"{section}.{item}"
-            status = entry.get("status", "PENDING") if isinstance(entry, dict) else "INVALID"
-            if status not in TERMINAL_STATUSES:
-                errors.append(f"{label}: still {status}")
-                continue
-            if section in MANDATORY_COMPLETED_SECTIONS and status != "COMPLETED":
-                errors.append(f"{label}: mandatory gate must be COMPLETED (got {status})")
-                continue
-            evidence = str(entry.get("evidence", "")).strip()
-            notes = str(entry.get("notes", "")).strip()
-            if status == "COMPLETED":
-                if not evidence:
-                    errors.append(f"{label}: COMPLETED requires evidence")
-                elif workspace is not None:
-                    _verify_evidence_path(evidence, workspace, label, errors)
-            elif status in ("BLOCKED", "NOT_APPLICABLE") and not notes:
-                errors.append(f"{label}: {status} requires notes explaining the reason")
+            errors.extend(_entry_errors(section, item, entry, workspace))
     analyst = data.get("personas", {}).get("forensic-systems-analyst", {})
     if not isinstance(analyst, dict) or analyst.get("status") != "COMPLETED":
         errors.append("personas.forensic-systems-analyst: required adjudicator must be COMPLETED")
+    errors.extend(review_workspace(data, workspace or checklist_path.parent))
     return errors
 
 

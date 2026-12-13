@@ -124,6 +124,10 @@ def _run_w1_discovery(ws: Path, target: Path, checklist: Path, port: int) -> dic
     Returns:
         dict[str, Any]: Generated operation discovery graph.
     """
+    prior_files = [p for name in ("experiments", "prior-analysis") for p in (ws / name).rglob("*") if p.is_file()]
+    (ws / "prior-inventory.json").write_text(json.dumps([str(p.relative_to(ws)) for p in prior_files]))
+    ac.update_item(checklist, "intake_and_discovery", "prior_evidence_inventoried", "COMPLETED",
+                   evidence="prior-inventory.json")
     graph = bog.build(target, evidence_root=ws)
     (ws / "operations.json").write_text(json.dumps(graph, indent=2), encoding="utf-8")
     ac.update_item(checklist, "scanners", "inventory_sinks", "COMPLETED", evidence="operations.json")
@@ -173,6 +177,67 @@ def _run_w2_w3_triage(checklist: Path) -> None:
             ac.update_item(checklist, "surfaces", surface, "COMPLETED", evidence="report.json")
         else:
             ac.update_item(checklist, "surfaces", surface, "NOT_APPLICABLE", notes="Not present in synthetic target")
+
+
+
+def _sample_presentation() -> dict[str, Any]:
+    """Build the presentation used to exercise the synthetic closeout workflow.
+
+    Returns:
+        Presentation sections describing the simulated review and recommended action.
+    """
+    return {
+        "schema_version": 1,
+        "sections": [
+            {
+                "heading": "How this assessment was done",
+                "purpose": "methodology",
+                "entries": [
+                    {"topic": "scope", "heading": "Scope", "text": "Simulated synthetic target."},
+                    {"topic": "techniques", "heading": "Techniques", "text": "Enumerated NVD and CISA KEV advisories."},
+                    {"topic": "verification", "heading": "Verification", "text": "Validated schema-v2 and checklist gates."},
+                    {"topic": "risk_areas", "heading": "Risk areas", "text": "Platform runtime and legacy Forms."},
+                ],
+            },
+            {
+                "heading": "Known platform vulnerabilities",
+                "purpose": "known_vulnerabilities",
+                "entries": [{
+                    "advisory_id": "CVE-2026-83108",
+                    "heading": "Oracle Forms auth bypass (simulated)",
+                    "text": "Simulated NVD match.",
+                    "component": "Oracle Forms",
+                    "component_family": "Oracle Fusion Middleware",
+                    "affected_versions": "14.1.2.0.0",
+                    "vendor_source": "https://nvd.nist.gov/vuln/detail/CVE-2026-83108",
+                    "vendor_severity": "CVSS v3.1 9.8 CRITICAL",
+                    "applicability": "POTENTIAL - VERSION UNVERIFIED",
+                    "deployed_version_evidence": "Simulated formsweb.cfg only",
+                    "source_copy": "LAB",
+                    "exposure": "Unknown",
+                    "potential_consequence": "Unauthenticated Forms compromise",
+                    "validation_approach": "Supply opatch lsinventory",
+                    "remediation": "Apply Oracle CPU",
+                }],
+            },
+            {
+                "heading": "Recommendations",
+                "purpose": "recommendations",
+                "entries": [{"heading": "Confirm the patch level",
+                             "text": "Check the installed version before deciding whether to patch."}],
+            },
+            {
+                "heading": "Open questions (1 open)",
+                "purpose": "questions",
+                "entries": [{
+                    "question_id": "OQ-001",
+                    "question_status": "open",
+                    "heading": "OQ-001: Confirm deployed Oracle Forms patch level",
+                    "text": "Supply opatch lsinventory from the target container.",
+                }],
+            },
+        ],
+    }
 
 
 # Waves 4-5: Build minimal v2 report + presentation, render HTML, and verify all gates.
@@ -239,54 +304,11 @@ def _run_w4_w5_closeout(ws: Path, checklist: Path, graph: dict[str, Any]) -> Non
     (ws / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     ac.update_item(checklist, "verification_gates", "validate_report", "COMPLETED", evidence="report.json")
 
-    presentation = {
-        "schema_version": 1,
-        "sections": [
-            {
-                "heading": "How this assessment was done",
-                "purpose": "methodology",
-                "entries": [
-                    {"topic": "scope", "heading": "Scope", "text": "Simulated synthetic target."},
-                    {"topic": "techniques", "heading": "Techniques", "text": "Enumerated NVD and CISA KEV advisories."},
-                    {"topic": "verification", "heading": "Verification", "text": "Validated schema-v2 and checklist gates."},
-                    {"topic": "risk_areas", "heading": "Risk areas", "text": "Platform runtime and legacy Forms."},
-                ],
-            },
-            {
-                "heading": "Known platform vulnerabilities",
-                "purpose": "known_vulnerabilities",
-                "entries": [{
-                    "advisory_id": "CVE-2026-83108",
-                    "heading": "Oracle Forms auth bypass (simulated)",
-                    "text": "Simulated NVD match.",
-                    "component": "Oracle Forms",
-                    "component_family": "Oracle Fusion Middleware",
-                    "affected_versions": "14.1.2.0.0",
-                    "vendor_source": "https://nvd.nist.gov/vuln/detail/CVE-2026-83108",
-                    "vendor_severity": "CVSS v3.1 9.8 CRITICAL",
-                    "applicability": "POTENTIAL - VERSION UNVERIFIED",
-                    "deployed_version_evidence": "Simulated formsweb.cfg only",
-                    "source_copy": "LAB",
-                    "exposure": "Unknown",
-                    "potential_consequence": "Unauthenticated Forms compromise",
-                    "validation_approach": "Supply opatch lsinventory",
-                    "remediation": "Apply Oracle CPU",
-                }],
-            },
-            {
-                "heading": "Open questions (1 open)",
-                "purpose": "questions",
-                "entries": [{
-                    "question_id": "OQ-001",
-                    "question_status": "open",
-                    "heading": "OQ-001: Confirm deployed Oracle Forms patch level",
-                    "text": "Supply opatch lsinventory from the target container.",
-                }],
-            },
-        ],
-    }
+    presentation = _sample_presentation()
     ra.validate_presentation(presentation)
     (ws / "assessment.json").write_text(json.dumps(presentation, indent=2), encoding="utf-8")
+    ac.update_item(checklist, "verification_gates", "executive_summary_and_recommendations_reviewed",
+                   "COMPLETED", evidence="assessment.json", notes="Simulated executive review.")
     html = ra.render(report, title="Simulated Assessment", presentation=presentation)
     (ws / "assessment.html").write_text(html, encoding="utf-8")
     assess_errors = va.validate_assessment(report, presentation, ws / "assessment.html")
@@ -294,6 +316,8 @@ def _run_w4_w5_closeout(ws: Path, checklist: Path, graph: dict[str, Any]) -> Non
         raise ValueError(f"Simulated assessment invalid: {assess_errors}")
     ac.update_item(checklist, "verification_gates", "validate_assessment", "COMPLETED", evidence="assessment.html")
 
+    ac.update_item(checklist, "verification_gates", "exclusion_decisions_reviewed", "COMPLETED",
+                   evidence="assessment.json", notes="Synthetic advisory remains version unverified.")
     checklist_errors = ac.verify_checklist(checklist, workspace=ws)
     if checklist_errors:
         raise ValueError(f"Simulated checklist incomplete: {checklist_errors}")

@@ -48,6 +48,8 @@ not a dump of everything.
 - Prefer a short, accurate map over a long, speculative one.
 - Separate what the code shows from what you assume. Settings that code cannot show (branch
   protection, secret scopes, fork-PR approval) go in `open_questions` unless they were provided.
+- Map **all co-deployed suite/middleware artifacts on shared listeners** (e.g., `opss-rest.war`, `fads.ear`, `em.ear` alongside `formsapp` on `AdminServer`), even when an advisory or scope doc names only one product.
+- Check for existing local test/experiment evidence in the target or audit workspace before assuming a surface is unverified or out of scope.
 - Do not report vulnerabilities. If you notice one, add the flow to `hot_spots` with a short reason and
   let the attacker work it.
 - Re-run this persona when workflows, deployment, auth, or agent tooling change. Otherwise reuse the

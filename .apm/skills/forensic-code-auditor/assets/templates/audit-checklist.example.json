@@ -4,6 +4,7 @@
   "created_at": "2026-12-13T08:45:00Z",
   "updated_at": "2026-12-13T08:45:00Z",
   "intake_and_discovery": {
+    "prior_evidence_inventoried": {"status": "PENDING", "evidence": "", "notes": "", "leads": []},
     "intake_recorded": {"status": "PENDING", "evidence": "intake.json", "notes": ""},
     "snapshot_recorded": {"status": "PENDING", "evidence": "snapshot.json", "notes": ""},
     "operations_inventoried": {"status": "PENDING", "evidence": "operations.json", "notes": ""},
@@ -49,7 +50,9 @@
     "blast-radius-reviewer": {"status": "NOT_SELECTED", "evidence": "", "notes": ""}
   },
   "verification_gates": {
+    "exclusion_decisions_reviewed": {"status": "PENDING", "evidence": "", "notes": "", "exclusion_decisions": []},
     "validate_report": {"status": "PENDING", "evidence": "report.json", "notes": ""},
+    "executive_summary_and_recommendations_reviewed": {"status": "PENDING", "evidence": "", "notes": ""},
     "validate_assessment": {"status": "PENDING", "evidence": "assessment.html", "notes": ""}
   }
 }

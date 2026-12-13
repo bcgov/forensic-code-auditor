@@ -1,3 +1,9 @@
+"""Regression tests for mandatory gates and artifact reconciliation.
+
+Dependencies: audit_checklist, evidence, and synthetic local workspace files.
+Usage: python3 -m unittest tests/test_audit_checklist.py -v
+Index: AuditChecklistTests
+"""
 import json
 from pathlib import Path
 import sys
@@ -6,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from evidence import reference
 import audit_checklist as ac
 
 
@@ -37,6 +44,101 @@ class AuditChecklistTests(unittest.TestCase):
                         ac.update_item(checklist, section, item, "COMPLETED", evidence="report.json")
 
             self.assertEqual(ac.main(["verify", "--checklist", str(checklist)]), 0)
+
+    def test_executive_review_requires_completion_and_evidence(self) -> None:
+        """Apply the template's mandatory completion rules to the pre-render review."""
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            checklist = workspace / "checklist.json"
+            data = ac.init_checklist(checklist, "synthetic")
+            key = "executive_summary_and_recommendations_reviewed"
+            label = f"verification_gates.{key}"
+            self.assertEqual(data["verification_gates"][key]["status"], "PENDING")
+            self.assertIn(f"{label}: still PENDING", ac.verify_checklist(checklist))
+            ac.update_item(checklist, "verification_gates", key, "COMPLETED")
+            self.assertIn(f"{label}: COMPLETED requires evidence", ac.verify_checklist(checklist))
+            (workspace / "review.txt").write_text("Reviewed summary and actions.", encoding="utf-8")
+            ac.update_item(checklist, "verification_gates", key, "COMPLETED", evidence="review.txt")
+            self.assertFalse(any(label in error for error in ac.verify_checklist(checklist, workspace=workspace)))
+
+    def test_prior_experiment_and_component_exclusions(self) -> None:
+        """Carry contradictory leads forward or resolve each with independent evidence."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            checklist = ws / "audit-checklist.json"
+            data = ac.init_checklist(checklist, "synthetic")
+            evidence = ws / "review.txt"
+            evidence.write_text("Review completed.")
+            for section in ac.SECTIONS:
+                for entry in data[section].values():
+                    entry.update(status="COMPLETED", evidence=evidence.name)
+            prior = data["intake_and_discovery"]["prior_evidence_inventoried"]
+            review = data["verification_gates"]["exclusion_decisions_reviewed"]
+            ident = "ADV-12"
+            experiment = "experiments/loaded-component.txt"
+            (ws / "experiments").mkdir()
+            (ws / experiment).write_text("Co-deployed component was loaded in the earlier image.")
+            prior["leads"] = [{"id": ident, "evidence": experiment}]
+            checklist.write_text(json.dumps(data))
+            card = {"advisory_id": ident, "component": "bundled service",
+                    "applicability": "POTENTIAL - VERSION UNVERIFIED"}
+            inventory = ws / "platform-advisories.json"
+            inventory.write_text(json.dumps({"advisories": [card]}))
+            section = {"purpose": "known_vulnerabilities", "entries": []}
+            assessment = ws / "assessment.json"
+            assessment.write_text(json.dumps({"sections": [section]}))
+            self.assertIn("prior evidence lead missing", " ".join(ac.verify_checklist(checklist, workspace=ws)))
+            section["entries"].append(card)
+            assessment.write_text(json.dumps({"sections": [section]}))
+            self.assertEqual(ac.verify_checklist(checklist, workspace=ws), [])
+
+            card.update(applicability="ADVISORY-NOT-APPLICABLE")
+            inventory.write_text(json.dumps({"advisories": [card]}))
+            card.update(applicability="NOT APPLICABLE", deployed_version_evidence="Vendor omits this version")
+            assessment.write_text(json.dumps({"sections": [section]}))
+            errors = " ".join(ac.verify_checklist(checklist, workspace=ws))
+            self.assertIn("missing exclusion decision", errors)
+            self.assertIn("requires deployed_version_evidence", errors)
+            self.assertIn("requires independent deployment evidence", errors)
+
+            manifest = ws / "manifest.txt"
+            manifest.write_text("Current deployment replaced the previously loaded component.")
+            card["deployment_ref"] = reference(manifest, ws, source_kind="deployed_artifact")
+            card["deployed_version_evidence"] = "Current image manifest records the replacement."
+            assessment.write_text(json.dumps({"sections": [section]}))
+            review["notes"] = f"{ident}: current image replaces the component."
+            checklist.write_text(json.dumps(data))
+            self.assertIn("must address prior evidence", " ".join(ac.verify_checklist(checklist, workspace=ws)))
+            review["notes"] += f" {experiment} observed the retired image."
+            checklist.write_text(json.dumps(data))
+            self.assertEqual(ac.verify_checklist(checklist, workspace=ws), [])
+            manifest.write_text("different snapshot")
+            self.assertTrue(ac.verify_checklist(checklist, workspace=ws))
+
+    def test_report_only_exclusion_and_exact_review_id(self) -> None:
+        """Require a reviewed finding ID and independently pinned evidence."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            checklist = ws / "audit-checklist.json"
+            data = ac.init_checklist(checklist, "synthetic")
+            for section in ac.SECTIONS:
+                for entry in data[section].values():
+                    entry.update(status="COMPLETED", evidence="report.json")
+            gate = data["verification_gates"]["exclusion_decisions_reviewed"]
+            gate["notes"] = "F-10 reviewed the replacement deployment."
+            checklist.write_text(json.dumps(data))
+            artifact = ws / "replacement.txt"
+            artifact.write_text("Current component manifest")
+            ref = reference(artifact, ws, source_kind="deployed_artifact")
+            finding = {"id": "F-1", "evidence_status": "REFUTED", "proof": [ref]}
+            (ws / "report.json").write_text(json.dumps({"findings": [finding]}))
+            self.assertIn("F-1: missing exclusion decision", ac.verify_checklist(checklist, workspace=ws))
+            gate["exclusion_decisions"] = [{"id": "F-1", "disposition": "Current manifest verifies replacement."}]
+            checklist.write_text(json.dumps(data))
+            self.assertEqual(ac.verify_checklist(checklist, workspace=ws), [])
+            ref["source_kind"] = "vendor_advisory"
+            (ws / "report.json").write_text(json.dumps({"findings": [finding]}))
+            self.assertIn("independent proof", " ".join(ac.verify_checklist(checklist, workspace=ws)))
 
     def test_rejects_stripped_checklist_skipped_gates_and_missing_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:

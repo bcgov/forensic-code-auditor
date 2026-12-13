@@ -1,4 +1,9 @@
-"""Evidence/coverage attack regressions equivalent to reported review mechanisms."""
+"""Evidence/coverage attack regressions equivalent to reported review mechanisms.
+
+Dependencies: validate_report and synthetic evidence files.
+Usage: python -m unittest tests/test_validator_v2.py -v
+Index: write_ref, golden, finding, ValidatorV2Tests
+"""
 import copy
 import hashlib
 import json
@@ -56,6 +61,23 @@ class ValidatorV2Tests(unittest.TestCase):
         self.report['findings'] = [finding(self.root)]
         self.report['conclusion'] = 'FINDINGS_REPORTED'
         self.assertEqual(self.check(), [])
+
+    def test_refutation_requires_independent_resolvable_source(self) -> None:
+        """Vendor omissions cannot resolve a contradictory deployment observation."""
+        item = finding(self.root)
+        vendor = write_ref(self.root, "bulletin.txt", "Affected versions omit release 3.")
+        item.update(location=vendor, proof=[vendor], evidence_status="REFUTED")
+        self.report.update(findings=[item], assurance="PARTIAL", conclusion="INCONCLUSIVE")
+        self.assertTrue(any("independent proof" in error for error in self.check()))
+        item.update(evidence_status="NON LIQUET", verification="NOT_VERIFIED",
+                    unresolved=["Earlier experiment observed the co-deployed component."])
+        self.assertEqual(self.check(), [])
+        deployed = write_ref(self.root, "image.txt", "The former component is absent from this image.")
+        deployed["source_kind"] = "deployed_artifact"
+        item.update(proof=[vendor, deployed], evidence_status="REFUTED", verification="STATIC_PROVEN", unresolved=[])
+        self.assertEqual(self.check(), [])
+        (self.root / "image.txt").unlink()
+        self.assertTrue(any("evidence missing" in error for error in self.check()))
 
     def test_requires_evidence_root_and_all_categories(self):
         self.assertTrue(validator.validate(self.report))
