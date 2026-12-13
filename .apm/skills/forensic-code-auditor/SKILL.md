@@ -72,8 +72,8 @@ On authorized offline inputs, initialize `WORKSPACE/audit-checklist.json` (`scri
 
 Emit schema-v2 evidence and coverage artifacts; run `scripts/validate_report.py report.json --evidence-root WORKSPACE`. Keep unverified critical
 candidates and assumed semantics visible even when there are no findings. Use [testing.md](references/testing.md) for tests and version pins; source regression
-fixtures are worked examples, not blind accuracy evidence. [Taxonomy](references/logic-invariants-taxonomy.md), [Semgrep limits](references/semgrep-logic-rules.md), [CodeQL limits](references/codeql-taint-recipes.md), [GHAS reporting](references/ghas-security-reporting.md), [source notice](assets/cloudflare-security-audit-skill.LICENSE). For broader reasoning
-examples, optionally consult the [first-principles prompt](references/prompts/first-principles-forensic-systems-analysis.md); the execution contract
+fixtures are worked examples, not blind accuracy evidence. [Taxonomy](references/logic-invariants-taxonomy.md), [Semgrep limits](references/semgrep-logic-rules.md), [CodeQL limits](references/codeql-taint-recipes.md), [GHAS reporting](references/ghas-security-reporting.md), [source notice](assets/cloudflare-security-audit-skill.LICENSE). Load the [first-principles prompt](references/prompts/first-principles-forensic-systems-analysis.md)
+whenever adjudicating `REFUTED` or `NOT APPLICABLE` (including vendor advisory product/version exclusions); the execution contract
 remains authoritative for code-audit proof and classifications.
 
 After validation, produce or update the report JSON, presentation JSON and HTML with the [assessment workflow](references/assessment-workflow.md): script commands, update rules, `--design-assets` from the `bc-gov-design-system` skill and a troubleshooting table. [Assessment publishing](references/assessment-html.md) covers presentation rules. Every finding needs a plain-language `risk_summaries` entry that preserves its evidence status and uncertainty.

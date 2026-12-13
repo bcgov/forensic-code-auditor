@@ -4,6 +4,7 @@
 Key Input Dependencies:
     - Canonical report JSON (positional report argument)
     - Optional presentation JSON (--presentation) and rendered HTML (--html)
+    - scripts/exclusion_review.py (shared exclusion and evidence checks)
     - scripts/render_assessment.py (methodology_gaps)
 
 Usage:
@@ -24,6 +25,8 @@ import json
 from pathlib import Path
 import re
 from typing import Any
+
+from exclusion_review import deployment_errors
 
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
 STATUSES = (*ACTIVE, "REFUTED")
@@ -180,6 +183,7 @@ def _validate_vuln_entry(
     by_id: dict[str, dict[str, Any]],
     advisory_ids: list[str],
     errors: list[str],
+    evidence_root: Path | None,
 ) -> None:
     """Validate a known-vulnerability card's applicability and finding linkage.
 
@@ -187,11 +191,13 @@ def _validate_vuln_entry(
         entry (dict[str, Any]): Known-vulnerability entry.
         ids (list[str]): Linked finding IDs.
         by_id (dict[str, dict[str, Any]]): Report finding map.
+        evidence_root: Optional workspace for resolving deployment evidence.
         advisory_ids (list[str]): Accumulator of advisory IDs.
         errors (list[str]): Error accumulator list.
     """
     advisory = entry.get("advisory_id", "<unidentified advisory>")
     advisory_ids.append(advisory)
+    errors.extend(deployment_errors(entry, evidence_root))
     if entry.get("applicability") == "CONFIRMED PRESENT":
         if entry.get("source_copy") not in VULN_PRODUCTION_SOURCES:
             errors.append(f"{advisory}: CONFIRMED PRESENT requires production or owner-statement version evidence")
@@ -264,12 +270,14 @@ def validate_presentation(
     report: dict[str, Any],
     *,
     check_risk_coverage: bool = True,
+    evidence_root: Path | None = None,
 ) -> list[str]:
     """Validate presentation JSON parity with report.json findings and rules.
 
     Args:
         presentation (dict[str, Any]): Presentation JSON dictionary.
         report (dict[str, Any]): Canonical report JSON dictionary.
+        evidence_root: Workspace for resolving deployment evidence, when available.
         check_risk_coverage (bool): Require unique 1:1 risk_summaries coverage.
 
     Returns:
@@ -312,7 +320,7 @@ def validate_presentation(
             elif purpose == "questions":
                 _validate_question_entry(entry, open_section, answered_section, question_ids, errors)
             elif purpose == "known_vulnerabilities":
-                _validate_vuln_entry(entry, ids, by_id, advisory_ids, errors)
+                _validate_vuln_entry(entry, ids, by_id, advisory_ids, errors, evidence_root)
             elif purpose == "threat_vectors":
                 _validate_vector_entry(entry, ids, by_id, vector_ids, errors)
 
@@ -396,6 +404,7 @@ def validate_assessment(
     html_path: str | Path | None = None,
     *,
     raise_on_presentation: bool = False,
+    evidence_root: Path | None = None,
 ) -> list[str]:
     """Validate report, optional presentation, and optional rendered HTML together.
 
@@ -403,6 +412,7 @@ def validate_assessment(
         report (dict[str, Any]): Canonical report dictionary.
         presentation (dict[str, Any] | None): Optional presentation dictionary.
         html_path (str | Path | None): Optional rendered HTML path.
+        evidence_root: Workspace for resolving deployment evidence, when available.
         raise_on_presentation (bool): Raise ValueError if presentation errors exist.
 
     Returns:
@@ -413,7 +423,7 @@ def validate_assessment(
     """
     errors: list[str] = []
     if presentation is not None:
-        presentation_errors = validate_presentation(presentation, report)
+        presentation_errors = validate_presentation(presentation, report, evidence_root=evidence_root)
         if any("Open question counted in answered section" in error for error in presentation_errors):
             raise ValueError("Open question section cannot contain answered questions")
         if raise_on_presentation and presentation_errors:
@@ -458,7 +468,7 @@ def main() -> None:
         reports = [json.loads(path.read_text(encoding="utf-8")) for path in [args.report, *args.additional_report]]
         report = combine_reports(reports)
         presentation = json.loads(args.presentation.read_text(encoding="utf-8")) if args.presentation else None
-        errors = validate_assessment(report, presentation, args.html)
+        errors = validate_assessment(report, presentation, args.html, evidence_root=args.presentation.parent if args.presentation else None)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
     for error in errors:

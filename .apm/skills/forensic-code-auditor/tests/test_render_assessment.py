@@ -1,3 +1,9 @@
+"""Exercise assessment rendering, finding parity, and advisory applicability.
+
+Dependencies: render_assessment, validate_assessment, and synthetic local evidence.
+Usage: python -m unittest tests/test_render_assessment.py -v
+Index: assessment rendering, methodology, threat vectors, KnownVulnerabilityTests
+"""
 import sys
 import tempfile
 import unittest
@@ -34,6 +40,8 @@ class AssessmentTests(unittest.TestCase):
         self.assertIn("How this assessment was done", page)
         self.assertLess(page.index("methodology-heading"), page.index("ai-limits-heading"))
         self.assertLess(page.index("ai-limits-heading"), page.index('id="view-overview"'))
+        self.assertIn("<ol>", page[:page.index("ai-limits-heading")])
+        self.assertIn("Check findings and challenge exclusions.", page)
         self.assertIn("guardrail block notifications", page)
         self.assertIn("cannot, by itself, establish", page)
         self.assertIn("lower bound", page)
@@ -62,6 +70,40 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_presentation(custom)
         self.assertTrue(any("methodology" in e for e in check(custom, report, check_risk_coverage=False)))
+
+    def test_recommendations_and_technical_details(self) -> None:
+        """Keep action summaries visible and escape each collapsed engineering note."""
+        from validate_assessment import validate_assessment
+
+        finding = dict(id="F-1", severity="HIGH", evidence_status="SUSPECTED",
+                       verification="NOT_VERIFIED", operation_id="read")
+        report = dict(schema_version=2, assurance="PARTIAL", conclusion="FINDINGS_REPORTED",
+                      findings=[finding])
+        presentation = {"schema_version": 1, "sections": [
+            METHOD,
+            {"purpose": "overview", "heading": "Overview", "entries": [
+                {"heading": "Access", "text": "Review access.", "technical_details": "GET /a?x&y"}]},
+            {"purpose": "risk_summaries", "heading": "Risks", "entries": [
+                {"heading": "Access risk", "text": "Check permissions.", "findings": ["F-1"],
+                 "technical_details": ["Read <scope>", "Check grants"]}]},
+            {"purpose": "recommendations", "heading": "Recommendations", "entries": [
+                {"heading": "Limit access", "text": "Review who can read records.", "priority": "High",
+                 "timeframe": "This week", "findings": ["F-1"], "technical_steps": ["Set <role>", "Check /a"]}]},
+        ]}
+        page = render(report, presentation=presentation)
+        disclosure = '<details class="tech-details"><summary>Technical details</summary><ul>'
+        for bullets in ("<li>GET /a?x&amp;y</li>", "<li>Read &lt;scope&gt;</li><li>Check grants</li>",
+                        "<li>Set &lt;role&gt;</li><li>Check /a</li>"):
+            self.assertIn(disclosure + bullets + "</ul></details>", page)
+        card = page.split("<h3>Limit access</h3>", 1)[1].split("</div></div>", 1)[0]
+        self.assertIn('<a class="id-pill" href="#F-1">F-1</a>', card)
+        self.assertLess(card.index("Review who can read records."), card.index(disclosure))
+        for label in ("Priority: High", "Timeframe: This week"):
+            self.assertIn(f'<span class="badge b-status">{label}</span>', page)
+        with tempfile.TemporaryDirectory() as tmp:
+            html = Path(tmp) / "assessment.html"
+            html.write_text(page, encoding="utf-8")
+            self.assertEqual(validate_assessment(report, presentation, html), [])
 
     def test_empty_report_retains_assurance(self):
         page = render(dict(schema_version=2, assurance="NOT_ASSESSED", conclusion="NOT_ASSESSED", findings=[]))
@@ -390,6 +432,28 @@ class KnownVulnerabilityTests(unittest.TestCase):
             html_path.write_text(page, encoding="utf-8")
             self.assertEqual([e for e in validate_assessment(report, presentation, html_path)
                               if "risk summar" not in e], [])
+
+    def test_excluded_component_requires_independent_deployment_reference(self) -> None:
+        """Resolve the first-hand evidence for an excluded co-deployed component."""
+        from evidence import reference
+        from validate_assessment import validate_assessment
+
+        presentation = self.presentation(applicability="NOT APPLICABLE",
+                                         deployed_version_evidence="Vendor table omits deployed version")
+        presentation["sections"][0] = ADVISORY_METHOD
+        entry = presentation["sections"][1]["entries"][0]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            report = self.report()
+            errors = validate_assessment(report, presentation, evidence_root=ws)
+            self.assertIn("independent deployment_ref", " ".join(errors))
+            path = ws / "inventory.txt"
+            path.write_text("Owner inventory records a fixed bundled component.")
+            entry.update(deployed_version_evidence="Owner inventory records the fixed version.",
+                         source_copy="OWNER STATEMENT", deployment_ref=reference(path, ws, source_kind="deployed_artifact"))
+            self.assertEqual(validate_assessment(report, presentation, evidence_root=ws), [])
+            path.unlink()
+            self.assertIn("independent deployment_ref", " ".join(validate_assessment(report, presentation, evidence_root=ws)))
 
     def test_confirmed_presence_needs_production_evidence_and_confirmed_finding(self):
         from render_assessment import validate_presentation_consistency

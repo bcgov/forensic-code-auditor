@@ -73,7 +73,12 @@ The methodology section must say that advisories were enumerated and which CVE d
    as printed. Do not restate a score under another version.
 3. Mark each match `ADVISORY-APPLICABLE`, `ADVISORY-NOT-APPLICABLE` or `UNKNOWN-VERSION`. A product
    named in the same suite is not a match; confirm the exact component (for example Identity Manager
-   is not Forms).
+   is not Forms). However, **vendor affected-version tables are a starting point, not proof of immunity**:
+   if the named component or artifact (for example `opss-rest.war` / OWSM) **is** deployed on an adjacent
+   or earlier release (such as `14.1.2.0.0` when the advisory lists `14.1.2.1.0`), do **not** mark it
+   `ADVISORY-NOT-APPLICABLE` without inspecting or testing the underlying code/endpoint; mark it
+   `UNKNOWN-VERSION` (`POTENTIAL - VERSION UNVERIFIED`), and always let empirical local reproduction
+   override vendor version exclusions.
 4. Check whether the patch level evidenced is at or after the fix. No evidence means unknown.
 5. Preserve the lab/production distinction. A lab image proves nothing about production.
 
