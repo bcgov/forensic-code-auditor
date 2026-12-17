@@ -14,6 +14,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from evidence import reference
 import audit_checklist as ac
+import audit_records as rec
+
+
+def write_records(ws):
+    """Create the delivery records that checklist verification now requires."""
+    rec.ledger_init(ws, ["surface:platform_runtime"])
+    rec.ledger_set(ws, "surface:platform_runtime", "ANALYZED", "")
+    (ws / "src").mkdir(exist_ok=True)
+    rec.scan_secrets(ws, ws / "src", "synthetic")
+    rec.set_review(ws, "not_run", "unit test")
 
 
 class AuditChecklistTests(unittest.TestCase):
@@ -45,6 +55,22 @@ class AuditChecklistTests(unittest.TestCase):
 
             self.assertEqual(ac.main(["verify", "--checklist", str(checklist)]), 0)
 
+    def test_declared_system_with_incomplete_cve_enumeration_blocks_delivery(self):
+        import platform_advisories as pa
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            checklist = ws / "audit-checklist.json"
+            ac.init_checklist(checklist, "oracle-forms")
+            self.assertFalse(any("platform-advisories" in e for e in ac.verify_checklist(checklist, workspace=ws)))
+            pa.declare_component(
+                ws / "platform-advisories.json", "Oracle Forms", "12.2.1.3.0",
+                role="deployed", source_copy="OWNER STATEMENT",
+            )
+            errors = ac.verify_checklist(checklist, workspace=ws)
+            self.assertTrue(any("platform-advisories: Oracle Forms 12.2.1.3.0: enumeration incomplete" in e for e in errors))
+            self.assertTrue(any("Oracle WebLogic Server unknown: enumeration incomplete" in e for e in errors))
+
     def test_executive_review_requires_completion_and_evidence(self) -> None:
         """Apply the template's mandatory completion rules to the pre-render review."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,6 +91,7 @@ class AuditChecklistTests(unittest.TestCase):
         """Carry contradictory leads forward or resolve each with independent evidence."""
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
+            write_records(ws)
             checklist = ws / "audit-checklist.json"
             data = ac.init_checklist(checklist, "synthetic")
             evidence = ws / "review.txt"
@@ -119,6 +146,7 @@ class AuditChecklistTests(unittest.TestCase):
         """Require a reviewed finding ID and independently pinned evidence."""
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
+            write_records(ws)
             checklist = ws / "audit-checklist.json"
             data = ac.init_checklist(checklist, "synthetic")
             for section in ac.SECTIONS:

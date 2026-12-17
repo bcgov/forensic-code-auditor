@@ -30,6 +30,10 @@ No point rewards or uncertainty caps apply. Quantity of confirmed findings is no
 
 Do not flag the absence of a preferred implementation when a verified alternative enforces the sourced property.
 
+A vendor advisory lists evaluated (supported) releases. A deployed release earlier than every listed release in
+its product line is presumed affected, never cleared by the list. Declined, unreached or blocked work and a missing
+independent review cap assurance below `VERIFIED_SCOPE` ([protocol sections 7 to 9](audit-output-protocol.md#7-coverage-ledger-declined-filtered-and-unreached-work)).
+
 Source an invariant from a business requirement, schema constraint, authoritative API contract or
 documented platform security boundary (`platform_spec`). For intended authorization policy, code,
 current permission rows and tests are corroboration rather than independent authority. Owner-approved
@@ -124,7 +128,7 @@ the [CI/release authority prompt](prompts/ci-release-trust-audit.md).
 | Permission stores, wrong effective rows or obscure menu branches | [Authorization data integrity](authorization-data-integrity.md) | `authz_effective.py` | `matrix.csv`, `coverage.json`, `diff.json`, `owner_questions.json` |
 | Legacy Forms/database authority | [Forms/PLSQL](prompts/legacy-forms-authorization-audit.md) | Inventory rules plus authorized exports | Navigation/caller graph and unknown bindings |
 | Firewall/gateway/shared account dependencies | [Infrastructure trust](infrastructure-trust-dependencies.md) | Configured control graph when supplied | Trust edges, compromise assumptions and scoped effects |
-| Middleware/runtime versions, patch level and vendor advisories | [Platform runtime exposure](platform-runtime-exposure.md) | `inventory_platform.py` | `platform.json`, advisory reconciliation and owner questions |
+| Middleware/runtime versions, patch level and vendor advisories, per technology and per stated version | [Platform runtime exposure](platform-runtime-exposure.md) | `inventory_platform.py`, `platform_advisories.py declare\|enumerate\|verify\|summary`, `advisories_to_presentation.py` | `platform.json`, `platform-advisories.json` with a version verdict per advisory, owner questions |
 | Concurrency/revocation | [TOCTOU](prompts/concurrency-toctou-audit.md) | Reviewed local reproduction with a post-check hook | Interleaving trace and durable ledger |
 | GitHub/Copilot scanner containment and repository settings | [GitHub scanner security](github-ai-scanner-security.md) | `collect_github_security.py` (authorized GETs only) | Private snapshots, endpoint status and collection gaps |
 | Agent ingestion, hidden helpers, delegation, mutable assets and memory | [Agent runtime threats](agent-runtime-threats.md) | Manual source/context/authority tracing; authorized independent observation | Input-to-effect chain, trigger/defense evidence and telemetry gaps |

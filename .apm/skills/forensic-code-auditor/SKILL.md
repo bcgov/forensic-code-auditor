@@ -4,7 +4,7 @@ description: >-
   Audits business-logic invariants, authorization data, Oracle Forms permissions, cross-entrypoint authority, concurrency, tenant/data lifecycles,
   message and local authority, resource budgets, replay and privileged agent tools. Detects hidden skill behavior, prompt injection and memory
   poisoning. Use for forensic source/policy reviews, focused operation audits, incremental revalidation and challenge reviews across legacy and
-  modern applications; not style or dependency-CVE-only scans.
+  modern applications, incl. version-scoped platform CVE enumeration for each stated technology and version; not style or lockfile-only scans.
 ---
 
 # Forensic Code Auditor
@@ -20,7 +20,7 @@ the four evidence levels, separate verification/assurance/severity, independent 
 generated tests and report validity are not proof of vulnerability or safety. Syntax/style, library-by-library dependency-CVE scans and generic walkthroughs are
 outside this skill's scope; the platform runtime that hosts authorization logic is in scope (see below).
 
-**Intake and output protocol:** before any scan, ask the [intake questions](references/audit-output-protocol.md#1-intake-interview-ask-do-not-assume) (target application/repo/runtime, mode, outputs folder with `../security-audits/<target>-<YYYY-MM-DD>/` as the default recommended location outside both repos, classification, deliverables, disposition, GPU budget) and record them in `WORKSPACE/intake.json` ([intake example](assets/templates/audit-intake.example.json); draft issues use [issue-draft.template.md](assets/templates/issue-draft.template.md)). Never store results inside the skill repo or send outward without explicit approval.
+**Intake and output protocol:** before any scan, ask the [intake questions](references/audit-output-protocol.md#1-intake-interview-ask-do-not-assume) (target application/repo/runtime, mode, outputs folder with `../security-audits/<target>-<YYYY-MM-DD>/` as the default recommended location outside both repos, classification, deliverables, disposition, GPU budget) and record them in `WORKSPACE/intake.json` ([intake example](assets/templates/audit-intake.example.json); draft issues use [issue-draft.template.md](assets/templates/issue-draft.template.md)). Never store results inside the skill repo or send outward without explicit approval. Record declined/unreached work, the secret scan and the independent-review status with `scripts/audit_records.py` ([protocol §7-9](references/audit-output-protocol.md#7-coverage-ledger-declined-filtered-and-unreached-work)).
 
 ## Mandatory discovery before routing
 
@@ -50,7 +50,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 |---|---|
 | Data-driven permissions and hierarchical menus | [Authorization data integrity](references/authorization-data-integrity.md) |
 | Multiple entry paths, procedures and grants | [Cross-entrypoint authorization](references/cross-entrypoint-authorization.md) |
-| Firewall/gateway/credential/backend; middleware version, patch level and multi-source advisories (vendor CPUs/alerts + NVD/OpenCVE/KEV in `WORKSPACE/platform-advisories.json` via `scripts/platform_advisories.py`; a requester-supplied CVE is one candidate, not the scope) | [Infrastructure trust](references/infrastructure-trust-dependencies.md), [Platform runtime exposure](references/platform-runtime-exposure.md), [vulnerability scanning](references/known-vulnerability-scanning.md) |
+| Firewall/gateway/credential/backend; middleware version, patch level and multi-source advisories (vendor CPUs/alerts + NVD/OpenCVE/KEV in `WORKSPACE/platform-advisories.json` via `scripts/platform_advisories.py`; a requester-supplied CVE is one candidate, not the scope; ask each deployed/workbench version, older-than-listed releases are presumed affected, never cleared by a vendor list) | [Infrastructure trust](references/infrastructure-trust-dependencies.md), [Platform runtime exposure](references/platform-runtime-exposure.md), [vulnerability scanning](references/known-vulnerability-scanning.md) |
 | Forms, PL/SQL, globals and DB rights | [Legacy Forms](references/prompts/legacy-forms-authorization-audit.md) |
 | Concurrency/revocation | [TOCTOU](references/prompts/concurrency-toctou-audit.md), [interleaving heuristic](references/game-simulation-rl-auditing.md) |
 | Lifecycle and tenant context | [FSM](references/prompts/state-machine-audit.md), [tenant](references/prompts/multi-tenant-context-audit.md) |
@@ -66,7 +66,7 @@ Default to the full workflow. Every mode preserves discovery, Step 0 plus seven 
 
 ## Quick start
 
-On authorized offline inputs, initialize `WORKSPACE/audit-checklist.json` (`scripts/audit_checklist.py init`), stage or check out `TARGET` under `WORKSPACE/source/`, then run `python3 scripts/inventory_sinks.py --source-root WORKSPACE/source --evidence-root WORKSPACE --output WORKSPACE/operations.json`, `scripts/inventory_platform.py --source-root WORKSPACE/source --output WORKSPACE/platform.json`, and `scripts/platform_advisories.py` (into `WORKSPACE/platform-advisories.json`) after loading the contract and safeguards. Update `audit-checklist.json` as each scan, surface, and persona completes.
+On authorized offline inputs, initialize `WORKSPACE/audit-checklist.json` (`scripts/audit_checklist.py init`), stage or check out `TARGET` under `WORKSPACE/source/`, then run `python3 scripts/inventory_sinks.py --source-root WORKSPACE/source --evidence-root WORKSPACE --output WORKSPACE/operations.json`, `scripts/inventory_platform.py --source-root WORKSPACE/source --output WORKSPACE/platform.json`, and `scripts/platform_advisories.py declare|enumerate|verify|summary` (`WORKSPACE/platform-advisories.json`, every technology, per version) after loading the contract and safeguards. Update `audit-checklist.json` as each scan, surface, and persona completes.
 
 ## Verification and references
 
@@ -77,4 +77,4 @@ whenever adjudicating `REFUTED` or `NOT APPLICABLE` (including vendor advisory p
 remains authoritative for code-audit proof and classifications.
 
 After validation, produce or update the report JSON, presentation JSON and HTML with the [assessment workflow](references/assessment-workflow.md): script commands, update rules, `--design-assets` from the `bc-gov-design-system` skill and a troubleshooting table. [Assessment publishing](references/assessment-html.md) covers presentation rules. Every finding needs a plain-language `risk_summaries` entry that preserves its evidence status and uncertainty.
-For structured report revisions, use `scripts/reconcile_report.py` with an explicit change file instead of a repository-specific updater. It supports idempotent finding/operation replacement and split IDs. Before delivery, run `scripts/validate_assessment.py REPORT --presentation PRESENTATION [--html OUTPUT]` and `scripts/audit_checklist.py verify --checklist WORKSPACE/audit-checklist.json`; they check summary parity, open/answered questions, metadata, heat-map IDs, totals, and check completeness.
+For structured report revisions, use `scripts/reconcile_report.py` with an explicit change file instead of a repository-specific updater. It supports idempotent finding/operation replacement and split IDs. Before delivery, run `scripts/validate_assessment.py REPORT --presentation PRESENTATION [--html OUTPUT]` and `scripts/audit_checklist.py verify --checklist WORKSPACE/audit-checklist.json --workspace WORKSPACE` (also runs `audit_records.py verify`); build the known-vulnerabilities section with `scripts/advisories_to_presentation.py`; they check summary parity, open/answered questions, metadata, heat-map IDs, totals, and check completeness.

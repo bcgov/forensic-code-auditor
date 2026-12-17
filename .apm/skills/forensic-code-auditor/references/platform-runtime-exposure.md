@@ -65,6 +65,40 @@ component and major version in the inventory (for example Oracle Forms 14.1.2, W
 The methodology section must say that advisories were enumerated and which CVE database was queried
 (the validator rejects a `known_vulnerabilities` section without it).
 
+## Version-scoped enumeration (any technology)
+
+Applies to every platform component, not only Oracle: one application commonly depends on several
+technologies, and each is enumerated at its own version. A single-technology scan uses the same
+procedure with `--only`.
+
+1. Record each system the owner states (`platform_advisories.py declare --product P --version V --role
+   deployed|workbench --source-copy OWNER\ STATEMENT ...`). The hosting stack (for Oracle Forms or Reports:
+   Fusion Middleware, WebLogic, HTTP Server, JDK; configurable through `stack_dependencies` in
+   `advisory-sources.json`) is added with version `unknown` until the owner supplies versions (`--with
+   "Oracle WebLogic Server=12.2.1.3.0"`). Unknown means enumeration stays incomplete.
+2. A deployed and a workbench copy of the same product are different components. Enumerate both; the
+   workbench never answers for production.
+3. `enumerate [--only PRODUCT]` queries NVD by keyword and by product CPE (`cpe_hints`), reads each CVE's
+   listed CPE versions and ranges, and stores a `version_assessment` for the deployed version.
+4. **Vendors list evaluated releases only.** NVD usually names exact supported versions, with no range
+   (for example 12.2.1.19.0 and 14.1.2.0.0). A deployed release in the same product line and earlier than every
+   listed release is `PRESUMED_AFFECTED_EARLIER_THAN_LISTED`: absence from the list means not evaluated. It
+   stays `POTENTIAL - VERSION UNVERIFIED` until evidence shows the flaw entered the code later. Never mark it
+   `NOT APPLICABLE` from the list; `add --applicability "NOT APPLICABLE"` requires `--not-applicable-evidence`
+   proving the component is absent.
+5. Other verdicts: `LISTED_AFFECTED`, `LISTED_AFFECTED_RANGE`, `PRESUMED_AFFECTED_WITHIN_LISTED_SPAN`,
+   `UNKNOWN_NEWER_THAN_LISTED` (check the patch level), `UNKNOWN_OLDER_PRODUCT_LINE`,
+   `UNKNOWN_DIFFERENT_PRODUCT_LINE`, `UNKNOWN_PATCH_LEVEL_NEEDED` (for example a JNLP `<j2se version="1.8+">`
+   names no update; Java CPEs carry `update_291` and the client JRE build is required) and
+   `UNKNOWN_NO_AFFECTED_VERSIONS_PARSED`. None of them is a clearance.
+6. `query --severity CRITICAL,HIGH --version V` lists the flagged advisories for one version. `summary` rolls
+   every component into one holistic table. `verify` exits non-zero while any declared component is
+   incomplete, a dependency was never declared, a workbench is recorded without a deployed version, or a
+   Critical/High advisory lacks an assessment. `audit_checklist.py verify` runs the same check.
+7. Set `NVD_API_KEY` in the environment for faster NVD paging; without it requests are spaced 6.5 s apart.
+   A zero-hit NVD result for a vendor-tracked product is incomplete, not clean, and CISA KEV (exploited
+   CVEs only) never substitutes for a full enumeration.
+
 ## Advisory reconciliation
 
 1. Name the vendor advisory (Critical Patch Update, Security Alert) with its date and URL. Fetch it

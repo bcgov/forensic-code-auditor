@@ -235,7 +235,10 @@
                     "PRODUCTION",
                     "OWNER STATEMENT",
                     "LAB",
-                    "NOT EVIDENCED"
+                    "NOT EVIDENCED",
+                    "LAB IMAGE",
+                    "REPOSITORY FILE",
+                    "UNKNOWN"
                   ]
                 },
                 "priority": {
@@ -267,6 +270,28 @@
                       }
                     }
                   ]
+                },
+                "deployed_version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version_assessment": {
+                  "enum": [
+                    "LISTED_AFFECTED",
+                    "LISTED_AFFECTED_RANGE",
+                    "PRESUMED_AFFECTED_EARLIER_THAN_LISTED",
+                    "PRESUMED_AFFECTED_WITHIN_LISTED_SPAN",
+                    "UNKNOWN_NEWER_THAN_LISTED",
+                    "UNKNOWN_OLDER_PRODUCT_LINE",
+                    "UNKNOWN_DIFFERENT_PRODUCT_LINE",
+                    "UNKNOWN_PATCH_LEVEL_NEEDED",
+                    "UNKNOWN_NO_AFFECTED_VERSIONS_PARSED",
+                    "UNKNOWN_DEPLOYED_VERSION"
+                  ]
+                },
+                "version_assessment_reason": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }
@@ -394,7 +419,10 @@
                           "PRODUCTION",
                           "OWNER STATEMENT",
                           "LAB",
-                          "NOT EVIDENCED"
+                          "NOT EVIDENCED",
+                          "LAB IMAGE",
+                          "REPOSITORY FILE",
+                          "UNKNOWN"
                         ]
                       }
                     }

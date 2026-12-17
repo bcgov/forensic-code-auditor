@@ -50,6 +50,12 @@ Use a `known_vulnerabilities` section for vendor-advisory matches against platfo
 finding. The methodology section must state how vendor advisories were reconciled. See
 [known-vulnerability scanning](known-vulnerability-scanning.md).
 
+Each `known_vulnerabilities` entry may carry `deployed_version`, `version_assessment` (a verdict from
+[platform runtime exposure](platform-runtime-exposure.md#version-scoped-enumeration-any-technology)) and
+`version_assessment_reason`. `source_copy` also accepts `LAB IMAGE`, `REPOSITORY FILE` and `UNKNOWN`. A
+`NOT APPLICABLE` entry whose verdict starts `LISTED_` or `PRESUMED_` fails validation. Generate entries with
+`scripts/advisories_to_presentation.py` instead of copying them by hand.
+
 Start with [the presentation example](../assets/templates/assessment-presentation.example.json).
 Use [the presentation schema](../assets/templates/assessment-presentation.schema.json) to check
 structure. The save and render commands require `jsonschema` when using presentation JSON.

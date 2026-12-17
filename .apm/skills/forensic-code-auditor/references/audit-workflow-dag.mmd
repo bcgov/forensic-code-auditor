@@ -33,7 +33,7 @@ flowchart TD
         W5_EXEC["Review plain-language summary &amp; recommendations<br/>executive_summary_and_recommendations_reviewed"]
         W5_PRES["Save and render assessment<br/>save_assessment_json.py + render_assessment.py<br/>→ assessment.html"]
         W5_VAL_ASSESS["Validate assessment<br/>validate_assessment.py"]
-        W5_CHK_VER["Verify checklist<br/>audit_checklist.py verify --workspace WORKSPACE"]
+        W5_CHK_VER["Verify checklist and delivery records<br/>audit_checklist.py verify --workspace WORKSPACE<br/>(runs audit_records.py verify)"]
         W5_RETRO["Run post-audit retrospective<br/>audit-output-protocol.md §6"]
         W5_VAL_REP --> W5_EXEC --> W5_PRES --> W5_VAL_ASSESS --> W5_CHK_VER --> W5_RETRO
     end

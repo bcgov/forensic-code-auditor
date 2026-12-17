@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Audit-specific advisory sources stored in WORKSPACE/advisory-sources.json to augment generic NVD/CISA KEV enumeration.",
+  "description": "Audit-specific advisory sources stored in WORKSPACE/advisory-sources.json to augment generic NVD/CISA KEV enumeration. Optional cpe_hints (alias -> product CPE prefix) and stack_dependencies (product -> hosting components) apply to any technology.",
   "platform_sources": {
     "Oracle Forms": [
       {
@@ -15,6 +15,22 @@
         "url": "https://www.oracle.com/security-alerts/",
         "query": "Oracle Forms Fusion Middleware alert-cve"
       }
+    ]
+  },
+  "cpe_hints": {
+    "Oracle Forms": "cpe:2.3:a:oracle:forms",
+    "nginx": "cpe:2.3:a:f5:nginx"
+  },
+  "stack_dependencies": {
+    "Oracle Forms": [
+      "Oracle Fusion Middleware",
+      "Oracle WebLogic Server",
+      "Oracle HTTP Server",
+      "Oracle JDK"
+    ],
+    "My Web App": [
+      "nginx",
+      "PostgreSQL"
     ]
   }
 }

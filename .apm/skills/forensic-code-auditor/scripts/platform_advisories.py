@@ -26,8 +26,11 @@ Index:
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -43,12 +46,38 @@ VALID_APPLICABILITY = (
     "NOT APPLICABLE",
 )
 FOUNDATION_SOURCES = ("nvd_api_v2", "cisa_kev")
+SOURCE_COPY_VALUES = ("PRODUCTION", "OWNER STATEMENT", "LAB IMAGE", "REPOSITORY FILE", "UNKNOWN")
+ROLE_VALUES = ("deployed", "workbench")
+SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+# NVD lists vendor-evaluated (supported) versions as exact CPEs. Absence of an older version from that
+# list means "not evaluated", never "not affected", so these verdicts must never become NOT APPLICABLE.
+PRESUMED_VERDICTS = (
+    "LISTED_AFFECTED",
+    "LISTED_AFFECTED_RANGE",
+    "PRESUMED_AFFECTED_EARLIER_THAN_LISTED",
+    "PRESUMED_AFFECTED_WITHIN_LISTED_SPAN",
+)
+# Runtime stack that hosts Forms/Reports; each member needs its own version and enumeration.
+STACK_DEPENDENCIES: dict[str, list[str]] = {
+    "oracle forms": ["Oracle Fusion Middleware", "Oracle WebLogic Server", "Oracle HTTP Server", "Oracle JDK"],
+    "oracle reports": ["Oracle Fusion Middleware", "Oracle WebLogic Server", "Oracle HTTP Server", "Oracle JDK"],
+}
+# Product-level CPE prefixes: finds every CVE carrying any CPE for the product, whatever its versions.
+NVD_CPE_HINTS: dict[str, str] = {
+    "oracle forms": "cpe:2.3:a:oracle:forms",
+    "oracle weblogic server": "cpe:2.3:a:oracle:weblogic_server",
+    "oracle fusion middleware": "cpe:2.3:a:oracle:fusion_middleware",
+    "oracle http server": "cpe:2.3:a:oracle:http_server",
+    "oracle jdk": "cpe:2.3:a:oracle:jdk",
+    "oracle jre": "cpe:2.3:a:oracle:jre",
+}
+_VERSION_RE = re.compile(r"\d+(?:\.\d+)*")
 PRODUCT_ALIASES: dict[str, list[str]] = {
     "OpenShift / Kubernetes": ["OpenShift", "Kubernetes"],
     ".NET / ASP.NET Core": [".NET", "ASP.NET Core"],
     "PHP / Laravel": ["PHP", "Laravel"],
     "MariaDB / MySQL": ["MariaDB", "MySQL"],
-    "Java launcher (JNLP / Web Start)": ["Java Web Start", "Oracle Forms"],
+    "Java launcher (JNLP / Web Start)": ["Java Web Start", "Oracle JRE", "Oracle Forms"],
     "Oracle Access/Identity Manager": ["Oracle Access Manager", "Oracle Identity Manager"],
     "Oracle Database listener": ["Oracle Database"],
 }
@@ -189,6 +218,117 @@ def _severity_from_cvss(score: float | None) -> str:
     return "NONE"
 
 
+# Parse the first dotted numeric run of a version string into an integer tuple.
+def parse_version(value: object) -> tuple[int, ...] | None:
+    """Parse a version string such as ``12.2.1.3.0`` into a comparable tuple.
+
+    Args:
+        value (object): Version text; ``unknown``/empty values yield None.
+
+    Returns:
+        tuple[int, ...] | None: Integer segments, or None when no numeric version exists.
+    """
+    text = re.sub(r"(?<=\d)_(?=\d)", ".", str(value or ""))  # Java style 1.8.0_291 -> 1.8.0.291
+    match = _VERSION_RE.search(text)
+    if not match:
+        return None
+    return tuple(int(part) for part in match.group(0).split("."))
+
+
+# Drop trailing zero segments (keeping three) so 12.2.1.3.0 equals 12.2.1.3.
+def _norm_version(version: tuple[int, ...]) -> tuple[int, ...]:
+    """Normalize a version tuple by trimming trailing zero segments beyond the third."""
+    parts = list(version)
+    while len(parts) < 3:
+        parts.append(0)
+    while len(parts) > 3 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+# Decide whether a deployed version is affected, presumed affected, or unresolved for one advisory.
+def assess_version(
+    deployed: object,
+    listed_versions: list[str],
+    ranges: list[dict] | None = None,
+    line_depth: int | None = None,
+) -> tuple[str, str]:
+    """Assess a deployed version against vendor-listed affected versions (any product).
+
+    The vendor list covers only evaluated (supported) releases. A deployed release that is earlier
+    than every listed release in the same product line (first three segments) is presumed affected
+    because the vulnerable code usually predates the listed fix line; this stays a presumption until
+    evidence shows the flaw was introduced later. No path returns "not applicable".
+
+    Args:
+        deployed (object): Deployed version string.
+        listed_versions (list[str]): Exact affected versions printed by the source.
+        ranges (list[dict] | None): Optional ``{start,start_inclusive,end,end_inclusive}`` bounds.
+
+    Returns:
+        tuple[str, str]: Verdict code and a one-line reason.
+    """
+    dep_raw = parse_version(deployed)
+    if dep_raw is None or len(dep_raw) < 2:
+        return "UNKNOWN_DEPLOYED_VERSION", "deployed version is missing or has fewer than two segments"
+    # Product line = leading segments. Four-or-more-segment schemes (Oracle 12.2.1.3.0) use three; semver-style use two.
+    depth = line_depth or (3 if len(dep_raw) >= 4 else 2)
+    dep = _norm_version(dep_raw)
+    candidates: list[tuple[int, ...]] = []
+    for text in listed_versions:
+        parsed = parse_version(text)
+        if parsed is not None:
+            candidates.append(_norm_version(parsed))
+    for rng in ranges or []:
+        lo = parse_version(rng.get("start"))
+        hi = parse_version(rng.get("end"))
+        lo_n = _norm_version(lo) if lo else None
+        hi_n = _norm_version(hi) if hi else None
+        above = lo_n is None or dep > lo_n or (dep == lo_n and rng.get("start_inclusive", True))
+        below = hi_n is None or dep < hi_n or (dep == hi_n and rng.get("end_inclusive", False))
+        if above and below and (lo_n or hi_n):
+            return "LISTED_AFFECTED_RANGE", "deployed version falls inside a source-listed affected range"
+        candidates.extend(b for b in (lo_n, hi_n) if b)
+    if dep in candidates:
+        return "LISTED_AFFECTED", "deployed version is listed as affected"
+    if not candidates:
+        return "UNKNOWN_NO_AFFECTED_VERSIONS_PARSED", "source listed no parseable affected versions; check the vendor advisory"
+    same_line = [c for c in candidates if c[:depth] == dep[:depth]]
+    if same_line:
+        if len(dep) < max(len(c) for c in same_line):
+            return (
+                "UNKNOWN_PATCH_LEVEL_NEEDED",
+                "deployed version lacks the update/patch precision the source lists (for example 1.8 versus 1.8.0 update 291); obtain the exact build",
+            )
+        if dep < min(same_line):
+            return (
+                "PRESUMED_AFFECTED_EARLIER_THAN_LISTED",
+                "same product line and earlier than every listed version; vendor lists evaluated releases only, "
+                "so the flaw is presumed present until shown to be introduced later",
+            )
+        if dep <= max(same_line):
+            return "PRESUMED_AFFECTED_WITHIN_LISTED_SPAN", "between listed releases of the same product line and not itself evaluated"
+        return "UNKNOWN_NEWER_THAN_LISTED", "newer than every listed release of its line; check applied patch level"
+    if dep[:depth] < min(c[:depth] for c in candidates):
+        return "UNKNOWN_OLDER_PRODUCT_LINE", "older product line than any listed; not evaluated, likely affected if the component exists"
+    return "UNKNOWN_DIFFERENT_PRODUCT_LINE", "different product line from every listed version; determine from vendor advisory"
+
+
+# Recompute and store the version assessment on an advisory entry.
+def _refresh_assessment(entry: dict) -> None:
+    """Attach ``version_assessment`` to an advisory from its queried version and listed versions."""
+    verdict, reason = assess_version(
+        entry.get("queried_version"), entry.get("affected_versions", []), entry.get("affected_ranges", []),
+        line_depth=entry.get("version_line_depth"),
+    )
+    entry["version_assessment"] = {
+        "deployed_version": entry.get("queried_version") or "",
+        "verdict": verdict,
+        "reason": reason,
+        "listed_affected_versions": list(entry.get("affected_versions", [])),
+    }
+
+
 # Load optional audit-specific platform source definitions from WORKSPACE JSON.
 def _load_custom_sources(sources_config: Path | None) -> dict[str, list[dict[str, str]]]:
     """Load custom platform_sources mapping from an audit-specific JSON file.
@@ -203,6 +343,15 @@ def _load_custom_sources(sources_config: Path | None) -> dict[str, list[dict[str
         return {}
     payload = json.loads(sources_config.read_text(encoding="utf-8"))
     return payload.get("platform_sources", {})
+
+
+# Read one optional dict section (cpe_hints, stack_dependencies) from the sources config.
+def _load_config_section(sources_config: Path | None, key: str) -> dict:
+    """Return a top-level mapping from advisory-sources.json, or {} when absent."""
+    if sources_config is None:
+        return {}
+    section = json.loads(sources_config.read_text(encoding="utf-8")).get(key, {})
+    return section if isinstance(section, dict) else {}
 
 
 # Return canonical search aliases for composite or generic product display labels.
@@ -326,7 +475,18 @@ def record_source_query(
         latest_by_source[entry["source"]] = entry.get("status", "UNKNOWN")
     ok_sources = {src for src, st in latest_by_source.items() if st == "OK"}
     required = set(FOUNDATION_SOURCES) | {r["source"] for r in comp.get("recommended_sources", [])}
-    comp["enumeration_status"] = "ENUMERATION_COMPLETE" if required.issubset(ok_sources) else "ENUMERATION_INCOMPLETE"
+    complete = required.issubset(ok_sources)
+    comp.pop("enumeration_note", None)
+    # CISA KEV lists exploited CVEs only, so it never stands in for a full enumeration.
+    if comp.get("recommended_sources"):
+        nvd_counts = [e.get("candidate_count", 0) for e in comp["sources_queried"] if e["source"] == "nvd_api_v2" and e.get("status") == "OK"]
+        if nvd_counts and sum(nvd_counts) == 0:
+            complete = False
+            comp["enumeration_note"] = "NVD returned zero candidates for a vendor-tracked product; zero hits is suspect, confirm with the vendor advisory pages"
+    if comp.get("role") and parse_version(comp.get("version")) is None:
+        complete = False
+        comp["enumeration_note"] = "declared system has no version; obtain the deployed version from the owner"
+    comp["enumeration_status"] = "ENUMERATION_COMPLETE" if complete else "ENUMERATION_INCOMPLETE"
 
 
 # Append items from src into target list without duplicates.
@@ -363,6 +523,9 @@ def _merge_existing_advisory(
     _append_unique(existing["sources"], record.get("sources", []))
     _append_unique(existing["urls"], record.get("urls", []))
     _append_unique(existing["affected_versions"], record.get("affected_versions", []))
+    _append_unique(existing.setdefault("affected_ranges", []), record.get("affected_ranges", []))
+    if record.get("not_applicable_evidence"):
+        existing["not_applicable_evidence"] = record["not_applicable_evidence"]
     score = record.get("cvss_score")
     if score is not None and (existing.get("cvss_score") is None or score > existing["cvss_score"]):
         existing["cvss_score"] = score
@@ -375,6 +538,7 @@ def _merge_existing_advisory(
     if record.get("notes"):
         existing["notes"] = (existing.get("notes", "") + " " + record["notes"]).strip()
     existing["last_seen_at"] = now
+    _refresh_assessment(existing)
     return existing
 
 
@@ -414,6 +578,8 @@ def merge_advisory(
         "component": component,
         "queried_version": record.get("queried_version") or "",
         "affected_versions": [v for v in record.get("affected_versions", []) if v],
+        "affected_ranges": list(record.get("affected_ranges", [])),
+        "not_applicable_evidence": record.get("not_applicable_evidence") or "",
         "cvss_score": score,
         "cvss_vector": record.get("cvss_vector") or "",
         "severity": record.get("severity") or _severity_from_cvss(score),
@@ -425,6 +591,7 @@ def merge_advisory(
         "last_seen_at": now,
         "notes": record.get("notes") or "",
     }
+    _refresh_assessment(entry)
     inventory["advisories"].append(entry)
     return entry, True
 
@@ -459,7 +626,12 @@ def init_from_platform(
 
 
 # Fetch and parse a bounded JSON response from an HTTPS (or localhost test) endpoint.
-def _fetch_json(url: str, timeout: int = DEFAULT_TIMEOUT, max_bytes: int = MAX_FEED_BYTES) -> dict:
+def _fetch_json(
+    url: str,
+    timeout: int = DEFAULT_TIMEOUT,
+    max_bytes: int = MAX_FEED_BYTES,
+    headers: dict[str, str] | None = None,
+) -> dict:
     """Fetch and parse a bounded JSON payload from an approved feed URL.
 
     Args:
@@ -478,7 +650,7 @@ def _fetch_json(url: str, timeout: int = DEFAULT_TIMEOUT, max_bytes: int = MAX_F
         raise ValueError(f"unsupported feed URL scheme: {parsed.scheme}")
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "forensic-code-auditor/1.0 (+https://github.com/bcgov/forensic-code-auditor)"},
+        headers={"User-Agent": "forensic-code-auditor/1.0 (+https://github.com/bcgov/forensic-code-auditor)", **(headers or {})},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read(max_bytes + 1)
@@ -522,6 +694,53 @@ def _extract_nvd_summary(cve: dict) -> str:
     return ""
 
 
+# Collect affected versions and ranges from an NVD CVE's CPE configurations for one product.
+def _extract_nvd_affected(cve: dict, aliases: list[str]) -> tuple[list[str], list[dict]]:
+    """Read vulnerable CPE matches whose vendor/product match any alias.
+
+    Args:
+        cve (dict): NVD CVE dictionary.
+        aliases (list[str]): Product alias strings for the component.
+
+    Returns:
+        tuple[list[str], list[dict]]: Exact affected versions and ``{start,end,...}`` range dicts.
+    """
+    versions: list[str] = []
+    ranges: list[dict] = []
+    token_sets = [[t.lower() for t in alias.split() if len(t) > 2] for alias in aliases]
+    for config in cve.get("configurations") or []:
+        for node in (config.get("nodes") or []) if isinstance(config, dict) else []:
+            for match in (node.get("cpeMatch") or []) if isinstance(node, dict) else []:
+                if not isinstance(match, dict) or not match.get("vulnerable"):
+                    continue
+                parts = str(match.get("criteria", "")).split(":")
+                if len(parts) < 6:
+                    continue
+                haystack = f"{parts[3]} {parts[4]}".replace("_", " ").lower()
+                if not any(tokens and all(tok in haystack for tok in tokens) for tokens in token_sets):
+                    continue
+                if parts[5] not in ("*", "-", ""):
+                    version_text = parts[5]
+                    update = re.fullmatch(r"update_?(\d+)", parts[6]) if len(parts) > 6 else None
+                    if update:
+                        version_text = f"{version_text}.{update.group(1)}"  # Java CPEs carry the update in the next field
+                    if version_text not in versions:
+                        versions.append(version_text)
+                    continue
+                start = match.get("versionStartIncluding") or match.get("versionStartExcluding")
+                end = match.get("versionEndIncluding") or match.get("versionEndExcluding")
+                if start or end:
+                    rng = {
+                        "start": start,
+                        "start_inclusive": bool(match.get("versionStartIncluding")),
+                        "end": end,
+                        "end_inclusive": bool(match.get("versionEndIncluding")),
+                    }
+                    if rng not in ranges:
+                        ranges.append(rng)
+    return versions, ranges
+
+
 # Convert validated NVD vulnerability items into candidate advisory dicts.
 def _nvd_items_to_records(items: list[dict], product: str, version: str | None) -> list[dict]:
     """Convert raw NVD vulnerability list items into candidate advisory records.
@@ -545,11 +764,13 @@ def _nvd_items_to_records(items: list[dict], product: str, version: str | None) 
         if not isinstance(cve_id, str) or not cve_id.strip():
             continue
         score, vector = _extract_nvd_cvss(cve)
+        affected, ranges = _extract_nvd_affected(cve, _product_aliases(product))
         records.append({
             "advisory_id": cve_id,
             "component": product,
             "queried_version": version or "",
-            "affected_versions": [],
+            "affected_versions": affected,
+            "affected_ranges": ranges,
             "cvss_score": score,
             "cvss_vector": vector,
             "sources": ["nvd_api_v2"],
@@ -565,6 +786,7 @@ def query_nvd(
     version: str | None,
     nvd_url: str = NVD_API_URL,
     timeout: int = DEFAULT_TIMEOUT,
+    cpe_hints: dict[str, str] | None = None,
 ) -> tuple[str, list[dict]]:
     """Query NVD API v2 with pagination and response validation across product aliases.
 
@@ -573,6 +795,8 @@ def query_nvd(
         version (str | None): Component version string (stored as queried_version).
         nvd_url (str): NVD API v2 base URL.
         timeout (int): HTTP timeout in seconds.
+        cpe_hints (dict[str, str] | None): Lower-case alias to ``cpe:2.3:a:vendor:product`` prefix,
+            merged over the built-in hints so any technology can add a product-level CPE query.
 
     Returns:
         tuple[str, list[dict]]: Outcome status (OK, PARTIAL, INVALID_RESPONSE, HTTP_*, NETWORK_ERROR) and records.
@@ -580,13 +804,23 @@ def query_nvd(
     results: list[dict] = []
     seen_ids: set[str] = set()
     partial = False
-    for alias in _product_aliases(product):
+    api_key = os.environ.get("NVD_API_KEY", "").strip()
+    headers = {"apiKey": api_key} if api_key else None
+    local = urllib.parse.urlparse(nvd_url).hostname in ("127.0.0.1", "localhost")
+    queries = [("keywordSearch", alias) for alias in _product_aliases(product)]
+    hints = {**NVD_CPE_HINTS, **{k.lower(): v for k, v in (cpe_hints or {}).items()}}
+    queries += [("virtualMatchString", hints[a.lower()]) for a in _product_aliases(product) if a.lower() in hints]
+    first_request = True
+    for param, value in queries:
         start_index = 0
         for _ in range(MAX_NVD_PAGES):
             sep = "&" if "?" in nvd_url else "?"
-            url = f"{nvd_url}{sep}keywordSearch={urllib.parse.quote(alias)}&startIndex={start_index}"
+            url = f"{nvd_url}{sep}{param}={urllib.parse.quote(value, safe='')}&startIndex={start_index}"
+            if not local and not first_request:
+                time.sleep(0.7 if api_key else 6.5)  # NVD public rate limit: 5 requests / 30 s without a key
+            first_request = False
             try:
-                payload = _fetch_json(url, timeout=timeout)
+                payload = _fetch_json(url, timeout=timeout, headers=headers)
             except urllib.error.HTTPError as exc:
                 return (f"PARTIAL_HTTP_{exc.code}" if results else f"HTTP_{exc.code}"), results
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError):
@@ -739,10 +973,12 @@ def enumerate_inventory(
     kev_url: str = CISA_KEV_URL,
     timeout: int = DEFAULT_TIMEOUT,
     sources_config: Path | None = None,
+    only: str | None = None,
 ) -> dict:
     """Run multi-source NVD + CISA KEV + custom source enumeration into WORKSPACE.
 
     Args:
+        only (str | None): Case-insensitive product substring; enumerate just that technology.
         inventory_path (Path): Path to WORKSPACE/platform-advisories.json.
         platform_path (Path | None): Optional WORKSPACE/platform.json to seed first.
         nvd_url (str): NVD API v2 endpoint URL.
@@ -758,11 +994,14 @@ def enumerate_inventory(
     custom_sources = _load_custom_sources(sources_config)
     inventory = load_inventory(inventory_path)
     kev_cache = None
+    cpe_hints = _load_config_section(sources_config, "cpe_hints")
     for comp in inventory["components"]:
         product = comp["product"]
+        if only and only.lower() not in product.lower():
+            continue
         version = comp.get("version")
         nvd_query = ", ".join(_product_aliases(product))
-        nvd_status, nvd_hits = query_nvd(product, version, nvd_url=nvd_url, timeout=timeout)
+        nvd_status, nvd_hits = query_nvd(product, version, nvd_url=nvd_url, timeout=timeout, cpe_hints=cpe_hints)
         for hit in nvd_hits:
             merge_advisory(inventory, hit, allow_adjudicate=False)
         record_source_query(comp, "nvd_api_v2", nvd_query, nvd_status, len(nvd_hits))
@@ -788,6 +1027,9 @@ def query_local_inventory(
     advisory_id: str | None = None,
     applicability: str | None = None,
     incomplete_only: bool = False,
+    severities: list[str] | None = None,
+    version: str | None = None,
+    verdict_prefix: str | None = None,
 ) -> dict:
     """Filter and sort the local workspace advisory inventory.
 
@@ -816,11 +1058,152 @@ def query_local_inventory(
         and (min_cvss is None or (a.get("cvss_score") or 0.0) >= min_cvss)
         and (not adv_target or a["advisory_id"].upper() == adv_target)
         and (not applicability or a.get("applicability") == applicability)
+        and (not severities or a.get("severity") in severities)
+        and (not version or str(a.get("queried_version") or "") == version)
+        and (not verdict_prefix or str(a.get("version_assessment", {}).get("verdict", "")).startswith(verdict_prefix))
     ]
     advisories.sort(
         key=lambda a: (-(a.get("cvss_score") if a.get("cvss_score") is not None else -1.0), a["advisory_id"]),
     )
     return {"components": components, "advisories": advisories}
+
+
+# Record an owner-stated system version, plus the dependent stack that hosts it.
+def declare_component(
+    inventory_path: Path,
+    product: str,
+    version: str,
+    *,
+    role: str,
+    source_copy: str,
+    depends_on: list[str] | None = None,
+    stack_versions: dict[str, str] | None = None,
+    sources_config: Path | None = None,
+    include_stack: bool = True,
+) -> dict:
+    """Declare a deployed or workbench component and its hosting stack for any technology.
+
+    A deployed system and a workbench copy are separate components even for the same product, so each
+    version is enumerated and reported on its own. Stack members default to version ``unknown`` (an
+    incomplete enumeration) until the owner supplies versions via ``stack_versions``.
+
+    Args:
+        inventory_path (Path): WORKSPACE/platform-advisories.json.
+        product (str): Component name, for example ``Oracle Forms`` or ``nginx``.
+        version (str): Version as stated by the source named in ``source_copy``.
+        role (str): ``deployed`` or ``workbench``.
+        source_copy (str): Evidence class from SOURCE_COPY_VALUES.
+        depends_on (list[str] | None): Extra component names this one needs or is hosted by.
+        stack_versions (dict[str, str] | None): Version per stack member name.
+        sources_config (Path | None): Optional config adding ``stack_dependencies`` and sources.
+        include_stack (bool): Add the known/configured hosting stack members.
+
+    Returns:
+        dict: Updated inventory.
+
+    Raises:
+        ValueError: For an unknown role or source_copy value.
+    """
+    if role not in ROLE_VALUES or source_copy not in SOURCE_COPY_VALUES:
+        raise ValueError(f"role must be one of {ROLE_VALUES} and source_copy one of {SOURCE_COPY_VALUES}")
+    custom_sources = _load_custom_sources(sources_config)
+    stacks = {**STACK_DEPENDENCIES, **{k.lower(): v for k, v in _load_config_section(sources_config, "stack_dependencies").items()}}
+    inventory = load_inventory(inventory_path)
+    members = list(depends_on or [])
+    if include_stack:
+        members += [m for m in stacks.get(product.lower(), []) if m not in members]
+    comp = _find_or_create_component(inventory, product, version, custom_sources)
+    comp.update({"role": role, "source_copy": source_copy, "depends_on": members})
+    for name in members:
+        member_version = (stack_versions or {}).get(name, "unknown")
+        member = _find_or_create_component(inventory, name, member_version, custom_sources)
+        member.update({"role": role, "source_copy": source_copy if member_version != "unknown" else "UNKNOWN"})
+        required_by = member.setdefault("required_by", [])
+        if product not in required_by:
+            required_by.append(product)
+        record_source_query(member, "declared_version", f"{name} {member_version}", "OK" if member_version != "unknown" else "VERSION_UNKNOWN", 0)
+    record_source_query(comp, "declared_version", f"{product} {version}", "OK", 0)
+    save_inventory(inventory_path, inventory)
+    return inventory
+
+
+# List problems that make an advisory inventory unfit for a holistic or per-technology conclusion.
+def verify_inventory(inventory: dict, *, only: str | None = None, declared_only: bool = False) -> list[str]:
+    """Check enumeration completeness and version-scoped adjudication across components.
+
+    Args:
+        inventory (dict): Loaded advisory inventory.
+        only (str | None): Restrict to products containing this text (single-technology scan).
+        declared_only (bool): Skip legacy components that carry no ``role``.
+
+    Returns:
+        list[str]: Human-readable errors; empty when the inventory is fit to report from.
+    """
+    errors: list[str] = []
+    comps = [
+        c for c in inventory.get("components", [])
+        if (not only or only.lower() in c["product"].lower()) and (not declared_only or c.get("role"))
+    ]
+    roles = {c.get("role") for c in comps if c.get("role")}
+    if "workbench" in roles and "deployed" not in roles:
+        errors.append("workbench version recorded but no deployed (production/owner-stated) version; enumerate the deployed version too")
+    names = {c["product"].lower() for c in inventory.get("components", [])}
+    for comp in comps:
+        label = f"{comp['product']} {comp.get('version', 'unknown')}"
+        if comp.get("enumeration_status") != "ENUMERATION_COMPLETE":
+            errors.append(f"{label}: enumeration incomplete ({comp.get('enumeration_note') or 'required sources not OK'})")
+        for dep in comp.get("depends_on", []):
+            if dep.lower() not in names:
+                errors.append(f"{label}: dependency {dep} was never declared or enumerated")
+    comp_keys = {(c["product"].lower(), c.get("version") or "unknown") for c in comps}
+    for adv in inventory.get("advisories", []):
+        if (adv["component"].lower(), adv.get("queried_version") or "unknown") not in comp_keys and (adv["component"].lower(), "unknown") not in comp_keys:
+            continue
+        label = f"{adv['advisory_id']} ({adv['component']} {adv.get('queried_version') or 'unknown'})"
+        if adv.get("severity") in ("CRITICAL", "HIGH") and not adv.get("version_assessment"):
+            errors.append(f"{label}: critical/high advisory has no version assessment")
+        if adv.get("applicability") == "NOT APPLICABLE" and not str(adv.get("not_applicable_evidence") or "").strip():
+            errors.append(f"{label}: NOT APPLICABLE needs evidence that the component is absent; a vendor version list is not evidence")
+    return errors
+
+
+# Roll every component and advisory into one holistic, per-technology table.
+def summarize_inventory(inventory: dict, *, only: str | None = None) -> list[dict]:
+    """Summarize advisories per component and verdict for a multi-technology assessment.
+
+    Args:
+        inventory (dict): Loaded advisory inventory.
+        only (str | None): Restrict to products containing this text.
+
+    Returns:
+        list[dict]: One row per component with severity counts, presumed-affected counts and status.
+    """
+    rows: list[dict] = []
+    for comp in inventory.get("components", []):
+        if only and only.lower() not in comp["product"].lower():
+            continue
+        advs = [
+            a for a in inventory.get("advisories", [])
+            if a["component"].lower() == comp["product"].lower()
+            and (a.get("queried_version") or "unknown") == (comp.get("version") or "unknown")
+        ]
+        crit_high = [a for a in advs if a.get("severity") in ("CRITICAL", "HIGH")]
+        rows.append({
+            "product": comp["product"],
+            "version": comp.get("version") or "unknown",
+            "role": comp.get("role") or "-",
+            "status": comp.get("enumeration_status"),
+            "advisories": len(advs),
+            "critical": sum(1 for a in advs if a.get("severity") == "CRITICAL"),
+            "high": sum(1 for a in advs if a.get("severity") == "HIGH"),
+            "critical_high_presumed_or_listed": sum(
+                1 for a in crit_high if a.get("version_assessment", {}).get("verdict") in PRESUMED_VERDICTS
+            ),
+            "critical_high_unresolved": sum(
+                1 for a in crit_high if a.get("version_assessment", {}).get("verdict") not in PRESUMED_VERDICTS
+            ),
+        })
+    return rows
 
 
 # Construct the CLI argument parser for init, enumerate, add, and query commands.
@@ -845,6 +1228,27 @@ def _build_parser() -> argparse.ArgumentParser:
     p_enum.add_argument("--nvd-url", default=NVD_API_URL)
     p_enum.add_argument("--kev-url", default=CISA_KEV_URL)
     p_enum.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+    p_enum.add_argument("--only", default=None, help="Enumerate only products containing this text (single-technology scan)")
+
+    p_decl = sub.add_parser("declare", help="Record an owner-stated deployed or workbench version and its hosting stack")
+    p_decl.add_argument("--inventory", type=Path, required=True)
+    p_decl.add_argument("--product", required=True)
+    p_decl.add_argument("--version", required=True)
+    p_decl.add_argument("--role", choices=ROLE_VALUES, required=True)
+    p_decl.add_argument("--source-copy", choices=SOURCE_COPY_VALUES, required=True)
+    p_decl.add_argument("--depends-on", action="append", default=[], help="Extra component this one needs or is hosted by")
+    p_decl.add_argument("--with", dest="with_versions", action="append", default=[], help="Stack member version as NAME=VERSION")
+    p_decl.add_argument("--sources-config", type=Path, default=None)
+    p_decl.add_argument("--no-stack", action="store_true", help="Do not add the known hosting stack for this product")
+
+    p_ver = sub.add_parser("verify", help="Fail when enumeration or version adjudication is incomplete")
+    p_ver.add_argument("--inventory", type=Path, required=True)
+    p_ver.add_argument("--only", default=None)
+
+    p_sum = sub.add_parser("summary", help="Holistic per-technology rollup across all components")
+    p_sum.add_argument("--inventory", type=Path, required=True)
+    p_sum.add_argument("--only", default=None)
+    p_sum.add_argument("--format", choices=("json", "table"), default="table")
 
     p_add = sub.add_parser("add", help="Add or merge an advisory found via vendor/OpenCVE/web search")
     p_add.add_argument("--inventory", type=Path, required=True)
@@ -860,6 +1264,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--applicability", choices=VALID_APPLICABILITY, default=None)
     p_add.add_argument("--source-complete", action="store_true", help="Mark full enumeration of this source OK (not just 1 CVE)")
     p_add.add_argument("--notes", default="")
+    p_add.add_argument("--not-applicable-evidence", default="", help="Required with --applicability 'NOT APPLICABLE': proof the component is absent")
 
     p_query = sub.add_parser("query", help="Query already-discovered advisories and enumeration gaps")
     p_query.add_argument("--inventory", type=Path, required=True)
@@ -868,6 +1273,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_query.add_argument("--advisory-id", default=None)
     p_query.add_argument("--applicability", choices=VALID_APPLICABILITY, default=None)
     p_query.add_argument("--incomplete-only", action="store_true")
+    p_query.add_argument("--severity", default=None, help="Comma list, for example CRITICAL,HIGH")
+    p_query.add_argument("--version", default=None, help="Only advisories enumerated for this exact version")
+    p_query.add_argument("--verdict", default=None, help="Verdict prefix, for example PRESUMED or LISTED")
     p_query.add_argument("--format", choices=("json", "table"), default="table")
     return parser
 
@@ -888,7 +1296,8 @@ def _print_query_table(result: dict) -> None:
     for adv in result["advisories"]:
         score = adv["cvss_score"] if adv["cvss_score"] is not None else "N/A"
         print(
-            f"  - {adv['advisory_id']} | CVSS {score} | {adv['component']} "
+            f"  - {adv['advisory_id']} | CVSS {score} | {adv['component']} {adv.get('queried_version', '')} "
+            f"| {adv.get('version_assessment', {}).get('verdict', 'NOT_ASSESSED')} "
             f"| {adv['applicability']} | sources={','.join(adv['sources'])}"
         )
 
@@ -916,10 +1325,41 @@ def main(argv: list[str] | None = None) -> int:
             kev_url=args.kev_url,
             timeout=args.timeout,
             sources_config=args.sources_config,
+            only=args.only,
         )
         print(f"Enumerated {len(data['components'])} components; total advisories: {len(data['advisories'])}.")
         return 0
+    if args.command == "declare":
+        pairs = dict(item.split("=", 1) for item in args.with_versions if "=" in item)
+        data = declare_component(
+            args.inventory, args.product, args.version, role=args.role, source_copy=args.source_copy,
+            depends_on=args.depends_on, stack_versions=pairs, sources_config=args.sources_config,
+            include_stack=not args.no_stack,
+        )
+        print(f"Declared {args.product} {args.version} ({args.role}); {len(data['components'])} components tracked.")
+        return 0
+    if args.command == "verify":
+        errors = verify_inventory(load_inventory(args.inventory), only=args.only)
+        for err in errors:
+            print(err)
+        print("ADVISORY INVENTORY COMPLETE" if not errors else f"ADVISORY INVENTORY INCOMPLETE ({len(errors)} issue(s))")
+        return 0 if not errors else 1
+    if args.command == "summary":
+        rows = summarize_inventory(load_inventory(args.inventory), only=args.only)
+        if args.format == "json":
+            print(json.dumps(rows, indent=2))
+        else:
+            for r in rows:
+                print(
+                    f"{r['product']} {r['version']} [{r['role']}] {r['status']}: advisories={r['advisories']} "
+                    f"critical={r['critical']} high={r['high']} presumed/listed C+H={r['critical_high_presumed_or_listed']} "
+                    f"unresolved C+H={r['critical_high_unresolved']}"
+                )
+        return 0
     if args.command == "add":
+        if args.applicability == "NOT APPLICABLE" and not args.not_applicable_evidence.strip():
+            print("NOT APPLICABLE requires --not-applicable-evidence proving the component is absent; a vendor version list is not proof.")
+            return 2
         inventory = load_inventory(args.inventory)
         comp = _find_or_create_component(inventory, args.component, args.component_version)
         entry, created = merge_advisory(
@@ -936,6 +1376,7 @@ def main(argv: list[str] | None = None) -> int:
                 "summary": args.summary,
                 "applicability": args.applicability,
                 "notes": args.notes,
+                "not_applicable_evidence": args.not_applicable_evidence,
             },
             allow_adjudicate=bool(args.applicability),
         )
@@ -948,6 +1389,8 @@ def main(argv: list[str] | None = None) -> int:
         result = query_local_inventory(
             args.inventory, component=args.component, min_cvss=args.min_cvss,
             advisory_id=args.advisory_id, applicability=args.applicability, incomplete_only=args.incomplete_only,
+            severities=[s.strip().upper() for s in args.severity.split(",")] if args.severity else None,
+            version=args.version, verdict_prefix=args.verdict,
         )
         print(json.dumps(result, indent=2)) if args.format == "json" else _print_query_table(result)
         return 0

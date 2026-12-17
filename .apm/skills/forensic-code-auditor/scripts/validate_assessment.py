@@ -198,6 +198,11 @@ def _validate_vuln_entry(
     advisory = entry.get("advisory_id", "<unidentified advisory>")
     advisory_ids.append(advisory)
     errors.extend(deployment_errors(entry, evidence_root))
+    verdict = str(entry.get("version_assessment") or "")
+    if entry.get("applicability") == "NOT APPLICABLE" and verdict.startswith(("LISTED_", "PRESUMED_")):
+        errors.append(f"{advisory}: NOT APPLICABLE contradicts version assessment {verdict}; a vendor version list cannot clear it")
+    if verdict.startswith("PRESUMED_") and entry.get("applicability") == "CONFIRMED PRESENT" and entry.get("source_copy") not in VULN_PRODUCTION_SOURCES:
+        errors.append(f"{advisory}: a presumed-affected release needs production or owner-statement version evidence to be CONFIRMED PRESENT")
     if entry.get("applicability") == "CONFIRMED PRESENT":
         if entry.get("source_copy") not in VULN_PRODUCTION_SOURCES:
             errors.append(f"{advisory}: CONFIRMED PRESENT requires production or owner-statement version evidence")

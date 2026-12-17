@@ -297,9 +297,17 @@ def render_known_vulnerability(entry: dict[str, Any]) -> str:
         "validation_approach", "remediation",
     )
     values = {f: escape(entry[f]) for f in fields}
+    verdict = entry.get("version_assessment")
+    if verdict:
+        version_line = f'{escape(entry.get("deployed_version", "version not stated"))}: {escape(verdict)}'
+        if entry.get("version_assessment_reason"):
+            version_line += f' ({escape(entry["version_assessment_reason"])})'
+    else:
+        version_line = "Not assessed: no version assessment recorded for this advisory."
     return template(
         "known-vulnerability-entry.html",
         badges=badges,
+        version_line=version_line,
         intro=intro,
         vendor_link=vendor_link,
         links=f'<p class="known-vuln-links"><strong>Related findings</strong> {links}</p>' if links else "",
