@@ -45,18 +45,22 @@ class AuditRecordsTests(unittest.TestCase):
             ws = Path(tmp)
             src = ws / "src"
             src.mkdir()
-            secret = "Sup3rS3cretValue"
-            (src / "app.properties").write_text(f"db.user=app\ndb.password={secret}\n", encoding="utf-8")
-            record = rec.scan_secrets(ws, src, "internal")
+            canary = "c4n4ry-value-0001"
+            (src / "app.properties").write_text(f"db.user=app\ndb.password={canary}\n", encoding="utf-8")
+            files_scanned, hit_count = rec.scan_secrets(ws, src, "internal")
+            self.assertEqual((files_scanned, hit_count), (1, 1))
+            record = json.loads((ws / "handling.json").read_text(encoding="utf-8"))
             self.assertEqual(record["exit_code"], 1)
             self.assertEqual(record["hits"][0]["path"], "app.properties")
             self.assertEqual(record["hits"][0]["line"], 2)
-            self.assertNotIn(secret, (ws / "handling.json").read_text(encoding="utf-8"))
+            self.assertNotIn(canary, (ws / "handling.json").read_text(encoding="utf-8"))
             self.assertTrue(any("UNREVIEWED" in e for e in rec.handling_errors(ws)))
             self.assertEqual(rec.main(["hit-set", "--workspace", str(ws), "--path", "app.properties", "--line", "2",
                                        "--disposition", "ROTATION_RECOMMENDED"]), 0)
             self.assertEqual(rec.handling_errors(ws), [])
-            self.assertEqual(rec.scan_secrets(ws, src, "internal")["hits"][0]["disposition"], "ROTATION_RECOMMENDED")
+            rec.scan_secrets(ws, src, "internal")
+            kept = json.loads((ws / "handling.json").read_text(encoding="utf-8"))["hits"][0]["disposition"]
+            self.assertEqual(kept, "ROTATION_RECOMMENDED")
 
     def test_not_run_review_blocks_verified_scope(self):
         with tempfile.TemporaryDirectory() as tmp:

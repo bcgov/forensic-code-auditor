@@ -139,7 +139,7 @@ def ledger_set(
 
 
 # Scan a source tree for secret-shaped text and record masked hits.
-def scan_secrets(workspace: Path, source_root: Path, classification: str) -> dict:
+def scan_secrets(workspace: Path, source_root: Path, classification: str) -> tuple[int, int]:
     """Search ``source_root`` for credential patterns and write ``handling.json`` with masked hits.
 
     The matched text is never stored: each hit keeps the path, line, class and a short hash.
@@ -150,7 +150,8 @@ def scan_secrets(workspace: Path, source_root: Path, classification: str) -> dic
         classification (str): Intake classification, recorded with the result.
 
     Returns:
-        dict: The handling record. Existing hit dispositions are preserved on a rescan.
+        tuple[int, int]: Files scanned and hit count. The masked hits live in ``handling.json``; existing
+        hit dispositions are preserved on a rescan. Counts only are returned so callers cannot log hit data.
     """
     if classification not in CLASSIFICATIONS:
         raise ValueError(f"classification must be one of {CLASSIFICATIONS}")
@@ -197,7 +198,7 @@ def scan_secrets(workspace: Path, source_root: Path, classification: str) -> dic
         "note": "Pattern scan only; run a dedicated secret scanner when one is installed and record its version.",
     }
     _save(workspace / HANDLING, record)
-    return record
+    return files, len(hits)
 
 
 # Record whether an independent review ran.
@@ -357,8 +358,8 @@ def main(argv: list[str] | None = None) -> int:
             ledger_set(args.workspace, args.unit, args.disposition, args.reason, evidence=args.evidence, refusal_text=args.refusal_text)
             print(f"{args.unit} -> {args.disposition}.")
         elif args.command == "scan-secrets":
-            record = scan_secrets(args.workspace, args.source_root, args.classification)
-            print(f"Scanned {record['files_scanned']} files; {len(record['hits'])} masked hit(s) recorded in {HANDLING}.")
+            files_scanned, hit_count = scan_secrets(args.workspace, args.source_root, args.classification)
+            print(f"Scanned {files_scanned} files; {hit_count} masked hit(s) recorded in {HANDLING}.")
         elif args.command == "hit-set":
             record = _load(args.workspace / HANDLING)
             if record is None:
