@@ -358,8 +358,8 @@ def main(argv: list[str] | None = None) -> int:
             ledger_set(args.workspace, args.unit, args.disposition, args.reason, evidence=args.evidence, refusal_text=args.refusal_text)
             print(f"{args.unit} -> {args.disposition}.")
         elif args.command == "scan-secrets":
-            files_scanned, hit_count = scan_secrets(args.workspace, args.source_root, args.classification)
-            print(f"Scanned {files_scanned} files; {hit_count} masked hit(s) recorded in {HANDLING}.")
+            scan_secrets(args.workspace, args.source_root, args.classification)
+            print(f"Scan finished. Masked results are in {HANDLING}; review each hit with hit-set, then run verify.")
         elif args.command == "hit-set":
             record = _load(args.workspace / HANDLING)
             if record is None:
