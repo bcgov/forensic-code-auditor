@@ -30,24 +30,46 @@
           "status": "OK",
           "candidate_count": 0
         }
-      ]
+      ],
+      "role": "workbench",
+      "source_copy": "LAB IMAGE",
+      "depends_on": []
     }
   ],
   "advisories": [
     {
       "advisory_id": "CVE-2026-83108",
       "component": "Oracle Forms",
-      "affected_versions": ["12.2.1.19.0", "14.1.2.0.0"],
+      "affected_versions": [
+        "12.2.1.19.0",
+        "14.1.2.0.0"
+      ],
       "cvss_score": 9.8,
       "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
       "severity": "CRITICAL",
-      "sources": ["nvd_api_v2"],
-      "urls": ["https://nvd.nist.gov/vuln/detail/CVE-2026-83108"],
+      "sources": [
+        "nvd_api_v2"
+      ],
+      "urls": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-83108"
+      ],
       "summary": "Authentication bypass in Oracle Forms Services, C/S, and Charmode.",
       "applicability": "POTENTIAL - VERSION UNVERIFIED",
       "first_seen_at": "2026-12-13T08:00:00Z",
       "last_seen_at": "2026-12-13T08:00:00Z",
-      "notes": ""
+      "notes": "",
+      "queried_version": "14.1.2.0.0",
+      "affected_ranges": [],
+      "not_applicable_evidence": "",
+      "version_assessment": {
+        "deployed_version": "14.1.2.0.0",
+        "verdict": "LISTED_AFFECTED",
+        "reason": "deployed version is listed as affected",
+        "listed_affected_versions": [
+          "12.2.1.19.0",
+          "14.1.2.0.0"
+        ]
+      }
     }
   ]
 }

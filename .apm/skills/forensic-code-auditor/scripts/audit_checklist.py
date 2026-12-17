@@ -13,7 +13,7 @@ Usage:
 
 Index:
     _utc_now, init_checklist, update_item, _verify_evidence_path,
-    _entry_errors, verify_checklist, _build_parser, main
+    _entry_errors, _advisory_inventory_errors, verify_checklist, _build_parser, main
 """
 
 import argparse
@@ -151,6 +151,18 @@ def _entry_errors(section: str, item: str, entry: Any, workspace: Path | None) -
     return []
 
 
+# Fail delivery when a declared system's CVE enumeration or version adjudication is incomplete.
+def _advisory_inventory_errors(workspace: Path) -> list[str]:
+    """Run platform_advisories.verify_inventory over declared (role-bearing) components, if any."""
+    path = workspace / "platform-advisories.json"
+    if not path.exists():
+        return []
+    import platform_advisories
+
+    inventory = platform_advisories.load_inventory(path)
+    return [f"platform-advisories: {err}" for err in platform_advisories.verify_inventory(inventory, declared_only=True)]
+
+
 # Verify that all template sections/items exist, mandatory gates passed, and states are valid.
 def verify_checklist(checklist_path: Path, *, workspace: Path | None = None) -> list[str]:
     """Audit WORKSPACE/audit-checklist.json for completeness, mandatory gates, and evidence.
@@ -179,6 +191,11 @@ def verify_checklist(checklist_path: Path, *, workspace: Path | None = None) -> 
     if not isinstance(analyst, dict) or analyst.get("status") != "COMPLETED":
         errors.append("personas.forensic-systems-analyst: required adjudicator must be COMPLETED")
     errors.extend(review_workspace(data, workspace or checklist_path.parent))
+    errors.extend(_advisory_inventory_errors(workspace or checklist_path.parent))
+    if workspace is not None:  # delivery check: the ledger, secret scan and review records must exist
+        import audit_records
+
+        errors.extend(audit_records.verify_workspace(workspace))
     return errors
 
 

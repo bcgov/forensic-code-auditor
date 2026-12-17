@@ -7,13 +7,38 @@
     "commit": "<full sha>"
   },
   "mode": "incremental_revalidation",
-  "prior_workspaces": ["../security-audits/REPO-2026-10-28"],
+  "systems": [
+    {
+      "product": "Oracle Forms",
+      "version": "12.2.1.3.0",
+      "role": "deployed",
+      "source_copy": "OWNER STATEMENT",
+      "evidence": "owner email / opatch lsinventory, <date>"
+    },
+    {
+      "product": "Oracle Forms",
+      "version": "14.1.2.0.0",
+      "role": "workbench",
+      "source_copy": "LAB IMAGE",
+      "evidence": "podman image tag in ../oracle-forms-workbench"
+    }
+  ],
+  "scope_technologies": [
+    "all discovered"
+  ],
+  "prior_workspaces": [
+    "../security-audits/REPO-2026-10-28"
+  ],
   "results_location": "../security-audits/REPO-2026-12-13",
   "classification": {
     "value": "public",
     "evidence": "gh repo view OWNER/REPO --json visibility -> PUBLIC"
   },
-  "deliverables": ["report.json", "assessment.html", "maintainer-report.md"],
+  "deliverables": [
+    "report.json",
+    "assessment.html",
+    "maintainer-report.md"
+  ],
   "disposition": "keep_local_only",
   "model_verification": {
     "enabled": false,

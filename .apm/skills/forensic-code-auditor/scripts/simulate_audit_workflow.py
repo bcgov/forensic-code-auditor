@@ -318,6 +318,14 @@ def _run_w4_w5_closeout(ws: Path, checklist: Path, graph: dict[str, Any]) -> Non
 
     ac.update_item(checklist, "verification_gates", "exclusion_decisions_reviewed", "COMPLETED",
                    evidence="assessment.json", notes="Synthetic advisory remains version unverified.")
+    # Delivery records: coverage ledger, secret scan of the synthetic source, independent-review record.
+    import audit_records as rec
+
+    rec.ledger_init(ws, ["target/formsweb.cfg", "target/app.sql", "surface:platform_runtime"])
+    for unit in ("target/formsweb.cfg", "target/app.sql", "surface:platform_runtime"):
+        rec.ledger_set(ws, unit, "ANALYZED", "")
+    rec.scan_secrets(ws, ws / "target", "synthetic")
+    rec.set_review(ws, "not_run", "Deterministic simulation; no independent reviewer.")
     checklist_errors = ac.verify_checklist(checklist, workspace=ws)
     if checklist_errors:
         raise ValueError(f"Simulated checklist incomplete: {checklist_errors}")

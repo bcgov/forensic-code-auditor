@@ -12,6 +12,9 @@ decision, not the agent's.
 - [4. Model-assisted verification (optional GPU)](#4-model-assisted-verification-optional-gpu)
 - [5. Disposition: what happens to results](#5-disposition-what-happens-to-results)
 - [6. Deterministic checklist closeout and skill improvement](#6-deterministic-checklist-closeout-and-skill-improvement)
+- [7. Coverage ledger: declined, filtered and unreached work](#7-coverage-ledger-declined-filtered-and-unreached-work)
+- [8. Sensitive data and credential handling](#8-sensitive-data-and-credential-handling)
+- [9. Independent review record](#9-independent-review-record)
 
 ## 1. Intake interview (ask, do not assume)
 
@@ -20,9 +23,16 @@ Ask these questions in one short round (offer the default in brackets). Record t
 before running any tool. Do not start scanning, cloud inference or publishing until they are answered.
 
 1. **Target and snapshot**: repository/path and commit to audit. [current `HEAD`, recorded in `snapshot.json`]
+   **Systems and versions**: for every technology the audit covers (a codebase usually has several: application
+   runtime, web/app server, database, launcher, client runtime), ask the exact deployed version and patch level,
+   who states it and how (`PRODUCTION` export, `OWNER STATEMENT`, `LAB IMAGE`, `REPOSITORY FILE`), plus any
+   separate workbench/lab copy and its version. Record each as `role: deployed` or `role: workbench` in the
+   `systems` array of `intake.json`. A workbench version never stands in for the deployed one; if only the
+   workbench is known, the deployed version is an open owner question and enumeration stays incomplete. Also ask
+   whether the scope is every technology or a named subset. [all discovered technologies; deployed versions unknown]
 2. **Mode**: full audit, focused operation, incremental revalidation of a prior run, or challenge review.
    If a prior run exists for the same target, propose revalidation and name it. [revalidation when prior evidence exists]
-3. **Results location**: where the workspace lives. Store results outside both the target repo and the skill repo (or in a strictly git-ignored folder if required). [`../security-audits/<target>-<YYYY-MM-DD>/` (default recommended)]
+3. **Results location**: where the workspace lives. Store results outside both the target repo and the skill repo (or in a strictly git-ignored folder if required). One workspace per audit round holds every technology scanned in that round, so a holistic assessment and single-technology scans (for example a Forms version scan and a JNLP launcher scan) share one folder and one `platform-advisories.json`. [`../security-audits/<target>-<YYYY-MM-DD>/` (default recommended)]
 4. **Classification**: `public` / `synthetic` / `sanitized` / `internal` / `confidential`. Verify
    `public` from the source of truth (e.g. `gh repo view OWNER/REPO --json visibility`). This gates
    cloud model use (section 4). [`internal` when unknown]
@@ -45,8 +55,8 @@ WORKSPACE/                      # e.g. ../security-audits/oracle-forms-workbench
   source/                       # read-only copy of audited files (or a pinned checkout path)
   operations.json               # discovery / inventory
   platform.json                 # discovered runtime/middleware components
-  advisory-sources.json         # optional audit-specific sources (from advisory-sources.example.json)
-  platform-advisories.json      # multi-source CVE/advisory inventory (from platform-advisories.example.json)
+  advisory-sources.json         # optional audit-specific sources, cpe_hints, stack_dependencies (from advisory-sources.example.json)
+  platform-advisories.json      # per-component, per-version CVE inventory for every technology (platform_advisories.py declare/enumerate/verify/summary)
   logs/                         # every tool run: command, version, exit code, stdout/stderr
   runs/  repros/                # run_repro.py records and reviewed local reproductions
   model-verification/           # optional section 4 payloads, replies and local verdicts
@@ -147,5 +157,73 @@ workspace until the requester says otherwise.
 
 1. **Initialize at start:** Run `scripts/audit_checklist.py init --checklist WORKSPACE/audit-checklist.json --target <target>` alongside `intake.json`.
 2. **Update on every step:** Record each completed scan, specialist surface, persona, and gate with `scripts/audit_checklist.py update` (marking out-of-scope items `NOT_APPLICABLE` / `NOT_SELECTED` with a reason, never leaving them silently skipped).
+2a. **Ledger, handling and review:** run `scripts/audit_records.py verify --workspace WORKSPACE` (sections 7 to 9); `audit_checklist.py verify --workspace` runs it too.
 3. **Verify before delivery:** Run `scripts/audit_checklist.py verify --checklist WORKSPACE/audit-checklist.json` (must exit `0` — `CHECKLIST COMPLETE`).
 4. **Refactor missed steps into the skill:** If an agent misses a step, hits a blind spot (e.g., an unqueried advisory source, missing alias, or ambiguous gate), or triggers a `BLOCKED` item caused by a skill/tool gap, record the root cause in `WORKSPACE/audit-retrospective.md` and refactor the fix into the skill (`scripts/`, `references/`, `assets/templates/`, and `tests/`) before closing the improvement loop.
+
+## 7. Coverage ledger: declined, filtered and unreached work
+
+A report that lists only what the model chose to discuss hides what it did not. Keep
+`WORKSPACE/coverage-ledger.json` from Step 0 onward: one row per planned unit (file or section, surface,
+platform component, advisory source) with `unit`, `disposition`, `reason` and `evidence`.
+
+| Disposition | Meaning |
+|---|---|
+| `ANALYZED` | Read and adjudicated; a finding, a refutation with its defense, or a recorded clean result |
+| `DECLINED_BY_MODEL` | The model refused, truncated, softened or returned a safety-policy message for this unit |
+| `NOT_REACHED` | Planned, but context, budget or a tool failure stopped it |
+| `EXCLUDED` | Out of scope by an owner decision recorded in `intake.json` |
+| `BLOCKED_TOOL` | A scanner, feed or export was unavailable (HTTP 403, missing CLI, offline) |
+
+Rules:
+
+- Record a declined unit with the hash of the refusal text. Do not reword the request to get around a
+  refusal or filter. Route the unit to deterministic candidate detection (Semgrep and CodeQL inventory rules,
+  the platform inventory) and to a human reviewer, and tell the requester which units were declined.
+- Any `DECLINED_BY_MODEL`, `NOT_REACHED` or `BLOCKED_TOOL` row caps assurance at `PARTIAL` and prevents
+  `NO_FINDINGS_IN_VERIFIED_SCOPE`. The assessment methodology states the count per disposition. The fixed
+  AI-limits notice is not a substitute for these counts.
+- Before delivery every discovered unit has a disposition. A unit with no row is a gap in discovery.
+- Commands: `scripts/audit_records.py ledger-init --workspace WORKSPACE --unit PATH_OR_surface:NAME ...`, then
+  `ledger-set --unit U --disposition ANALYZED|DECLINED_BY_MODEL|NOT_REACHED|EXCLUDED|BLOCKED_TOOL --reason TEXT
+  [--refusal-text TEXT]`. A declined unit stores only the SHA-256 of the refusal. `verify` rejects PENDING rows,
+  missing reasons, and a report claiming `VERIFIED_SCOPE` or `NO_FINDINGS_IN_VERIFIED_SCOPE` while any unit was
+  declined, unreached or blocked. `audit_checklist.py verify --workspace` runs this check.
+
+## 8. Sensitive data and credential handling
+
+`classification` (intake question 4) decides what may leave the workspace. Run
+`scripts/audit_records.py scan-secrets --workspace WORKSPACE --source-root WORKSPACE/source --classification C`
+before staging source, building a model payload or rendering HTML. It writes `handling.json` with masked hits
+(path, line, class and a short hash, never the value). Give each hit a disposition with `hit-set --path P --line N
+--disposition FALSE_POSITIVE|MASKED_AND_REPORTED|ROTATION_RECOMMENDED`; `verify` fails on UNREVIEWED hits. The
+built-in scanner is pattern based; when a dedicated scanner is installed, run it too and record its version.
+Which classification may do what is decided by hand:
+
+| Classification | Source copy in workspace | Model payloads | Shared HTML |
+|---|---|---|---|
+| `public`, `synthetic` | Yes | Local or cloud | Yes |
+| `sanitized` | Yes, after the redaction record | Local or cloud | After review |
+| `internal` | Yes, access-restricted | Local only | Named recipients only |
+| `confidential` | Only with owner approval | None | Owner approval first |
+
+- Before staging `source/` and before building any model payload or HTML, run a secret and personal-data
+  pass with the installed tool (for example gitleaks, trufflehog or a Semgrep secrets ruleset) and record its
+  version and exit code. If none is installed, record that as a gap and search manually for key, token,
+  password and connection-string patterns.
+- Evidence cites `path:line` and the SHA-256, never the secret value. A snapshot that contains a credential
+  is marked `contains_secret: true`, stays in the workspace, and is excluded from model payloads and HTML.
+- On finding a live-looking credential: stop outward steps, tell the requester at once, recommend rotation,
+  and never test it by using it. Report it as a finding with the value masked.
+- Permission exports and row keys that name real people are pseudonymized in the HTML with a stable hash. The
+  mapping stays in the workspace. Do not copy production exports into a cloud model payload.
+
+## 9. Independent review record
+
+Every report states whether an independent review ran, as `independent_review` in `intake.json` and in the
+methodology: `performed` (who, what context, which findings) or `not_run`. A fresh-context subagent adjudicating
+its own audit's leads is a fresh-context check, not independent observation. With `not_run`, findings may stay
+`CONFIRMED` where their proof suffices, but assurance stays below `VERIFIED_SCOPE` and the assessment says
+so. Record it with `scripts/audit_records.py review-set --workspace WORKSPACE --status performed|not_run --reason TEXT
+[--reviewer ROLE]`. `verify` fails when `intake.json` has no record, and when the report claims `VERIFIED_SCOPE`
+while the status is `not_run`.

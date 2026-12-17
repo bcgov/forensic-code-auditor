@@ -24,6 +24,7 @@ verdicts, severity or policy. Classification comes from the audit; never edit th
 | `coverage.json`, `owner_questions.json`, `matrix.csv` | The auditor | Referenced from `artifacts` in the report |
 | Presentation JSON | Draft by the auditor, saved with `scripts/save_assessment_json.py` | Context, decisions, questions and plain-language risk summaries. Never classification |
 | `assessment.html` | `scripts/render_assessment.py` | Generated. Change inputs or templates, then re-render |
+| `coverage-ledger.json`, `handling.json`, `intake.json` review record | `scripts/audit_records.py` | Checked by `audit_records.py verify` and `audit_checklist.py verify --workspace` |
 
 Keep all of these in the consuming project, not in the skill.
 
@@ -76,6 +77,21 @@ usually, a line.
 - Several reports: `--additional-report` needs the same schema version, assurance and conclusion and unique
   finding IDs across files. If a second pass has different assurance, merge into one report first.
 - Counts in prose (README, summaries) are derived. Recompute them from the JSON after every change.
+
+## Known vulnerabilities from the advisory inventory
+
+Do not hand-copy CVEs. Generate the section from the per-version inventory so every presumed-affected release
+is shown:
+
+```sh
+run "$skill/scripts/advisories_to_presentation.py" --inventory WORKSPACE/platform-advisories.json \
+  --output WORKSPACE/known-vulnerabilities-section.json --min-severity HIGH
+```
+
+Merge its `entries` into the presentation draft's `known_vulnerabilities` section, then complete exposure and
+remediation text from owner answers. Entries carry `deployed_version`, `version_assessment` and
+`version_assessment_reason`; the renderer shows them and the validator rejects `NOT APPLICABLE` for a listed or
+presumed-affected verdict. Run `platform_advisories.py verify` first, and `audit_records.py verify` before delivery.
 
 ## Presentation JSON
 
