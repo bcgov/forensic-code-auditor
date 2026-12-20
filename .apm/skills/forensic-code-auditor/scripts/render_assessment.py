@@ -768,7 +768,12 @@ def _nav_label(section: dict[str, Any]) -> str:
 
 
 # Render tabbed navigation buttons, overview narrative, and secondary view panels.
-def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, Any]]) -> tuple[str, str, str, str]:
+def render_views(
+    presentation: dict[str, Any] | None,
+    findings: list[dict[str, Any]],
+    *,
+    report_evidence_html: str = "",
+) -> tuple[str, str, str, str]:
     """Render top primary view tabs, left-rail outline, overview narrative, and secondary panels.
 
     Args:
@@ -825,6 +830,11 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
             if not has_d3:
                 rail_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{lbl} <span class="nav-count">{cnt}</span></button>')
             extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
+    if report_evidence_html:
+        top_items.append('<button type="button" class="top-tab" role="tab" aria-selected="false" data-view="view-evidence">Evidence &amp; Coverage</button>')
+        if not has_d3:
+            rail_items.append('<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-evidence">Evidence &amp; Coverage</button>')
+        extra_panels.append(f'<div id="view-evidence" class="view-panel" role="tabpanel" hidden>{report_evidence_html}</div>')
     return "".join(top_items), "".join(rail_items), overview_narrative, "".join(extra_panels)
 
 
@@ -850,12 +860,242 @@ def render_d3_dashboard(presentation: dict[str, Any] | None) -> tuple[str, str]:
 
 
 # Render a complete self-contained offline HTML assessment page.
+# Collect normalized scanner observation rows from referenced JSON artifacts.
+def _collect_observations(report: dict[str, Any], evidence_root: Path | None) -> list[dict[str, str]]:
+    """Load Semgrep, Gitleaks, and Trivy observations from evidence_root without exposing secrets.
+
+    Args:
+        report (dict[str, Any]): Validated schema-v2 report dictionary.
+        evidence_root (Path | None): Directory containing referenced scanner JSON artifacts.
+
+    Returns:
+        list[dict[str, str]]: Normalized observation rows.
+    """
+    if evidence_root is None or not evidence_root.is_dir():
+        return []
+    rows: list[dict[str, str]] = []
+    seen_paths: set[Path] = set()
+    seen_rows: set[tuple[str, str, str]] = set()
+    candidates: list[tuple[str, Path]] = []
+    for tool in report.get("tools_executed") or []:
+        name = str(tool.get("tool", "")).lower()
+        rel = (tool.get("output_ref") or {}).get("path")
+        if rel:
+            candidates.append((name, (evidence_root / rel).resolve()))
+    full_sg = (evidence_root / "observations/semgrep.json").resolve()
+    if full_sg.is_file():
+        candidates.append(("semgrep", full_sg))
+    for name, path in candidates:
+        if path in seen_paths or not path.is_file() or not path.is_relative_to(evidence_root.resolve()):
+            continue
+        seen_paths.add(path)
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if "semgrep" in name and isinstance(data, dict):
+            for hit in data.get("results") or []:
+                rel_p = str(hit.get("path", "")).split("juice-shop/")[-1]
+                line = (hit.get("start") or {}).get("line", "")
+                extra = hit.get("extra") or {}
+                rows.append({
+                    "source": "semgrep",
+                    "severity": str(extra.get("severity", "INFO")).upper(),
+                    "rule": str(hit.get("check_id", "")).split(".")[-1],
+                    "location": f"{rel_p}:{line}" if line else rel_p,
+                    "detail": str(extra.get("message", "")).replace("\n", " ")[:220],
+                })
+        elif "gitleaks" in name and isinstance(data, list):
+            for hit in data:
+                f = str(hit.get("File", "")).split("juice-shop/")[-1]
+                line = hit.get("StartLine", "")
+                rows.append({
+                    "source": "gitleaks",
+                    "severity": "HIGH",
+                    "rule": str(hit.get("RuleID", "secret")),
+                    "location": f"{f}:{line}" if line else f,
+                    "detail": f"Redacted secret match ({hit.get('Description', 'potential secret')})"[:220],
+                })
+        elif "trivy" in name and isinstance(data, dict):
+            for res in data.get("Results") or []:
+                target = str(res.get("Target", ""))
+                for v in res.get("Vulnerabilities") or []:
+                    fixed = v.get("FixedVersion", "none")
+                    rows.append({
+                        "source": "trivy-vuln",
+                        "severity": str(v.get("Severity", "UNKNOWN")).upper(),
+                        "rule": str(v.get("VulnerabilityID", "")),
+                        "location": f"{target} ({v.get('PkgName', '')} {v.get('InstalledVersion', '')})",
+                        "detail": f"{v.get('Title') or v.get('PkgName', '')} — fixed: {fixed}"[:220],
+                    })
+                for m in res.get("Misconfigurations") or []:
+                    rows.append({
+                        "source": "trivy-misconfig",
+                        "severity": str(m.get("Severity", "UNKNOWN")).upper(),
+                        "rule": str(m.get("ID", "")),
+                        "location": target,
+                        "detail": str(m.get("Title", "")).replace("\n", " ")[:220],
+                    })
+    deduped: list[dict[str, str]] = []
+    for row in rows:
+        key = (row["source"], row["rule"], row["location"])
+        if key not in seen_rows:
+            seen_rows.add(key)
+            deduped.append(row)
+    return deduped
+
+
+# Render offline filterable Observations table with vanilla JS controls.
+def _render_observations_table(rows: list[dict[str, str]]) -> str:
+    """Render a filterable HTML table for scanner observations with source/severity/text filters.
+
+    Args:
+        rows (list[dict[str, str]]): Normalized observation rows.
+
+    Returns:
+        str: HTML markup for the filterable Observations table and inline filter script.
+    """
+    if not rows:
+        return ""
+    sources = sorted({r["source"] for r in rows})
+    severities = [s for s in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "WARNING", "ERROR", "UNKNOWN") if any(r["severity"] == s for r in rows)]
+    src_opts = "".join(f'<option value="{escape(s)}">{escape(s)}</option>' for s in sources)
+    sev_opts = "".join(f'<option value="{escape(s)}">{escape(s)}</option>' for s in severities)
+    body_rows = "".join(
+        f'<tr data-src="{escape(r["source"])}" data-sev="{escape(r["severity"])}">'
+        f'<td><code>{escape(r["source"])}</code></td>'
+        f'<td><span class="status-pill">{escape(r["severity"])}</span></td>'
+        f'<td><code>{escape(r["rule"])}</code></td>'
+        f'<td><code>{escape(r["location"])}</code></td>'
+        f'<td>{escape(r["detail"])}</td>'
+        "</tr>"
+        for r in rows
+    )
+    return (
+        "<h3>Scanner Observations (Filterable)</h3>"
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0">'
+        f'<label>Source <select id="obs-src"><option value="">All ({len(rows)})</option>{src_opts}</select></label>'
+        f'<label>Severity <select id="obs-sev"><option value="">All</option>{sev_opts}</select></label>'
+        '<label>Search <input id="obs-q" type="search" placeholder="Rule, file, package, text…" style="min-width:220px"></label>'
+        f'<span id="obs-count" style="font-weight:600">Showing {len(rows)} of {len(rows)}</span>'
+        "</div>"
+        '<div class="table-wrap"><table id="obs-table"><thead><tr>'
+        "<th>Source</th><th>Severity</th><th>Rule / ID</th><th>Location / Target</th><th>Detail</th>"
+        f"</tr></thead><tbody>{body_rows}</tbody></table></div>"
+        "<script>(function(){var s=document.getElementById('obs-src'),v=document.getElementById('obs-sev'),"
+        "q=document.getElementById('obs-q'),c=document.getElementById('obs-count'),"
+        "rows=[].slice.call(document.querySelectorAll('#obs-table tbody tr'));"
+        "function f(){var sv=s.value,vv=v.value,qv=(q.value||'').toLowerCase(),n=0;"
+        "rows.forEach(function(r){var ok=(!sv||r.dataset.src===sv)&&(!vv||r.dataset.sev===vv)&&"
+        "(!qv||r.textContent.toLowerCase().indexOf(qv)>=0);r.style.display=ok?'':'none';if(ok)n++;});"
+        "c.textContent='Showing '+n+' of '+rows.length;}[s,v].forEach(function(el){el.addEventListener('change',f);});"
+        "q.addEventListener('input',f);})();</script>"
+    )
+
+
+# Render report-level tools_executed, operations dossiers, and scope limitations.
+def render_report_evidence(report: dict[str, Any], *, evidence_root: Path | None = None) -> str:
+    """Render deterministic tables for tools, operations, discovery, and scope limits.
+
+    Args:
+        report (dict[str, Any]): Validated schema-v2 report dictionary.
+
+    Returns:
+        str: HTML section markup, or empty string when none of those fields are populated.
+    """
+    parts: list[str] = []
+    tools = report.get("tools_executed") or []
+    if tools:
+        rows = []
+        for tool in tools:
+            out_ref = tool.get("output_ref") or {}
+            out_path = escape(str(out_ref.get("path", "")))
+            out_sha = escape(str(out_ref.get("sha256", ""))[:12])
+            rows.append(
+                "<tr>"
+                f"<td><code>{escape(str(tool.get('tool', '')))}</code></td>"
+                f"<td>{escape(str(tool.get('version', '')))}</td>"
+                f"<td>{escape(str(tool.get('exit_code', '')))}</td>"
+                f"<td><code>{escape(str(tool.get('outcome', '')))}</code></td>"
+                f"<td><code>{out_path}</code> ({out_sha})</td>"
+                "</tr>"
+            )
+        parts.append(
+            '<details class="bc-accordion" open><summary><span>Tools Executed '
+            f'({len(tools)})</span></summary><div class="bc-accordion-body">'
+            '<div class="table-wrap"><table><thead><tr>'
+            "<th>Tool</th><th>Version</th><th>Exit Code</th><th>Outcome</th><th>Output Evidence</th>"
+            f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div></div></details>"
+        )
+    operations = report.get("operations") or []
+    if operations:
+        rows = []
+        for op in operations:
+            completion = op.get("completion") or {}
+            unresolved_items = [
+                f"{key}: {item.get('needed', 'unresolved')}"
+                for key, item in completion.items()
+                if isinstance(item, dict) and item.get("status") != "complete"
+            ]
+            rows.append(
+                "<tr>"
+                f"<td><code>{escape(str(op.get('id', '')))}</code></td>"
+                f"<td><code>{escape(str(op.get('class', '')))}</code></td>"
+                f"<td><code>{escape(str(op.get('status', '')))}</code></td>"
+                f"<td>{escape('; '.join(unresolved_items) if unresolved_items else 'All 9 complete')}</td>"
+                "</tr>"
+            )
+        parts.append(
+            '<details class="bc-accordion"><summary><span>Operations Coverage '
+            f'({len(operations)})</span></summary><div class="bc-accordion-body">'
+            '<div class="table-wrap"><table><thead><tr>'
+            "<th>Operation</th><th>Class</th><th>Status</th><th>Unresolved Dossier Items</th>"
+            f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div></div></details>"
+        )
+    scope_limits: list[str] = []
+    discovery = report.get("discovery") or {}
+    if discovery.get("path"):
+        scope_limits.append(
+            f"<li>Discovery manifest: <code>{escape(str(discovery['path']))}</code> "
+            f"(<code>{escape(str(discovery.get('sha256', ''))[:12])}</code>)</li>"
+        )
+    for cat in (report.get("scope") or {}).get("categories") or []:
+        for lim in cat.get("limitations") or []:
+            scope_limits.append(
+                f"<li><strong>{escape(str(cat.get('category', '')))}</strong> "
+                f"({escape(str(cat.get('status', '')))}): {escape(str(lim))}</li>"
+            )
+    if scope_limits:
+        parts.append(
+            '<details class="bc-accordion"><summary><span>Discovery &amp; Scope Limitations '
+            f'({len(scope_limits)})</span></summary><div class="bc-accordion-body">'
+            f"<ul>{''.join(scope_limits)}</ul></div></details>"
+        )
+    obs_rows = _collect_observations(report, evidence_root)
+    obs_html = _render_observations_table(obs_rows)
+    if obs_html:
+        obs_body = obs_html.replace("<h3>Scanner Observations (Filterable)</h3>", "", 1)
+        parts.append(
+            '<details class="bc-accordion"><summary><span>Scanner Observations '
+            f'({len(obs_rows)})</span></summary><div class="bc-accordion-body">'
+            f"{obs_body}</div></details>"
+        )
+    if not parts:
+        return ""
+    return (
+        '<section id="report-evidence" class="card-section">'
+        "<h2>Execution Evidence &amp; Coverage</h2>"
+        f"{''.join(parts)}</section>"
+    )
+
+
 def render(
     report: dict[str, Any],
     *,
     title: str = "Security assessment",
     design_assets: Path | None = None,
     presentation: dict[str, Any] | None = None,
+    evidence_root: Path | None = None,
 ) -> str:
     """Render an offline single-file HTML assessment from a schema-v2 report.
 
@@ -878,7 +1118,12 @@ def render(
         if consistency_errors:
             raise ValueError("; ".join(consistency_errors))
     summaries = risk_summary_map(presentation)
-    top_nav, nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
+    report_evidence_html = render_report_evidence(report, evidence_root=evidence_root)
+    top_nav, nav, overview_narrative, narrative_panels = render_views(
+        presentation,
+        report["findings"],
+        report_evidence_html=report_evidence_html,
+    )
     counts = Counter(finding["evidence_status"] for finding in report["findings"])
     count_data = json.dumps(
         {"total": len(report["findings"]), **{status: counts[status] for status in (*ACTIVE, "REFUTED")}},
@@ -998,7 +1243,13 @@ def main() -> None:
             presentation = json.loads(args.presentation.read_text(encoding="utf-8"))
             validate_presentation(presentation)
         report = combine_reports([json.loads(path.read_text(encoding="utf-8")) for path in reports])
-        page = render(report, title=args.title, design_assets=args.design_assets, presentation=presentation)
+        page = render(
+            report,
+            title=args.title,
+            design_assets=args.design_assets,
+            presentation=presentation,
+            evidence_root=args.report.parent,
+        )
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     args.output.write_bytes(page.encode("utf-8"))

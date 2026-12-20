@@ -24,6 +24,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import sys
 from typing import Any
 
 from exclusion_review import deployment_errors
@@ -500,6 +501,12 @@ def main() -> None:
         parser.error(str(error))
     for error in errors:
         print(error)
+    if presentation is not None and "remediation_assessment" not in presentation:
+        print(
+            "WARNING: presentation omits remediation_assessment; render_assessment.py will fall back "
+            "to the non-D3 layout instead of the Executive remediation summary.",
+            file=sys.stderr,
+        )
     print("INVALID" if errors else "VALID: report, presentation and rendered counts are consistent")
     raise SystemExit(bool(errors))
 
