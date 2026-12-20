@@ -64,16 +64,16 @@
       "resume_rule": "Re-run after any workflow, pre-commit, policy, or exception edit."
     },
     "S5_EXECUTE_SCANNERS": {
-      "title": "Execute required local scanners and rule tests",
+      "title": "Install and run Layer 1 pre-commit hooks and local scanners before CI",
       "mandatory": true,
       "requires": ["S4_VALIDATE_CONFIG"],
-      "actor": "semgrep-trivy-gitleaks-scanners",
+      "actor": "pre-commit-and-local-scanners",
       "inputs": ["evidence/pipeline-validation.json"],
       "outputs": ["evidence/scanner-output.json"],
-      "acceptance_criteria": "Required scanners executed with tool version, DB date, exit code, and non-zero target coverage.",
+      "acceptance_criteria": "Layer 1 shift-left pre-commit hooks installed and executed (pre-commit run --all-files) alongside required local scanners with tool version, DB date, exit code, and non-zero target coverage before pushing to Layer 2 GitHub Actions.",
       "evidence_required": ["evidence/scanner-output.json"],
-      "failure_handling": "Record crash or missing binary explicitly; never mark PASS without execution.",
-      "resume_rule": "Re-run scanners if repository or rules changed."
+      "failure_handling": "Record hook or scanner failure or missing binary explicitly; never mark PASS or push to CI without local execution evidence.",
+      "resume_rule": "Re-run pre-commit hooks and scanners whenever repository, workflows, or rules change."
     },
     "S6_EVALUATE_GATES": {
       "title": "Evaluate central deterministic policy gate",
