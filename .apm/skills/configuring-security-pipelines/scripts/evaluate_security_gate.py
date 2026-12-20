@@ -156,6 +156,7 @@ def _extract_pip_audit(data: Any) -> Tuple[List[Dict[str, Any]], int]:
             findings.append({
                 "tool": "pip-audit", "kind": "vulnerability",
                 "id": str(vuln.get("id", "UNKNOWN")),
+                "aliases": [str(a) for a in (vuln.get("aliases") or [])],
                 "severity": "HIGH",
                 "package": pkg,
                 "fixed_version": ",".join(str(x) for x in fixes),
@@ -206,8 +207,9 @@ def match_active_exception(
 ) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Return (matching_exception_or_None, expired_or_invalid_reasons)."""
     notes: List[str] = []
+    finding_ids = {finding["id"], *(finding.get("aliases") or [])}
     for exc in exceptions:
-        if not isinstance(exc, dict) or str(exc.get("id", "")).strip() != finding["id"]:
+        if not isinstance(exc, dict) or str(exc.get("id", "")).strip() not in finding_ids:
             continue
         if any(not str(exc.get(k, "")).strip() for k in REQUIRED_EXCEPTION_KEYS):
             notes.append(f"Exception '{finding['id']}' ignored: incomplete metadata.")
