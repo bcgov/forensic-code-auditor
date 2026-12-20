@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/forensic-code-auditor/remediation-policy-v2.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_metadata",
+    "summary",
+    "populations",
+    "decisions",
+    "components",
+    "historical_research"
+  ],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "policy_metadata": {
+      "type": "object",
+      "required": [
+        "priority_rank",
+        "urgency_colors",
+        "urgency_labels",
+        "severity_bands",
+        "deployment_buckets",
+        "matrix_cells"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_evaluated",
+        "total_active",
+        "emergency_action_required",
+        "critical_remediation_required",
+        "expedited_remediation_required",
+        "scheduled_remediation_required",
+        "routine_investigation_required",
+        "awaiting_host_verification",
+        "no_vendor_patch_available",
+        "known_exploited_vulnerabilities",
+        "unsupported_component_findings",
+        "unscored_findings",
+        "verified_remediated",
+        "verified_not_applicable",
+        "verified_mitigated",
+        "applicability_not_established",
+        "accepted_residual_risk",
+        "overlap_note"
+      ]
+    },
+    "populations": {
+      "type": "object",
+      "required": [
+        "raw_discovery_candidates",
+        "validated_product_matches",
+        "version_applicable",
+        "credibly_inferred",
+        "deployment_confirmed",
+        "verified_closed",
+        "deduplication_note"
+      ]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "asset_id",
+          "product",
+          "component",
+          "affected_versions",
+          "summary",
+          "cvss_score",
+          "cvss_version",
+          "cvss_vector",
+          "technical_severity",
+          "vulnerability_evidence",
+          "exploit_maturity",
+          "known_exploitation",
+          "product_applicability",
+          "component_applicability",
+          "applicability_basis",
+          "applicability_rationale",
+          "installed_patch_verification",
+          "vendor_patch_availability",
+          "patch_status",
+          "attack_surface",
+          "business_criticality",
+          "compensating_controls",
+          "lifecycle_status",
+          "audit_assurance",
+          "deployment_bucket",
+          "remediation_priority",
+          "remediation_action_label",
+          "remediation_actions",
+          "decision_rationale",
+          "triggered_policy_rules",
+          "evidence_references"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "asset_id": { "type": ["string", "null"] },
+          "product": { "type": "string" },
+          "component": { "type": "string" },
+          "affected_versions": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" },
+          "cvss_score": { "type": ["number", "null"], "minimum": 0.0, "maximum": 10.0 },
+          "cvss_version": { "enum": ["3.1", "3.0", "4.0", "2.0", "UNAVAILABLE"] },
+          "cvss_vector": { "type": ["string", "null"] },
+          "technical_severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNSCORED"] },
+          "vulnerability_evidence": { "enum": ["CONFIRMED", "DISPUTED", "CANDIDATE"] },
+          "exploit_maturity": {
+            "enum": ["ACTIVE_EXPLOITATION", "DEMONSTRATED_POC", "UNVERIFIED_CLAIM", "THEORETICAL", "UNKNOWN"]
+          },
+          "known_exploitation": { "enum": ["CONFIRMED_IN_WILD", "CISA_KEV", "NONE_KNOWN", "UNKNOWN"] },
+          "product_applicability": {
+            "enum": ["CONFIRMED_AFFECTED", "CREDIBLE_APPLICABILITY", "NOT_ESTABLISHED", "VERIFIED_NOT_APPLICABLE"]
+          },
+          "component_applicability": {
+            "enum": ["CONFIRMED_INSTALLED", "CREDIBLE_APPLICABILITY", "NOT_ESTABLISHED", "VERIFIED_ABSENT"]
+          },
+          "applicability_basis": {
+            "enum": [
+              "VENDOR_CONFIRMED_VERSION",
+              "DOCUMENTED_VERSION_RANGE",
+              "CREDIBLE_INHERITED_HYPOTHESIS",
+              "INSUFFICIENT_EVIDENCE"
+            ]
+          },
+          "applicability_rationale": { "type": "string" },
+          "installed_patch_verification": {
+            "enum": ["VERIFIED_PATCHED", "CONFIRMED_UNPATCHED", "UNKNOWN"]
+          },
+          "vendor_patch_availability": {
+            "enum": ["PATCH_AVAILABLE", "NO_PATCH_AVAILABLE", "UNKNOWN"]
+          },
+          "patch_status": {
+            "enum": ["VERIFIED_PATCHED", "CONFIRMED_UNPATCHED", "UNKNOWN"]
+          },
+          "attack_surface": {
+            "enum": ["INTERNET_FACING", "INTERNAL_LATERAL", "RESTRICTED_INTERNAL", "LOCAL_ONLY", "UNKNOWN"]
+          },
+          "business_criticality": { "enum": ["CRITICAL_GOV", "HIGH", "MODERATE", "LOW", "UNKNOWN"] },
+          "compensating_controls": { "enum": ["VERIFIED_EFFECTIVE", "PARTIAL", "NONE_VERIFIED"] },
+          "lifecycle_status": { "enum": ["SUPPORTED", "EXTENDED_ONLY", "UNSUPPORTED_EOS", "UNKNOWN"] },
+          "audit_assurance": { "enum": ["VERIFIED_SCOPE", "PARTIAL", "INSUFFICIENT_EVIDENCE", "NOT_ASSESSED"] },
+          "deployment_bucket": {
+            "enum": [
+              "VERIFICATION_PENDING",
+              "LIKELY_AFFECTED",
+              "CONFIRMED_AFFECTED",
+              "VERIFIED_REMEDIATED",
+              "VERIFIED_NOT_APPLICABLE",
+              "VERIFIED_MITIGATED",
+              "APPLICABILITY_NOT_ESTABLISHED",
+              "ACCEPTED_RESIDUAL_RISK"
+            ]
+          },
+          "remediation_priority": {
+            "enum": [
+              "EMERGENCY_ACTION",
+              "CRITICAL_REMEDIATION",
+              "EXPEDITED_REMEDIATION",
+              "SCHEDULED_REMEDIATION",
+              "ROUTINE_INVESTIGATION",
+              "VERIFIED_REMEDIATED",
+              "VERIFIED_NOT_APPLICABLE",
+              "VERIFIED_MITIGATED",
+              "APPLICABILITY_NOT_ESTABLISHED",
+              "ACCEPTED_RESIDUAL_RISK"
+            ]
+          },
+          "remediation_action_label": { "type": "string", "minLength": 1 },
+          "remediation_actions": { "type": "array", "items": { "type": "string" } },
+          "decision_rationale": { "type": "string", "minLength": 1 },
+          "triggered_policy_rules": { "type": "array", "items": { "type": "string" } },
+          "evidence_references": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "inventory_status",
+          "installation_evidenced",
+          "support_status",
+          "patch_eligibility",
+          "deployment_critical_count",
+          "deployment_high_count",
+          "verification_status",
+          "recommended_path"
+        ],
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "inventory_status": { "enum": ["VERIFIED_INSTALLED", "OWNER_STATED", "VERSION_UNKNOWN", "INSTALLATION_UNVERIFIED"] },
+          "installation_evidenced": { "type": "boolean" },
+          "support_status": { "type": "string" },
+          "patch_eligibility": { "type": "string" },
+          "deployment_critical_count": { "type": ["integer", "null"], "minimum": 0 },
+          "deployment_high_count": { "type": ["integer", "null"], "minimum": 0 },
+          "verification_status": { "type": "string" },
+          "recommended_path": { "type": "string" }
+        }
+      }
+    },
+    "historical_research": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "component",
+          "source",
+          "scope",
+          "raw_total",
+          "raw_critical",
+          "raw_high",
+          "deduplication_note"
+        ],
+        "properties": {
+          "component": { "type": "string" },
+          "source": { "type": "string" },
+          "scope": { "type": "string" },
+          "raw_total": { "type": "integer", "minimum": 0 },
+          "raw_critical": { "type": "integer", "minimum": 0 },
+          "raw_high": { "type": "integer", "minimum": 0 },
+          "deduplication_note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -399,6 +399,28 @@ def validate_rendered(
             errors.append("rendered known-vulnerability IDs/applicability differ from presentation data")
         if actual_vectors != expected_vectors:
             errors.append("rendered threat-vector IDs/statuses differ from presentation data")
+        if "remediation_assessment" in presentation:
+            rm_match = re.search(
+                r'<script type="application/json" id="remediation-assessment-data">(.*?)</script>',
+                text,
+                re.DOTALL,
+            )
+            if not rm_match:
+                errors.append("rendered HTML missing canonical remediation-assessment-data JSON block")
+            else:
+                rendered_rm = json.loads(rm_match.group(1))
+                if rendered_rm != presentation["remediation_assessment"]:
+                    errors.append("rendered remediation_assessment differs from canonical presentation decisions")
+                for comp in rendered_rm.get("components", []):
+                    if not comp.get("installation_evidenced") and (
+                        comp.get("deployment_critical_count") is not None
+                        or comp.get("deployment_high_count") is not None
+                    ):
+                        errors.append(
+                            f"component {comp.get('name')} has unverified installation/version but reports non-null deployment CVE counts"
+                        )
+    if re.search(r'<(?:script|link)\b[^>]*(?:src|href)=["\']https?://', text, re.IGNORECASE):
+        errors.append("rendered HTML contains external CDN/network script or stylesheet reference")
     return errors
 
 

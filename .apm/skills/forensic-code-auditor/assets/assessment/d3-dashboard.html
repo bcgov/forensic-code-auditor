@@ -1,0 +1,81 @@
+<script type="application/json" id="remediation-assessment-data">$remediation_json</script>
+<section class="card-section" aria-labelledby="exec-remediation-heading">
+<div class="bc-head-row">
+  <h2 id="exec-remediation-heading">Executive remediation summary</h2>
+  <div class="bc-accordion-controls">
+    <button type="button" id="bc-acc-expand" class="chip">Expand all sections</button>
+    <button type="button" id="bc-acc-collapse" class="chip">Collapse all sections</button>
+  </div>
+</div>
+<p class="section-lead">Derived deterministically from <code>scripts/remediation_policy.py</code> (single source of truth). Missing host verification keeps audit assurance <strong>PARTIAL</strong> without reducing published CVSS severity or postponing containment and remediation preparation.</p>
+<div id="d3-exec-summary" class="d3-exec-grid" role="region" aria-label="Executive remediation summary metrics"></div>
+<p id="d3-overlap-note" class="d3-note"></p>
+<div id="d3-populations" class="d3-separate-strip" role="region" aria-label="Vulnerability populations"></div>
+</section>
+
+<details id="acc-matrix" class="bc-accordion" open>
+  <summary><span>A. Remediation priority matrix (Technical Severity × Deployment Applicability)</span></summary>
+  <div class="bc-accordion-body">
+    <div class="filters d3-filters" role="region" aria-label="Dashboard filters">
+      <label>Min CVSS
+        <select id="d3-f-cvss"><option value="">All</option><option value="9">9.0+ (Critical)</option><option value="7">7.0+ (High+)</option><option value="4">4.0+ (Medium+)</option></select>
+      </label>
+      <label>Component
+        <select id="d3-f-comp"><option value="">All components</option></select>
+      </label>
+      <label>Remediation urgency
+        <select id="d3-f-prio"><option value="">All urgencies</option><option value="EMERGENCY_ACTION">Emergency action</option><option value="CRITICAL_REMEDIATION">Critical remediation</option><option value="EXPEDITED_REMEDIATION">Expedited remediation</option><option value="SCHEDULED_REMEDIATION">Scheduled remediation</option><option value="ROUTINE_INVESTIGATION">Routine investigation</option></select>
+      </label>
+      <label>Exploit maturity
+        <select id="d3-f-exp"><option value="">All</option><option value="ACTIVE_EXPLOITATION">Active exploitation</option><option value="DEMONSTRATED_POC">Demonstrated PoC</option><option value="UNVERIFIED_CLAIM">Unverified claim</option><option value="THEORETICAL">Theoretical</option><option value="UNKNOWN">Unknown</option></select>
+      </label>
+      <label>Installed patch check
+        <select id="d3-f-patch"><option value="">All</option><option value="CONFIRMED_UNPATCHED">Confirmed unpatched</option><option value="UNKNOWN">Host check pending</option><option value="VERIFIED_PATCHED">Verified patched</option></select>
+      </label>
+      <div class="filter-meta">
+        <p id="d3-filter-count" class="filter-count"></p>
+        <button type="button" id="d3-f-reset" class="chip">Reset dashboard filters</button>
+      </div>
+    </div>
+    <p class="section-lead">Cell color and action labels are exported directly from <code>scripts/remediation_policy.py</code> (including escalation overrides). Click any populated cell to filter and list all matching findings below.</p>
+    <div id="d3-priority-matrix" class="matrix-wrap"></div>
+    <div id="d3-cell-drilldown" class="d3-drilldown" hidden></div>
+    <div id="d3-separate-states" class="d3-separate-strip"></div>
+  </div>
+</details>
+
+<details id="acc-cvss" class="bc-accordion" open>
+  <summary><span>B. CVSS distribution &amp; deployment verification</span></summary>
+  <div class="bc-accordion-body">
+    <p class="section-lead">Linear published CVSS 0.0–10.0 on the vertical axis (no fabricated midpoints). Fill = derived remediation urgency; diamond = CISA KEV / active wild exploitation; gold ring = demonstrated PoC. Hover for full rationale and applicability basis; click to inspect.</p>
+    <div id="d3-cvss-scatter" class="matrix-wrap"></div>
+    <div id="d3-unscored-strip" class="d3-note"></div>
+  </div>
+</details>
+
+<details id="acc-components" class="bc-accordion" open>
+  <summary><span>E. Component inventory &amp; assessment coverage</span></summary>
+  <div class="bc-accordion-body">
+    <p class="section-lead">Reports deployment-specific exposure <strong>only</strong> where version and installation are evidenced. Components with unknown versions report deployment exposure as <strong>UNKNOWN</strong> (never raw historical product-wide CVE counts and never zero).</p>
+    <div id="d3-component-coverage" class="cov-grid" role="region" aria-label="Component security assessment coverage"></div>
+    <div id="d3-component-table" class="scroll"></div>
+  </div>
+</details>
+
+<details id="acc-flow" class="bc-accordion">
+  <summary><span>D. Vulnerability evidence &amp; deterministic decision flow</span></summary>
+  <div class="bc-accordion-body">
+    <p class="section-lead">Shows how <code>scripts/remediation_policy.py</code> derives remediation priority and executes verification, containment, and remediation preparation in parallel before typed evidence-based closure.</p>
+    <div id="d3-decision-flow" class="matrix-wrap"></div>
+  </div>
+</details>
+
+<details id="acc-historical" class="bc-accordion">
+  <summary><span>Historical product-wide CVE research context (not deployment exposure)</span></summary>
+  <div class="bc-accordion-body">
+    <p class="section-lead"><strong>Research context only:</strong> raw NVD product/keyword discovery counts across all historical versions. Umbrella families (such as Oracle Fusion Middleware) overlap with constituent products (WebLogic, Forms, OHS). Do not treat these counts as confirmed deployment exposure.</p>
+    <div id="d3-historical-research" class="scroll"></div>
+  </div>
+</details>
+
+<div id="d3-tooltip" class="d3-tooltip" role="status" aria-live="polite" hidden></div>

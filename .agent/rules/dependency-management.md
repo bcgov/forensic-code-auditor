@@ -49,6 +49,12 @@ Scanners that check dependencies, images and platform components for known vulne
 
 Method: the `forensic-code-auditor` skill, `references/known-vulnerability-scanning.md`.
 
+## 📊 Visualization & Charting Policy (Offline HTML)
+
+19. **Zero external CDN scripts in generated reports** — `assessment.html` outputs may contain `confidential` or `internal` findings and MUST remain 100% self-contained and offline-safe. Never reference CDN URLs such as `https://d3js.org/...`.
+20. **Vendored pinned D3.js v7.9.0** — interactive assessment visualizations (`assets/assessment/dashboard-d3.js`) use the locally vendored `assets/vendor/d3/d3.v7.9.0.min.js` (ISC license in `assets/vendor/d3/LICENSE`, SHA-256 `f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539` recorded in `tools.lock`), embedded inline into the rendered HTML at build time with zero network requests.
+21. **Deterministic policy separation** — D3.js visualizations MUST strictly render pre-computed decisions from the canonical assessment JSON (`scripts/remediation_policy.py`); never recalculate or reinterpret remediation priority inside JavaScript. Verify zero external URLs in `tests/test_render_assessment.py`.
+
 ## Invariants & Forbidden Actions
 
 - NEVER add unpinned or untracked dependencies.
