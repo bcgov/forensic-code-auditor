@@ -1,0 +1,5 @@
+# Code owners for security-sensitive workflows, policies, skills, and agents
+/.github/workflows/ @richfrem
+/security/ @richfrem
+/.apm/agents/ @richfrem
+/.apm/skills/ @richfrem

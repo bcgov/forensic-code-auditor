@@ -27,14 +27,26 @@
       "failure_handling": "Abort if target repository is unreadable.",
       "resume_rule": "Reuse receipt if target commit unchanged; re-run if repository changed."
     },
+    "S1B_GOVERNANCE_REVIEW": {
+      "title": "Audit GitHub branch/tag governance and propose concrete recommendations",
+      "mandatory": true,
+      "requires": ["S1_INVENTORY"],
+      "actor": "operator-and-agent",
+      "inputs": ["intake.json", "evidence/inventory.json"],
+      "outputs": ["evidence/governance-review.json"],
+      "acceptance_criteria": "Live GitHub branch/tag Rulesets, Dependabot security updates, CODEOWNERS, signed commits, review rules, and required checks audited against references/github-repository-governance.md (or recorded as OFFLINE_UNVERIFIED) with concrete recommended changes presented to the owner.",
+      "evidence_required": ["evidence/governance-review.json"],
+      "failure_handling": "Present concrete governance gaps and recommendations to the owner before freezing the execution plan; never silently skip governance review.",
+      "resume_rule": "Re-run whenever remote GitHub settings or branch topology change."
+    },
     "S2_PLAN_APPROVAL": {
       "title": "Freeze execution plan and confirm approval",
       "mandatory": true,
-      "requires": ["S1_INVENTORY"],
+      "requires": ["S1_INVENTORY", "S1B_GOVERNANCE_REVIEW"],
       "actor": "human-owner",
-      "inputs": ["intake.json", "evidence/inventory.json"],
+      "inputs": ["intake.json", "evidence/inventory.json", "evidence/governance-review.json"],
       "outputs": ["execution-plan.json"],
-      "acceptance_criteria": "Owner approved the exact execution-plan.json digest and modification boundaries.",
+      "acceptance_criteria": "Owner approved the exact execution-plan.json digest, governance recommendations disposition, and modification boundaries.",
       "evidence_required": ["execution-plan.json"],
       "failure_handling": "Do not modify target files if owner refuses authorization.",
       "resume_rule": "Any material change to intake or plan invalidates S2_PLAN_APPROVAL and downstream receipts."
@@ -63,14 +75,26 @@
       "failure_handling": "Remediate validation findings before running scanners.",
       "resume_rule": "Re-run after any workflow, pre-commit, policy, or exception edit."
     },
-    "S5_EXECUTE_SCANNERS": {
-      "title": "Install and run Layer 1 pre-commit hooks and local scanners before CI",
+    "S4B_INSTALL_HOOKS": {
+      "title": "Install and verify Layer 1 local pre-commit hooks before CI",
       "mandatory": true,
       "requires": ["S4_VALIDATE_CONFIG"],
-      "actor": "pre-commit-and-local-scanners",
+      "actor": "pre-commit",
       "inputs": ["evidence/pipeline-validation.json"],
+      "outputs": ["evidence/pre-commit-receipt.json"],
+      "acceptance_criteria": "Layer 1 shift-left hooks installed (pre-commit install -> .git/hooks/pre-commit) and verified (pre-commit run --all-files) before committing or pushing to Layer 2 GitHub Actions.",
+      "evidence_required": ["evidence/pre-commit-receipt.json"],
+      "failure_handling": "Guide owner to install pre-commit and missing local tools, then re-run; never push to CI claiming Layer 1 hooks are active if hook_installed is false.",
+      "resume_rule": "Re-run pre-commit run --all-files after any hook, workflow, or rule change."
+    },
+    "S5_EXECUTE_SCANNERS": {
+      "title": "Execute required local scanners and rule tests",
+      "mandatory": true,
+      "requires": ["S4B_INSTALL_HOOKS"],
+      "actor": "pre-commit-and-local-scanners",
+      "inputs": ["evidence/pre-commit-receipt.json"],
       "outputs": ["evidence/scanner-output.json"],
-      "acceptance_criteria": "Layer 1 shift-left pre-commit hooks installed and executed (pre-commit run --all-files) alongside required local scanners with tool version, DB date, exit code, and non-zero target coverage before pushing to Layer 2 GitHub Actions.",
+      "acceptance_criteria": "Required local scanners and rule tests executed after Layer 1 pre-commit verification with tool version, DB date, exit code, and non-zero target coverage before pushing to Layer 2 GitHub Actions.",
       "evidence_required": ["evidence/scanner-output.json"],
       "failure_handling": "Record hook or scanner failure or missing binary explicitly; never mark PASS or push to CI without local execution evidence.",
       "resume_rule": "Re-run pre-commit hooks and scanners whenever repository, workflows, or rules change."

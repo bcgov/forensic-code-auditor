@@ -231,12 +231,20 @@ def _validate_receipt_semantics(
         if req_rel not in artifacts:
             errors.append(f"Step '{step_id}' missing required evidence artifact '{req_rel}'.")
 
-    if step_id in ("S4_VALIDATE_CONFIG", "S6_EVALUATE_GATES") and required:
+    if step_id in ("S1B_GOVERNANCE_REVIEW", "S4_VALIDATE_CONFIG", "S4B_INSTALL_HOOKS", "S6_EVALUATE_GATES") and required:
         primary = run_dir / required[0]
         if primary.is_file():
             try:
                 payload = json.loads(primary.read_text(encoding="utf-8"))
-                if isinstance(payload, dict) and payload.get("status") not in ("PASS", None):
+                if not isinstance(payload, dict):
+                    errors.append(f"Step '{step_id}' evidence must be a JSON object.")
+                elif step_id == "S1B_GOVERNANCE_REVIEW":
+                    if payload.get("status") not in ("AUDITED", "OFFLINE_UNVERIFIED") or not isinstance(payload.get("recommendations"), list):
+                        errors.append("S1B_GOVERNANCE_REVIEW requires status ('AUDITED'|'OFFLINE_UNVERIFIED') and a recommendations list.")
+                elif step_id == "S4B_INSTALL_HOOKS":
+                    if payload.get("status") != "PASS" or payload.get("hook_installed") is not True:
+                        errors.append("S4B_INSTALL_HOOKS requires status='PASS' and hook_installed=true.")
+                elif payload.get("status") not in ("PASS", None):
                     errors.append(f"Step '{step_id}' evidence reports status '{payload.get('status')}', not PASS.")
             except Exception as exc:
                 errors.append(f"Step '{step_id}' evidence is not valid JSON: {exc}")

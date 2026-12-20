@@ -6,8 +6,8 @@ flowchart TD
         Q3["Q3: Starting PR mode?<br/>Observe first (report-only) vs Enforce now"]
         Q4{"Containers or Cloud<br/>Deployments Detected?"}
         Q4_YES["Conditional Deployment Interview<br/>(Dockerfiles, registries, SBOM, Azure/OCP envs)"]
-        Q5["Q4: GitHub Branch Governance?<br/>(Keep unchanged for Phase 1 vs update Ruleset)"]
-        PLAN["Freeze execution-plan.json + SHA-256 pin<br/>Obtain explicit Owner Approval (S2_PLAN_APPROVAL)"]
+        Q5["S1B_GOVERNANCE_REVIEW<br/>Audit live GitHub Rulesets, Dependabot, CODEOWNERS & tags<br/>Present concrete recommended changes to owner"]
+        PLAN["S2_PLAN_APPROVAL<br/>Freeze execution-plan.json + SHA-256 pin<br/>Obtain explicit Owner Approval"]
 
         D0 --> Q1 --> Q2 --> Q3 --> Q4
         Q4 -- Yes --> Q4_YES --> Q5
@@ -18,11 +18,12 @@ flowchart TD
     subgraph P1["Phase 1 · Layer 1 Shift-Left (Local Hooks First, report-only)"]
         S3["S3_CONFIGURE<br/>Generate adaptive controls & locked requirements<br/>(preserve existing CI, skip redundant CodeQL)"]
         S4["S4_VALIDATE_CONFIG<br/>validate_security_pipeline.py + actionlint + zizmor"]
-        S5["S5_EXECUTE_SCANNERS<br/>Layer 1 FIRST: pre-commit install && pre-commit run --all-files<br/>+ semgrep --test, semgrep, trivy fs, gitleaks --redact"]
+        S4B["S4B_INSTALL_HOOKS<br/>Layer 1 FIRST: pre-commit install && pre-commit run --all-files<br/>(verify .git/hooks/pre-commit active before any push)"]
+        S5["S5_EXECUTE_SCANNERS<br/>semgrep --test, semgrep, trivy fs, gitleaks --redact"]
         S6["S6_EVALUATE_GATES<br/>Central policy gate (PASS/FAIL/NOT_RUN/INCOMPLETE_COVERAGE)"]
         S7["S7_CLOSEOUT<br/>Verify SHA-256 receipts & 6 conclusions -> completed.md"]
 
-        S3 --> S4 --> S5 --> S6 --> S7
+        S3 --> S4 --> S4B --> S5 --> S6 --> S7
     end
 
     subgraph P2["Phase 2 · Layer 2 Defense-in-Depth (GitHub Actions & Enforcement)"]

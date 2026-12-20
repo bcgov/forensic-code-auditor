@@ -106,6 +106,11 @@ class TestWorkflowRunner(unittest.TestCase):
             record_step(run_unapproved, "S0_INTAKE", "PASS", ["intake.json"])
             (run_unapproved / "evidence" / "inventory.json").write_text('{"ok": true}\n', encoding="utf-8")
             record_step(run_unapproved, "S1_INVENTORY", "PASS", ["evidence/inventory.json"])
+            (run_unapproved / "evidence" / "governance-review.json").write_text(
+                '{"status": "AUDITED", "recommendations": ["Enable strict_required_status_checks_policy"]}\n',
+                encoding="utf-8",
+            )
+            record_step(run_unapproved, "S1B_GOVERNANCE_REVIEW", "PASS", ["evidence/governance-review.json"])
             record_step(run_unapproved, "S2_PLAN_APPROVAL", "PASS", ["execution-plan.json"])
             with self.assertRaises(PermissionError):
                 generate_pipeline(other_repo, mode="report-only", run_dir=run_unapproved)
@@ -146,10 +151,17 @@ class TestWorkflowRunner(unittest.TestCase):
             with self.assertRaises(ValueError):
                 record_step(run_dir, "S3_CONFIGURE", "PASS", ["intake.json"])
 
-            # Complete S0 -> S1 -> S2
+            # Complete S0 -> S1 -> S1B -> S2 (skipping S1B_GOVERNANCE_REVIEW must block S2)
             record_step(run_dir, "S0_INTAKE", "PASS", ["intake.json"], command="intake")
             (run_dir / "evidence" / "inventory.json").write_text('{"ok": true}\n', encoding="utf-8")
             record_step(run_dir, "S1_INVENTORY", "PASS", ["evidence/inventory.json"], command="inventory")
+            with self.assertRaises(ValueError):
+                record_step(run_dir, "S2_PLAN_APPROVAL", "PASS", ["execution-plan.json"], command="skip-gov")
+            (run_dir / "evidence" / "governance-review.json").write_text(
+                '{"status": "AUDITED", "recommendations": ["Enable Dependabot security updates"]}\n',
+                encoding="utf-8",
+            )
+            record_step(run_dir, "S1B_GOVERNANCE_REVIEW", "PASS", ["evidence/governance-review.json"], command="gov-audit")
             record_step(run_dir, "S2_PLAN_APPROVAL", "PASS", ["execution-plan.json"], command="owner-approve")
 
             # Interrupted checkpoint verify must pass while full verify rejects premature completion
@@ -164,10 +176,26 @@ class TestWorkflowRunner(unittest.TestCase):
             generate_pipeline(target, mode="report-only", run_dir=run_dir)
             self.assertTrue((target / "security" / "policy.yaml").is_file())
 
-            # Complete remaining mandatory steps S3 -> S4 -> S5 -> S6
+            # Complete S3 -> S4; claiming S4B_INSTALL_HOOKS with hook_installed=false MUST be rejected
             for step_id, fname in [
                 ("S3_CONFIGURE", "evidence/generation-receipt.json"),
                 ("S4_VALIDATE_CONFIG", "evidence/pipeline-validation.json"),
+            ]:
+                (run_dir / fname).write_text('{"status": "PASS"}\n', encoding="utf-8")
+                record_step(run_dir, step_id, "PASS", [fname], command=step_id)
+
+            (run_dir / "evidence" / "pre-commit-receipt.json").write_text(
+                '{"status": "PASS", "hook_installed": false}\n', encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                record_step(run_dir, "S4B_INSTALL_HOOKS", "PASS", ["evidence/pre-commit-receipt.json"], command="fake-hook")
+            (run_dir / "evidence" / "pre-commit-receipt.json").write_text(
+                '{"status": "PASS", "hook_installed": true}\n', encoding="utf-8"
+            )
+            record_step(run_dir, "S4B_INSTALL_HOOKS", "PASS", ["evidence/pre-commit-receipt.json"], command="pre-commit install && pre-commit run --all-files")
+
+            # Complete remaining mandatory steps S5 -> S6
+            for step_id, fname in [
                 ("S5_EXECUTE_SCANNERS", "evidence/scanner-output.json"),
                 ("S6_EVALUATE_GATES", "evidence/gate-result.json"),
             ]:
