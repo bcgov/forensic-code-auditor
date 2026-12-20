@@ -295,9 +295,13 @@ def _validate_tools(tools: list[dict[str, Any]], discovery: dict[str, Any], erro
         discovery (dict[str, Any]): Discovery manifest dictionary.
         errors (list[str]): Error accumulator list.
     """
+    findings_exit_ok = {"gitleaks"}
     for tool in tools:
-        if tool["exit_code"] and tool["outcome"] != "failed":
-            errors.append("failed scanner cannot report hits/no hits")
+        tool_name = str(tool.get("tool", "")).lower()
+        exit_code = tool["exit_code"]
+        if exit_code and tool["outcome"] != "failed":
+            if not (exit_code == 1 and tool_name in findings_exit_ok and tool["outcome"] == "hits"):
+                errors.append("failed scanner cannot report hits/no hits")
         if tool.get("files_analyzed") == 0 and tool["outcome"] in ("hits", "no_hits"):
             errors.append("scanner with zero analyzed files cannot report hits/no hits")
         if "inputs_digest" in tool and discovery.get("source_digest") and tool["inputs_digest"] != discovery["source_digest"]:

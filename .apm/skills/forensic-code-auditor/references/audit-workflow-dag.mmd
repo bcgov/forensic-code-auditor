@@ -31,9 +31,9 @@ flowchart TD
     subgraph W5["W5 · Validation and closeout"]
         W5_VAL_REP["Validate report evidence<br/>validate_report.py --evidence-root WORKSPACE"]
         W5_EXEC["Review plain-language summary &amp; recommendations<br/>executive_summary_and_recommendations_reviewed"]
-        W5_PRES["Save and render assessment<br/>save_assessment_json.py + render_assessment.py<br/>→ assessment.html"]
+        W5_PRES["Score, save and render assessment<br/>remediation_policy.py + advisories_to_presentation.py<br/>save_assessment_json.py + render_assessment.py<br/>→ assessment.html (D3.js + Evidence &amp; Coverage)"]
         W5_VAL_ASSESS["Validate assessment<br/>validate_assessment.py"]
-        W5_CHK_VER["Verify checklist and delivery records<br/>audit_checklist.py verify --workspace WORKSPACE<br/>(runs audit_records.py verify)"]
+        W5_CHK_VER["Verify checklist, records and workflow gate<br/>audit_checklist.py verify --workspace WORKSPACE<br/>workflow_gate.py verify --run-dir WORKSPACE"]
         W5_RETRO["Run post-audit retrospective<br/>audit-output-protocol.md §6"]
         W5_VAL_REP --> W5_EXEC --> W5_PRES --> W5_VAL_ASSESS --> W5_CHK_VER --> W5_RETRO
     end

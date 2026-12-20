@@ -331,14 +331,18 @@ def _merge_semgrep_hits(
     Raises:
         ValueError: If a Semgrep hit points outside source_root.
     """
+    skipped_outside = 0
     for hit in (semgrep or {}).get("results", []):
         path = Path(hit["path"])
         path = path if path.is_absolute() else source_root / path
         if not path.resolve().is_relative_to(source_root) or not path.is_file():
-            raise ValueError("Semgrep location outside source snapshot")
+            skipped_outside += 1
+            continue
         label = hit.get("extra", {}).get("metadata", {}).get("category", "unknown")
         if label != "unknown":
             add_cat(label, str(path.relative_to(source_root)))
+    if skipped_outside:
+        limitations.append(f"Skipped {skipped_outside} Semgrep result(s) outside source snapshot")
     for error in (semgrep or {}).get("errors", []):
         limitations.append(f"Semgrep extraction error: {error.get('type', 'unknown')}")
 
