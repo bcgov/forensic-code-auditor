@@ -188,6 +188,11 @@ This comparison does not establish a measured detection improvement or imply Clo
 Cloudflare's MIT copyright and permission notice are preserved in [LICENSE](LICENSE) and the
 [notice shipped with the skill](.apm/skills/forensic-code-auditor/assets/cloudflare-security-audit-skill.LICENSE).
 
+The offline interactive assessment dashboard embeds [D3.js v7.9.0](https://d3js.org/) (a JavaScript
+library vendored locally rather than listed in Python `requirements*.txt` files; pinned by version
+and SHA-256 in [tools.lock](.apm/skills/forensic-code-auditor/tools.lock)). D3.js is licensed under
+the ISC License, preserved in [assets/vendor/d3/LICENSE](.apm/skills/forensic-code-auditor/assets/vendor/d3/LICENSE).
+
 ## License
 
-Licensed under the [MIT License](LICENSE). Copyright © 2026 Richard Fremmerlid.
+Licensed under the [MIT License](LICENSE).
