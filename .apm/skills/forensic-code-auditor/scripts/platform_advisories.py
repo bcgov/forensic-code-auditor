@@ -304,13 +304,13 @@ def assess_version(
             return (
                 "PRESUMED_AFFECTED_EARLIER_THAN_LISTED",
                 "same product line and earlier than every listed version; vendor lists evaluated releases only, "
-                "so the flaw is presumed present until shown to be introduced later",
+                "so never cleared by omission—grade applicability via remediation_policy.py (inferred/potential until feature lineage is verified)",
             )
         if dep <= max(same_line):
-            return "PRESUMED_AFFECTED_WITHIN_LISTED_SPAN", "between listed releases of the same product line and not itself evaluated"
+            return "PRESUMED_AFFECTED_WITHIN_LISTED_SPAN", "between listed releases of the same product line and not itself evaluated; grade applicability via remediation_policy.py"
         return "UNKNOWN_NEWER_THAN_LISTED", "newer than every listed release of its line; check applied patch level"
     if dep[:depth] < min(c[:depth] for c in candidates):
-        return "UNKNOWN_OLDER_PRODUCT_LINE", "older product line than any listed; not evaluated, likely affected if the component exists"
+        return "UNKNOWN_OLDER_PRODUCT_LINE", "older product line than any listed; not evaluated, never cleared by omission—grade applicability via remediation_policy.py"
     return "UNKNOWN_DIFFERENT_PRODUCT_LINE", "different product line from every listed version; determine from vendor advisory"
 
 

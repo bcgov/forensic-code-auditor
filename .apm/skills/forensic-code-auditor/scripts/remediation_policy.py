@@ -234,6 +234,8 @@ def _parse_version(ver: str | None) -> tuple[int, ...] | None:
 def classify_applicability(
     record: dict[str, Any],
     rules: list[str],
+    *,
+    feature_later_verified: bool = False,
 ) -> tuple[str, str, str]:
     """Deterministically grade platform CVE applicability without unconditional assumptions.
 
@@ -247,16 +249,24 @@ def classify_applicability(
     deployed = _parse_version(app_ev.get("deployed_version") or record.get("deployed_version"))
     introduced = _parse_version(app_ev.get("feature_introduced_in"))
 
-    if deployed and introduced and deployed < introduced and app_ev.get("authoritative_source"):
-        rules.append("APP-FEATURE-INTRODUCED-LATER")
+    if deployed and introduced and deployed < introduced:
+        if feature_later_verified:
+            rules.append("APP-FEATURE-INTRODUCED-LATER")
+            return (
+                "VERIFIED_NOT_APPLICABLE",
+                "FEATURE_INTRODUCED_LATER",
+                rationale
+                or f"Verified artifact confirms vulnerable feature introduced in {app_ev['feature_introduced_in']}, after deployed version {app_ev.get('deployed_version') or record.get('deployed_version')}.",
+            )
+        rules.append("APP-FEATURE-INTRODUCED-LATER-UNVERIFIED")
         return (
-            "VERIFIED_NOT_APPLICABLE",
-            "FEATURE_INTRODUCED_LATER",
+            "POTENTIALLY_APPLICABLE",
+            "INSUFFICIENT_EVIDENCE",
             rationale
-            or f"Vulnerable feature introduced in {app_ev['feature_introduced_in']}, after deployed version {app_ev.get('deployed_version') or record.get('deployed_version')}.",
+            or "Claim that feature was introduced in a later release lacks integrity-verified artifact evidence.",
         )
 
-    if explicit in APPLICABILITY_GRADES:
+    if explicit in APPLICABILITY_GRADES and explicit != "VERIFIED_NOT_APPLICABLE":
         return explicit, basis or explicit, rationale
 
     if record.get("product_applicability") == "VERIFIED_NOT_APPLICABLE" or record.get("component_applicability") == "VERIFIED_ABSENT":
@@ -310,12 +320,21 @@ def _is_evidence_fresh(collected_at: str | None, config: PolicyConfig) -> bool:
     return 0 <= age_days <= config.max_evidence_age_days
 
 
+_NEGATION_RE = re.compile(
+    r"(?i)\b(?:not\s+installed|not\s+applied|missing|absent|rolled\s*back|failed|uninstalled|pending|not\s+present|without)\b"
+)
+_AFFIRMATIVE_INSTALL_RE = re.compile(r"(?i)\b(?:applied|installed|present)\b")
+
+
 def _artifact_proves_patch(
     artifact_text: str,
     patch_id: str,
     expected_asset: str | None,
 ) -> tuple[bool, str]:
-    """Deterministically parse JSON or opatch-style text to confirm patch_id and asset."""
+    """Deterministically parse JSON or opatch-style text for affirmative installation and asset match."""
+    if not expected_asset:
+        return False, "missing expected asset identity"
+
     stripped = artifact_text.strip()
     if stripped.startswith("{"):
         try:
@@ -323,19 +342,43 @@ def _artifact_proves_patch(
         except json.JSONDecodeError:
             return False, "invalid JSON artifact"
         doc_asset = doc.get("asset_id") or doc.get("host")
-        if expected_asset and doc_asset and doc_asset != expected_asset:
-            return False, f"artifact asset {doc_asset} != {expected_asset}"
-        patches = {str(p) for p in (doc.get("patches") or doc.get("installed_patches") or [])}
-        if str(patch_id) in patches:
-            return True, "json_patch_match"
-        return False, f"patch {patch_id} absent from JSON patch list"
+        if not doc_asset or doc_asset != expected_asset:
+            return False, f"artifact asset {doc_asset!r} != {expected_asset!r}"
+        neg_patches = {
+            str(p)
+            for key in ("missing_patches", "uninstalled_patches", "rolled_back_patches")
+            for p in (doc.get(key) or [])
+        }
+        if str(patch_id) in neg_patches:
+            return False, f"patch {patch_id} explicitly negated in JSON artifact"
+        for entry in (doc.get("installed_patches") or doc.get("patches") or []):
+            if isinstance(entry, dict):
+                pid = str(entry.get("id") or entry.get("patch_id") or "")
+                st = str(entry.get("status", "installed")).lower()
+                if pid == str(patch_id):
+                    if st in {"installed", "applied", "present"}:
+                        return True, "json_patch_match"
+                    return False, f"patch {patch_id} has non-installed status {st}"
+            elif str(entry) == str(patch_id):
+                return True, "json_patch_match"
+        return False, f"patch {patch_id} absent from JSON installed patch list"
 
     asset_match = re.search(r"(?im)^(?:Asset|Host)\s*:\s*(\S+)", artifact_text)
-    if expected_asset and asset_match and asset_match.group(1) != expected_asset:
-        return False, f"artifact host {asset_match.group(1)} != {expected_asset}"
-    if re.search(rf"(?i)\b(?:Patch\s+)?{re.escape(str(patch_id))}\b", artifact_text):
+    if not asset_match or asset_match.group(1) != expected_asset:
+        return False, "artifact missing or mismatched affirmative Asset/Host line"
+
+    patch_re = re.compile(rf"(?i)\bPatch\s+{re.escape(str(patch_id))}\b")
+    found_affirmative = False
+    for line in artifact_text.splitlines():
+        if not patch_re.search(line):
+            continue
+        if _NEGATION_RE.search(line):
+            return False, f"negated patch statement on line: {line.strip()}"
+        if _AFFIRMATIVE_INSTALL_RE.search(line):
+            found_affirmative = True
+    if found_affirmative:
         return True, "text_patch_match"
-    return False, f"patch {patch_id} absent from artifact text"
+    return False, f"no affirmative installation record for Patch {patch_id}"
 
 
 def _verify_closure_artifact(
@@ -344,15 +387,10 @@ def _verify_closure_artifact(
     evidence_root: Path | None,
     rules: list[str],
 ) -> tuple[bool, str]:
-    """Verify physical artifact existence, SHA-256 hash, and deterministic content support."""
-    if ev.get("verification_mode") == "SEMANTIC_JUDGMENT":
-        if not ev.get("reviewer_id"):
-            rules.append("INV-3.7-CLOSURE-REJECTED-UNREVIEWED-SEMANTIC")
-            return False, "UNVERIFIED"
-        return True, "SEMANTIC_JUDGMENT_NOT_DETERMINISTIC"
-
+    """Fail-closed verification of physical artifact existence, SHA-256 hash, asset, and content."""
     if evidence_root is None:
-        return True, "METADATA_ONLY_NO_EVIDENCE_ROOT"
+        rules.append("INV-3.7-CLOSURE-REJECTED-NO-EVIDENCE-ROOT")
+        return False, "UNVERIFIED"
 
     artifact_rel = ev.get("artifact", "")
     sha = ev.get("sha256", "")
@@ -373,11 +411,20 @@ def _verify_closure_artifact(
         return False, "UNVERIFIED"
 
     content = resolved.read_text(encoding="utf-8", errors="replace")
+    if ev.get("verification_mode") == "SEMANTIC_JUDGMENT":
+        if not ev.get("reviewer_id") or not str(ev.get("review_rationale", "")).strip():
+            rules.append("INV-3.7-CLOSURE-REJECTED-UNREVIEWED-SEMANTIC")
+            return False, "UNVERIFIED"
+        return True, "SEMANTIC_JUDGMENT_NOT_DETERMINISTIC"
+
     prop = ev.get("proposition")
     if prop == "PATCH_INSTALLED":
         patch_id = ev.get("patch_id")
         valid_fixes = {str(p) for p in (record.get("fixed_by_patches") or ev.get("authoritative_fix_patches") or [])}
-        if not patch_id or (valid_fixes and str(patch_id) not in valid_fixes):
+        if not valid_fixes:
+            rules.append("INV-3.7-CLOSURE-REJECTED-MISSING-FIX-MAPPING")
+            return False, "UNVERIFIED"
+        if not patch_id or str(patch_id) not in valid_fixes:
             rules.append("INV-3.7-CLOSURE-REJECTED-UNMAPPED-PATCH")
             return False, "UNVERIFIED"
         ok, _ = _artifact_proves_patch(content, str(patch_id), record.get("asset_id"))
@@ -412,6 +459,9 @@ def _validate_closure_evidence(
     cve_id = record.get("id")
     asset_id = record.get("asset_id")
     snapshot_id = record.get("snapshot_id")
+    if not asset_id:
+        rules.append("INV-3.7-CLOSURE-REJECTED-MISSING-ASSET-IDENTITY")
+        return False, "UNVERIFIED"
     has_affirmative = False
     certainty = "UNVERIFIED"
 
@@ -426,7 +476,7 @@ def _validate_closure_evidence(
         if ev.get("superseded_by"):
             rules.append("INV-3.7-CLOSURE-REJECTED-SUPERSEDED-EVIDENCE")
             continue
-        if asset_id and ev.get("target_asset") != asset_id:
+        if ev.get("target_asset") != asset_id:
             rules.append("INV-3.7-CLOSURE-REJECTED-WRONG-ASSET")
             continue
         if snapshot_id and ev.get("snapshot_id") and ev.get("snapshot_id") != snapshot_id:
@@ -492,13 +542,11 @@ def _apply_verified_closure(
             rules.append("POL-CLOSURE-VERIFIED-PATCHED")
             return ("VERIFIED_REMEDIATED", "VERIFIED_REMEDIATED", "Verified remediated", cert)
     if applicability_grade == "VERIFIED_NOT_APPLICABLE" or prod_app == "VERIFIED_NOT_APPLICABLE" or comp_app == "VERIFIED_ABSENT":
-        if "APP-FEATURE-INTRODUCED-LATER" in rules:
-            rules.append("POL-CLOSURE-FEATURE-INTRODUCED-LATER")
-            return ("VERIFIED_NOT_APPLICABLE", "VERIFIED_NOT_APPLICABLE", "Excluded — feature introduced in later release", "DETERMINISTIC_VERSION_LINEAGE")
         ok, cert = _validate_closure_evidence(record, "VERIFIED_NOT_APPLICABLE", config, evidence_root, rules)
         if ok:
+            label = "Excluded — feature introduced in later release" if "APP-FEATURE-INTRODUCED-LATER" in rules else "Excluded with evidence"
             rules.append("POL-CLOSURE-VERIFIED-NON-APPLICABLE")
-            return ("VERIFIED_NOT_APPLICABLE", "VERIFIED_NOT_APPLICABLE", "Excluded with evidence", cert)
+            return ("VERIFIED_NOT_APPLICABLE", "VERIFIED_NOT_APPLICABLE", label, cert)
     if controls == "VERIFIED_EFFECTIVE" and record.get("verified_mitigation_approved"):
         ok, cert = _validate_closure_evidence(record, "VERIFIED_MITIGATED", config, evidence_root, rules)
         if ok:
@@ -659,7 +707,19 @@ def evaluate_vulnerability(
     severity = derive_technical_severity(cvss_score, cfg)
     evidence_refs = list(record.get("evidence_references") or [])
     installed_patch, vendor_patch = _resolve_patch_fields(record)
-    applicability_grade, applicability_basis, applicability_rationale = classify_applicability(record, rules)
+    app_ev = record.get("applicability_evidence") or {}
+    deployed = _parse_version(app_ev.get("deployed_version") or record.get("deployed_version"))
+    introduced = _parse_version(app_ev.get("feature_introduced_in"))
+    feature_later_verified = False
+    if deployed and introduced and deployed < introduced:
+        check_rules: list[str] = []
+        ok_later, _ = _validate_closure_evidence(record, "VERIFIED_NOT_APPLICABLE", cfg, evidence_root, check_rules)
+        feature_later_verified = ok_later
+        if not ok_later:
+            rules.extend(r for r in check_rules if r not in rules)
+    applicability_grade, applicability_basis, applicability_rationale = classify_applicability(
+        record, rules, feature_later_verified=feature_later_verified
+    )
     closure_certainty = "OPEN_ACTIVE"
 
     closure = _apply_verified_closure(record, installed_patch, applicability_grade, cfg, evidence_root, rules)

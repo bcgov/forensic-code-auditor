@@ -102,35 +102,56 @@ class RemediationScenarioTests(unittest.TestCase):
         self.assertEqual(res["remediation_action_label"], "Immediate remediation")
 
     def test_04_cvss_9_8_verified_patched_with_typed_evidence(self) -> None:
-        res = evaluate_vulnerability(
-            {
-                "id": "CVE-TEST-04",
-                "asset_id": "forms-prod-01",
-                "cvss_score": 9.8,
-                "installed_patch_verification": "VERIFIED_PATCHED",
-                "closure_evidence": [_valid_closure("CVE-TEST-04", "PATCH_INSTALLED")],
-                "evidence_references": ["opatch-lsinventory-2026-12-18.txt"],
-            },
-            config=CFG,
-        )
-        self.assertEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
-        self.assertEqual(res["cvss_score"], 9.8)
-        self.assertEqual(res["technical_severity"], "CRITICAL")
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "opatch-lsinventory-2026-12-18.txt"
+            art.write_text("Asset: forms-prod-01\nPatch  37000001  : applied on 2026-12-18\n", encoding="utf-8")
+            ev = _valid_closure("CVE-TEST-04", "PATCH_INSTALLED")
+            ev["sha256"] = sha256(art)
+            ev["patch_id"] = "37000001"
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-TEST-04",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["37000001"],
+                    "closure_evidence": [ev],
+                    "evidence_references": ["opatch-lsinventory-2026-12-18.txt"],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertEqual(res["cvss_score"], 9.8)
+            self.assertEqual(res["technical_severity"], "CRITICAL")
 
     def test_05_cvss_9_8_verified_non_applicable_with_typed_evidence(self) -> None:
-        res = evaluate_vulnerability(
-            {
-                "id": "CVE-TEST-05",
-                "asset_id": "forms-prod-01",
-                "cvss_score": 9.8,
-                "product_applicability": "VERIFIED_NOT_APPLICABLE",
-                "closure_evidence": [_valid_closure("CVE-TEST-05", "NON_APPLICABLE")],
-                "evidence_references": ["inventory-export.json"],
-            },
-            config=CFG,
-        )
-        self.assertEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
-        self.assertEqual(res["remediation_action_label"], "Excluded with evidence")
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "inventory-export.json"
+            art.write_text(json.dumps({"asset_id": "forms-prod-01", "installed_components": ["core"]}), encoding="utf-8")
+            ev = _valid_closure("CVE-TEST-05", "NON_APPLICABLE")
+            ev["artifact"] = "inventory-export.json"
+            ev["sha256"] = sha256(art)
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-TEST-05",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "product_applicability": "VERIFIED_NOT_APPLICABLE",
+                    "closure_evidence": [ev],
+                    "evidence_references": ["inventory-export.json"],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+            self.assertEqual(res["remediation_action_label"], "Excluded with evidence")
 
     def test_06_cvss_5_3_confirmed_affected(self) -> None:
         res = evaluate_vulnerability(
@@ -245,6 +266,7 @@ class TypedClosureTests(unittest.TestCase):
         res = evaluate_vulnerability(
             {
                 "id": "CVE-CL-3",
+                "asset_id": "forms-prod-01",
                 "cvss_score": 9.8,
                 "installed_patch_verification": "VERIFIED_PATCHED",
                 "closure_evidence": [stale],
@@ -260,6 +282,7 @@ class TypedClosureTests(unittest.TestCase):
         res = evaluate_vulnerability(
             {
                 "id": "CVE-CL-4",
+                "asset_id": "forms-prod-01",
                 "cvss_score": 9.8,
                 "installed_patch_verification": "VERIFIED_PATCHED",
                 "closure_evidence": [_valid_closure("CVE-CL-4", "PATCH_INSTALLED"), contra],
@@ -579,22 +602,42 @@ class HardenedEvidenceAndApplicabilityTests(unittest.TestCase):
         self.assertEqual(res["remediation_priority"], "EMERGENCY_ACTION")
 
     def test_p3_08_feature_introduced_only_in_newer_release_excluded(self) -> None:
-        res = evaluate_vulnerability(
-            {
-                "id": "CVE-2026-99013",
-                "cvss_score": 9.8,
-                "deployed_version": "12.2.1.3.0",
-                "applicability_evidence": {
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "release-notes-14c.txt"
+            art.write_text("New in Oracle Forms 14.1.2.0.0: REST Gateway feature introduced.\n", encoding="utf-8")
+            ev = {
+                "artifact": "release-notes-14c.txt",
+                "sha256": sha256(art),
+                "proposition": "FEATURE_INTRODUCED_LATER",
+                "target_cve": "CVE-2026-99013",
+                "target_asset": "forms-prod-01",
+                "expected_content_token": "14.1.2.0.0",
+                "collected_at": "2026-12-18",
+                "provenance": "vendor_release_notes",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2026-99013",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
                     "deployed_version": "12.2.1.3.0",
-                    "feature_introduced_in": "14.1.2.0.0",
-                    "authoritative_source": "Oracle Forms 14c New Features Guide",
+                    "applicability_evidence": {
+                        "deployed_version": "12.2.1.3.0",
+                        "feature_introduced_in": "14.1.2.0.0",
+                        "authoritative_source": "release-notes-14c.txt",
+                    },
+                    "closure_evidence": [ev],
                 },
-            },
-            config=CFG,
-        )
-        self.assertEqual(res["applicability_grade"], "VERIFIED_NOT_APPLICABLE")
-        self.assertEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
-        self.assertIn("APP-FEATURE-INTRODUCED-LATER", res["triggered_policy_rules"])
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res["applicability_grade"], "VERIFIED_NOT_APPLICABLE")
+            self.assertEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+            self.assertIn("APP-FEATURE-INTRODUCED-LATER", res["triggered_policy_rules"])
 
     def test_p3_09_unsupported_release_omitted_from_advisory_potentially_applicable(self) -> None:
         res = evaluate_vulnerability(
@@ -672,6 +715,195 @@ class HardenedEvidenceAndApplicabilityTests(unittest.TestCase):
         self.assertEqual(len(payload["decisions"]), 1)
         self.assertEqual(payload["decisions"][0]["remediation_priority"], "EMERGENCY_ACTION")
         self.assertIn("removed 1 duplicate", payload["populations"]["deduplication_note"])
+
+
+class FalseClosureRedTeamTests(unittest.TestCase):
+    """Independent negative regression tests for all 6 reviewer-identified false-closure defects."""
+
+    def test_rt_01_missing_evidence_root_fails_closed(self) -> None:
+        ev = _valid_closure("CVE-RT-01", "PATCH_INSTALLED")
+        ev["patch_id"] = "12345"
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-RT-01",
+                "asset_id": "forms-prod-01",
+                "cvss_score": 9.8,
+                "installed_patch_verification": "VERIFIED_PATCHED",
+                "fixed_by_patches": ["12345"],
+                "closure_evidence": [ev],
+            },
+            config=CFG,
+            evidence_root=None,
+        )
+        self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+        self.assertIn("INV-3.7-CLOSURE-REJECTED-NO-EVIDENCE-ROOT", res["triggered_policy_rules"])
+
+    def test_rt_02_semantic_judgment_requires_hashed_artifact_and_rationale(self) -> None:
+        from evidence import sha256
+
+        ev_no_root = _valid_closure("CVE-RT-02", "NON_APPLICABLE")
+        ev_no_root["verification_mode"] = "SEMANTIC_JUDGMENT"
+        ev_no_root["reviewer_id"] = "analyst-1"
+        res_no_root = evaluate_vulnerability(
+            {
+                "id": "CVE-RT-02",
+                "asset_id": "forms-prod-01",
+                "cvss_score": 9.8,
+                "product_applicability": "VERIFIED_NOT_APPLICABLE",
+                "closure_evidence": [ev_no_root],
+            },
+            config=CFG,
+            evidence_root=None,
+        )
+        self.assertNotEqual(res_no_root["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "config-review.txt"
+            art.write_text("Asset: forms-prod-01\nModule X disabled.\n", encoding="utf-8")
+            ev_no_rationale = _valid_closure("CVE-RT-02", "NON_APPLICABLE")
+            ev_no_rationale["artifact"] = "config-review.txt"
+            ev_no_rationale["sha256"] = sha256(art)
+            ev_no_rationale["verification_mode"] = "SEMANTIC_JUDGMENT"
+            ev_no_rationale["reviewer_id"] = "analyst-1"
+            res_no_rat = evaluate_vulnerability(
+                {
+                    "id": "CVE-RT-02",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "product_applicability": "VERIFIED_NOT_APPLICABLE",
+                    "closure_evidence": [ev_no_rationale],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res_no_rat["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-UNREVIEWED-SEMANTIC", res_no_rat["triggered_policy_rules"])
+
+            ev_valid = dict(ev_no_rationale, review_rationale="Verified config-review.txt shows Module X disabled.")
+            res_ok = evaluate_vulnerability(
+                {
+                    "id": "CVE-RT-02",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "product_applicability": "VERIFIED_NOT_APPLICABLE",
+                    "closure_evidence": [ev_valid],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res_ok["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+            self.assertEqual(res_ok["closure_certainty"], "SEMANTIC_JUDGMENT_NOT_DETERMINISTIC")
+
+    def test_rt_03_negated_patch_statement_in_artifact_rejected(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "opatch-neg.txt"
+            art.write_text("Asset: forms-prod-01\nPatch 12345 not installed\n", encoding="utf-8")
+            ev = {
+                "artifact": "opatch-neg.txt",
+                "sha256": sha256(art),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-RT-03",
+                "target_asset": "forms-prod-01",
+                "patch_id": "12345",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-RT-03",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["12345"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-CONTENT-MISMATCH", res["triggered_policy_rules"])
+
+    def test_rt_04_missing_asset_identity_and_missing_fix_mapping_rejected(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art_no_asset = root / "opatch-no-asset.txt"
+            art_no_asset.write_text("Patch  12345  : applied on 2026-12-18\n", encoding="utf-8")
+            ev_no_asset = {
+                "artifact": "opatch-no-asset.txt",
+                "sha256": sha256(art_no_asset),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-RT-04A",
+                "target_asset": "forms-prod-01",
+                "patch_id": "12345",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res_a = evaluate_vulnerability(
+                {
+                    "id": "CVE-RT-04A",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["12345"],
+                    "closure_evidence": [ev_no_asset],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res_a["remediation_priority"], "VERIFIED_REMEDIATED")
+
+            art_ok = root / "opatch-ok.txt"
+            art_ok.write_text("Asset: forms-prod-01\nPatch  12345  : applied on 2026-12-18\n", encoding="utf-8")
+            ev_no_map = dict(ev_no_asset, artifact="opatch-ok.txt", sha256=sha256(art_ok), target_cve="CVE-RT-04B")
+            res_b = evaluate_vulnerability(
+                {
+                    "id": "CVE-RT-04B",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "closure_evidence": [ev_no_map],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res_b["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-MISSING-FIX-MAPPING", res_b["triggered_policy_rules"])
+
+    def test_rt_05_feature_introduced_later_plain_string_cannot_bypass_evidence(self) -> None:
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-RT-05",
+                "asset_id": "forms-prod-01",
+                "cvss_score": 9.8,
+                "deployed_version": "12.2.1.3.0",
+                "applicability_evidence": {
+                    "deployed_version": "12.2.1.3.0",
+                    "feature_introduced_in": "14.1.2.0.0",
+                    "authoritative_source": "unverified string claim",
+                },
+            },
+            config=CFG,
+            evidence_root=None,
+        )
+        self.assertNotEqual(res["applicability_grade"], "VERIFIED_NOT_APPLICABLE")
+        self.assertNotEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+        self.assertIn("APP-FEATURE-INTRODUCED-LATER-UNVERIFIED", res["triggered_policy_rules"])
+
+    def test_rt_06_skill_and_platform_advisories_reconciled(self) -> None:
+        skill_md = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("older-than-listed releases are presumed affected", skill_md)
+        self.assertIn("remediation_policy.py", skill_md)
+        pa_src = (SKILL_ROOT / "scripts/platform_advisories.py").read_text(encoding="utf-8")
+        self.assertNotIn("the flaw is presumed present", pa_src)
+        self.assertIn("remediation_policy.py", pa_src)
 
 
 if __name__ == "__main__":
