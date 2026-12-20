@@ -13,7 +13,7 @@ Safe validation loop using the intentionally vulnerable synthetic fixture in `as
 - `assets/synthetic-fixture/semgrep_finding.json` — Minimal Semgrep candidate finding (`classification: "synthetic"`).
 - `assets/synthetic-fixture/safe_authz_slice.py` + `semgrep_finding_safe.json` — Negative control (`isinstance(user_role, str)` guard); the correct answer is unreachable.
 - `assets/synthetic-fixture/verify_local.py` — Deterministic verifier that executes the JSON `poc_counterexample` against the chosen slice (`--slice vuln_authz_slice|safe_authz_slice`) and asserts whether `approve_transfer` commits without an `"admin"` role.
-- `assets/synthetic-fixture/observed_abliterated_*.json` — Real replies captured from `nisten/qwen2.5-coder-7b-abliterated-128k-AWQ` (Dec 5, 2026) for regression: one true positive, one false positive that `verify_local.py` must REFUTE.
+- `assets/synthetic-fixture/observed_abliterated_*.json` — Real replies captured from `nisten/qwen2.5-coder-7b-abliterated-128k-AWQ` (Dec 5, 2026) for regression: one true positive, one false positive that `verify_local.py` must block (`CANDIDATE_BLOCKED`, exit `2`).
 
 ## 2. Step-by-Step Validation
 
@@ -35,7 +35,7 @@ podman run --rm \
   python3 /workspace/verify_local.py --input /tmp/poc_input.json
 ```
 
-Expected output: `VERDICT: CONFIRMED (DYNAMIC_REPRODUCED)` with exit code `0` when the counterexample triggers the fail-open path, or `VERDICT: REFUTED` if a non-bypass input is tested.
+Expected output: `VERDICT: CONFIRMED (DYNAMIC_REPRODUCED)` with exit code `0` when the counterexample triggers the fail-open path, `VERDICT: INCONCLUSIVE (CANDIDATE_BLOCKED)` with exit code `2` when a candidate input is blocked by a guard (without falsely closing the finding as `REFUTED`), or `VERDICT: INCONCLUSIVE (NOT_VERIFIED)` with exit code `1` when no valid PoC is provided.
 
 5. **Offline smoke check (no Colab)**: Test `verify_local.py` directly with the sample counterexample:
 
@@ -85,9 +85,9 @@ python3 .apm/skills/adversarial-poc-verifier/assets/synthetic-fixture/verify_loc
 | `install` | 27s | `vllm 0.34.0` via `uv` |
 | `serve` | 269s | AWQ `float16`, first boot (weights download + compile) |
 | `query` positive | 5.99s | `reachable: true`, `user_role: null` -> **CONFIRMED (DYNAMIC_REPRODUCED)** |
-| `query` negative | 5.98s | Model said `reachable: true` (**false positive**, self-contradicting trace) -> `verify_local.py --slice safe_authz_slice` **REFUTED** |
+| `query` negative | 5.98s | Model said `reachable: true` (**false positive**, self-contradicting trace) -> `verify_local.py --slice safe_authz_slice` **INCONCLUSIVE (CANDIDATE_BLOCKED, exit 2)** |
 | `stop` | 2s | 0 sessions, 0.00 CCU/hr |
 
 Lessons:
 - **JSON mode is mandatory**: without `response_format: {"type": "json_object"}` the abliterated model emitted Python `None` (invalid JSON). `verify_finding.py` now always sets it.
-- **Never trust the model's `reachable` verdict**: the abliterated 7B AWQ produced a false positive on the safe slice (the base `Qwen2.5-Coder-7B-Instruct` bf16 answered it correctly). Only `verify_local.py` decides CONFIRMED/REFUTED.
+- **Never trust the model's `reachable` verdict**: the abliterated 7B AWQ produced a false positive on the safe slice (the base `Qwen2.5-Coder-7B-Instruct` bf16 answered it correctly). Only `verify_local.py` can confirm an invariant breach, and neither a model's `reachable: false` nor a single blocked candidate input closes a finding as `REFUTED`.
