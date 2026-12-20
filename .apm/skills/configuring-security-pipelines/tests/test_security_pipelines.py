@@ -68,6 +68,10 @@ class TestSecurityPipelines(unittest.TestCase):
         record_step(run_dir, "S0_INTAKE", "PASS", ["intake.json"])
         (run_dir / "evidence" / "inventory.json").write_text('{"ok": true}\n', encoding="utf-8")
         record_step(run_dir, "S1_INVENTORY", "PASS", ["evidence/inventory.json"])
+        (run_dir / "evidence" / "governance-review.json").write_text(
+            '{"status": "OFFLINE_UNVERIFIED", "recommendations": []}\n', encoding="utf-8"
+        )
+        record_step(run_dir, "S1B_GOVERNANCE_REVIEW", "PASS", ["evidence/governance-review.json"])
         record_step(run_dir, "S2_PLAN_APPROVAL", "PASS", ["execution-plan.json"])
         return run_dir
 

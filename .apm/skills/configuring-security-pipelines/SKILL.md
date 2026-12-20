@@ -26,7 +26,7 @@ Establishes, validates, and incrementally hardens automated security controls (p
 2. **Fail-closed central gate**: Every scanner feeds `scripts/evaluate_security_gate.py`, which enforces `security/policy.yaml` + `security/exceptions.yaml` and distinguishes `PASS`, `FAIL`, `NOT_CONFIGURED`, `NOT_RUN`, and `INCOMPLETE_COVERAGE`. Unfixed CVEs always remain visible in risk reports.
 3. **Time-limited exceptions & owner approval**: Every suppression requires `id`, `package`, `image`/`target`, `justification`, `approver`, `expires_at`, and `remediation_ref`. Changing remote GitHub branch protection or flipping `report-only` -> `enforce` requires explicit owner approval.
 4. **Hardened pipelines & pinned tools**: Pin all third-party GitHub Actions to verified 40-char commit SHAs, set `persist-credentials: false` on `actions/checkout`, declare explicit minimal `permissions:`, forbid `continue-on-error: true` on mandatory scanners, redact secret-scanner output (never upload raw secrets), and install Python scanners only from `pip-compile`-locked `security/requirements-security.txt`.
-5. **Prove execution & coverage**: Verify scanners execute locally/offline first, record tool version, DB date, target, and exit code, and confirm non-zero file coverage; passing scans never prove absence of logic flaws.
+5. **Defense-in-depth shift-left order**: Install and run local pre-commit hooks (`pre-commit install && pre-commit run --all-files`) and local scanners **first** (Layer 1) before pushing to GitHub Actions (Layer 2 authoritative merge gate). Record tool version, DB date, target, and exit code, and confirm non-zero file coverage; never rely on only one layer, and remember passing scans never prove absence of logic flaws.
 
 ## Quick start
 
@@ -47,7 +47,7 @@ python3 scripts/workflow_runner.py verify --run-dir ../security-runs/target
 3. **Render templates incrementally**: Run `generate_security_pipeline.py --dry-run`, then write missing controls from `assets/templates/**/*.jinja` (`.pre-commit-config.yaml`, split `.github/workflows/security-*.yml`, `security/policy.yaml`, `security/exceptions.yaml`, `security/README.md`, `security/deployment-manifest.yaml`) without overwriting working configs. See [pre-commit-configuration.md](references/pre-commit-configuration.md) and [github-actions-security.md](references/github-actions-security.md).
 4. **Author regression rules**: Turn confirmed `forensic-code-auditor` vulnerability classes into repository-specific Semgrep/CodeQL rules with paired positive/negative tests (`assets/templates/scanner-configs/semgrep-regression-rule.yaml.jinja`).
 5. **Establish policy & merge gates**: Tune `security/policy.yaml` and `security/exceptions.yaml` ([security-gate-policy.md](references/security-gate-policy.md)) and document required branch-protection checks.
-6. **Verify execution & audit pipelines**: Run local scanners/rule tests to confirm non-zero file coverage, then run `validate_security_pipeline.py` to audit SHA pins, permissions, unsafe patterns, and exception expiry.
+6. **Verify Layer 1 hooks & audit pipelines before pushing**: Install and run local pre-commit hooks (`pre-commit install && pre-commit run --all-files`), run local scanners/rule tests to confirm non-zero file coverage, and run `validate_security_pipeline.py` to audit SHA pins, permissions, unsafe patterns, and exception expiry **before** opening a PR for Layer 2 GitHub Actions verification.
 
 ## Verification
 

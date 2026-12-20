@@ -11,17 +11,18 @@ Shift-left pre-commit hooks catch leaked secrets, IaC misconfigurations, unpinne
 
 ## Design Principles
 
-1. **Keep `pre-commit` fast (< 10 seconds)**: Run filesystem secret/misconfig checks, action-pin validation, and scoped Semgrep rules on staged files—never full Docker builds or full-repo CodeQL analysis.
-2. **Avoid heavy external fetches on every commit**: Use local `language: system` hooks or pinned pre-commit repo revisions (`rev: <40-char-sha>`).
-3. **Never silently disable CI**: Pre-commit hooks are a developer convenience and early warning; CI remains the authoritative merge gate.
+1. **Defense-in-depth — Layer 1 runs FIRST, before GitHub Actions (Layer 2)**: Never rely on a single layer. Install and verify pre-commit hooks (`pre-commit install && pre-commit run --all-files`) **before** committing or pushing a branch so leaked secrets, unpinned actions, workflow security issues, and regressions are caught on the workstation before entering Git history. GitHub Actions then runs independently as Layer 2 (the authoritative merge gate) to catch anything bypassed with `--no-verify` or pushed from an unconfigured machine.
+2. **Keep `pre-commit` fast (< 10 seconds)**: Run filesystem secret/misconfig checks, action-pin and workflow lint/security validation, and scoped Semgrep rules on staged files—never full Docker builds or full-repo CodeQL analysis.
+3. **Avoid heavy external fetches on every commit**: Use local `language: system` hooks or pinned pre-commit repo revisions (`rev: <40-char-sha>`).
 
 ## Recommended Hook Tiers
 
 | Hook | Stage | Target Files | What It Catches |
 |---|---|---|---|
 | `check-github-action-pins` | `pre-commit` | `^\.github/workflows/.*\.ya?ml$` | Unpinned actions, unsafe workflow flags (`--insecure`, `StrictHostKeyChecking=no`). |
-| `trivy-fs-fast` (or `gitleaks`) | `pre-commit` | repo / staged files | Hardcoded secrets, Dockerfile/Terraform/K8s misconfigurations. |
-| `semgrep-local-rules` (optional) | `pre-commit` | repo custom rules dir | Repository-specific security regression rules (e.g., from `forensic-code-auditor`). |
+| `check-github-workflows` | `pre-commit` | `^\.github/workflows/.*\.ya?ml$` | Workflow syntax/expression errors (`actionlint`) and workflow security risks like workflow-level write permissions (`zizmor`). |
+| `trivy-fs-fast` (or `gitleaks`) | `pre-commit` | repo / staged files | Hardcoded secrets, Dockerfile/Terraform/K8s misconfigurations (skipping gitignored/vendor paths). |
+| `semgrep-local-rules` (optional) | `pre-commit` | repo code (excluding `^security/rules/semgrep/`) | Repository-specific security regression rules (e.g., from `forensic-code-auditor`). |
 | `security-policy-syntax` | `pre-commit` | `^security/(policy\|exceptions)\.ya?ml$` | Malformed policy YAML, missing exception fields, or expired `expires_at` dates. |
 
 ## Local/CI Parity and Missing-Tool Behavior

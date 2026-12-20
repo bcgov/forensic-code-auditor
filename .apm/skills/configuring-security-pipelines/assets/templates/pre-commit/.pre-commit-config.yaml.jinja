@@ -23,4 +23,12 @@ repos:
         language: system
         pass_filenames: true
         files: \.(py|js|ts|tsx|java|cs|go|php)$
+        exclude: ^security/rules/semgrep/
+        stages: [pre-commit]
+      - id: check-github-workflows
+        name: Audit GitHub Actions workflows (actionlint & zizmor)
+        entry: python3 security/run_local_checks.py --check workflows
+        language: system
+        pass_filenames: true
+        files: ^\.github/workflows/.*\.ya?ml$
         stages: [pre-commit]
