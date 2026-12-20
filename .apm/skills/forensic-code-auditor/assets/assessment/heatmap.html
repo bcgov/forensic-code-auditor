@@ -1,7 +1,7 @@
 <section class="card-section" aria-labelledby="risk-map">
-<h2 id="risk-map">Risk heat map</h2>
-<p class="section-lead">Select any finding pill to jump directly to its plain-language summary and technical evidence. Severity reflects potential consequence and reachability; <em>Unresolved</em> indicates where missing policy, grants, or runtime exports could change the verdict.</p>
-$note<div class="scroll" tabindex="0" role="region" aria-label="Risk heat map">
-<table class="hm-table"><caption>Active findings by severity and evidence status</caption>
-<thead><tr><th scope="col">Severity</th><th scope="col">Confirmed</th><th scope="col">Suspected</th><th scope="col">Unresolved</th></tr></thead>
+<h2 id="risk-map">Active findings quick index</h2>
+<p class="section-lead">Select any finding pill to jump directly to its plain-language summary and technical evidence. <em>Known — Host Check Pending</em> means the vulnerability is published and credibly applicable, while host-level verification (e.g., <code>opatch lsinventory</code>) remains outstanding.</p>
+$note<div class="scroll" tabindex="0" role="region" aria-label="Active findings quick index">
+<table class="hm-table"><caption>Active findings by severity and host-verification status</caption>
+<thead><tr><th scope="col">Severity</th><th scope="col">Confirmed</th><th scope="col">Suspected</th><th scope="col">Known — Host Check Pending</th></tr></thead>
 <tbody>$rows</tbody></table></div></section>
