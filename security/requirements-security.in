@@ -1,8 +1,17 @@
 # Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
 # Security scanner & policy-evaluator intent file.
 # Compile deterministically with:
-#   pip-compile --generate-hashes security/requirements-security.in -o security/requirements-security.txt
+#   uv pip compile --generate-hashes security/requirements-security.in -o security/requirements-security.txt
 # Never run ad-hoc unpinned `pip install` in CI workflows.
+#
+# Companion external CLI tools required for Layer 1 pre-commit hooks & governance
+# (install via official OS packages: `brew install` on macOS, `winget install` on Windows):
+#   - pre-commit (Layer 1 git hook runner)
+#   - trivy      (IaC, misconfiguration, and dependency CVE scanning)
+#   - gitleaks   (redacted secret scanning)
+#   - actionlint (GitHub Actions syntax & expression linting)
+#   - zizmor     (GitHub Actions security audit)
+#   - gh         (GitHub CLI for branch/tag Ruleset governance review)
 
 semgrep>=1.182.1
 pip-audit>=2.7.3
