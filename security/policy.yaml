@@ -5,7 +5,7 @@ policy_version: "1.0.0"
 # Rollout mode:
 #   report-only - report findings and upload artifacts without failing merges
 #   enforce     - fail merges on unexcepted findings matching 'fail' severities
-enforcement_mode: report-only
+enforcement_mode: enforce
 
 severity_actions:
   CRITICAL: fail
