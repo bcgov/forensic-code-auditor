@@ -57,5 +57,6 @@ Ask only unresolved questions, one decision at a time:
 ## Approval and Post-Change Verification
 
 1. Present the exact proposed Ruleset / branch-protection JSON diff to the owner and obtain **separate explicit approval** from local file edits.
-2. Never apply remote GitHub settings silently during local pipeline generation.
-3. After authorized application, re-run the read-only `gh api` discovery commands, save the JSON output as an evidence receipt, and only then set `permissions.remote_settings_verified: true`.
+2. Never add path-filtered workflows (e.g., `security-workflows.yml` with `paths:`) as mandatory `required_status_checks` on `main`, or unrelated PRs will hang waiting for a skipped check. Reconcile required check names against the actual check names emitted on a real PR run.
+3. Never apply remote GitHub settings silently during local pipeline generation.
+4. After authorized application, re-run the read-only `gh api` discovery commands, save the JSON output as an evidence receipt, and only then set `permissions.remote_settings_verified: true`.
