@@ -17,6 +17,7 @@ The auditor can optionally use **model-assisted discovery**: an abliterated mode
 
 - [Architecture and evidence contracts](ARCHITECTURE.md)
 - [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
+- [Remediation criticality methodology](.apm/skills/forensic-code-auditor/references/remediation-criticality-methodology.md)
 - [Adversarial PoC verifier skill](.apm/skills/adversarial-poc-verifier/SKILL.md)
 - [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/references/testing.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
@@ -53,6 +54,25 @@ It focuses on three areas of risk:
 - **Access and permission gaps:** people or systems that can see or change things they should not.
 - **Data and transaction errors:** updates that can be lost, duplicated, partly applied or run out of order.
 - **Build and system weaknesses:** pipelines, gateways and dependencies that trust input they should not.
+
+## Offline D3.js Assessment Dashboard & Deterministic Remediation Policy
+
+Assessments render into a **100% self-contained offline HTML dashboard** powered by locally vendored **D3.js v7.9.0** (`assets/vendor/d3/d3.v7.9.0.min.js`, zero external CDN or network requests) and driven exclusively by the deterministic 13-dimension policy engine (`scripts/remediation_policy.py`):
+
+- **Epistemic honesty without operational complacency:** separates vulnerability existence, published CVSS score, exploit maturity, threat activity (CISA KEV), applicability basis, installed patch verification vs. vendor patch availability, lifecycle status, audit assurance, and derived remediation urgency. Missing host verification keeps audit assurance `PARTIAL` without downgrading published CVSS severity or postponing containment.
+- **Typed evidence-based closure:** closing a critical finding as `VERIFIED_REMEDIATED` or `VERIFIED_NOT_APPLICABLE` requires fresh, affirmative, asset- and CVE-matched typed evidence (`_validate_closure_evidence()`).
+- **Single source of truth & B.C. Design System UX:** `remediation_policy.py` exports `policy_metadata` directly into canonical JSON; the dashboard uses sticky top-level view tabs, a 1:1 `On This Page` rail, and expandable/collapsible `<details class="bc-accordion">` sections.
+
+*(All screenshots below are rendered from a 100% synthetic demo fixture—no real or confidential deployment data.)*
+
+### Executive Overview & Remediation Summary
+![Executive Overview and Remediation Summary](docs/images/dashboard-overview.png)
+
+### Remediation Priority Matrix & CVSS 0–10 Distribution
+![Remediation Priority Matrix and CVSS Distribution](docs/images/dashboard-matrix-scatter.png)
+
+### Findings Explorer with CVSS & Urgency Pills
+![Findings Explorer with CVSS and Urgency Pills](docs/images/dashboard-findings.png)
 
 ## Audit and scan methodology
 
@@ -91,6 +111,11 @@ All paths below are relative to `.apm/skills/forensic-code-auditor/`.
    changes into the canonical report idempotently. `scripts/validate_report.py`,
    `scripts/validate_assessment.py`, and `scripts/audit_checklist.py` verify schema v2, evidence
    artifacts, presentation parity, and W0–W5 check completeness (`scripts/simulate_audit_workflow.py`).
+7. **Deterministic remediation policy & offline D3.js publishing:** `scripts/remediation_policy.py`
+   evaluates findings across 13 independent dimensions (with typed closure evidence validation and
+   6 deduplicated vulnerability populations) into canonical schema v2 (`assets/templates/remediation-policy.schema.json`),
+   and `scripts/render_assessment.py` embeds locally vendored D3.js v7.9.0 (`assets/vendor/d3/`)
+   to render an offline, interactive executive dashboard (`references/remediation-criticality-methodology.md`).
 
 Semgrep and CodeQL results are only candidates for investigation. A finding is confirmed only
 when a trace or reproduction proves it.
@@ -115,7 +140,9 @@ when a trace or reproduction proves it.
                                   #   trust-boundary reviewer, remediation, variant/bypass, detection,
                                   #   blast radius, agent injection tester
   references/                     # instructions.md, testing.md, W0-W5 DAG (.mmd), simulators, and rules
-  assets/templates/               # Report/presentation schemas, checklist, advisory, intake, and issue templates
+  assets/templates/               # Report/presentation/remediation-policy schemas, checklist, advisory, intake, and issue templates
+  assets/assessment/              # Offline HTML/CSS/D3.js dashboard templates and B.C. Design System accordions
+  assets/vendor/d3/               # Pinned D3.js v7.9.0 minified build + ISC license (SHA-256 verified in tools.lock)
   assets/examples/                # Example configuration and policy fixtures
   scripts/                        # Validators, platform/advisory scanners, checklist, DAG simulator, demo
   tests/                          # Synthetic local acceptance and workflow simulation tests
