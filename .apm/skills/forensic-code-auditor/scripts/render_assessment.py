@@ -727,38 +727,40 @@ def _nav_label(section: dict[str, Any]) -> str:
 
 
 # Render tabbed navigation buttons, overview narrative, and secondary view panels.
-def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, Any]]) -> tuple[str, str, str]:
-    """Render view tabs, overview narrative, and secondary tab panels.
+def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, Any]]) -> tuple[str, str, str, str]:
+    """Render top primary view tabs, left-rail outline, overview narrative, and secondary panels.
 
     Args:
         presentation (dict[str, Any] | None): Optional presentation dictionary.
         findings (list[dict[str, Any]]): Report findings list.
 
     Returns:
-        tuple[str, str, str]: (nav_html, overview_narrative_html, extra_panels_html).
-
-    Raises:
-        ValueError: If risk summaries are invalid or unknown finding IDs are linked.
+        tuple[str, str, str, str]: (top_nav_html, rail_nav_html, overview_narrative_html, extra_panels_html).
     """
     has_d3 = bool(presentation and "remediation_assessment" in presentation)
-    nav_items = [
-        '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Executive Overview</button>',
+    top_items = [
+        '<button type="button" class="top-tab" role="tab" aria-selected="true" data-view="view-overview">Executive Overview</button>',
+        f'<button type="button" class="top-tab" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
     ]
     if has_d3:
-        nav_items.extend([
-            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-matrix">Remediation Matrix</button>',
-            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-cvss">CVSS Distribution</button>',
-            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-components">Component Coverage</button>',
-            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-flow">Decision Flow</button>',
-            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-historical">Historical Research</button>',
-        ])
-    nav_items.append(
-        f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>'
-    )
+        rail_items = [
+            '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-jump="acc-overview">Overview &amp; Summary</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-matrix">A. Remediation Matrix</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-cvss">B. CVSS Distribution</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-components">C. Component Coverage</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-flow">D. Decision Flow</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-historical">E. Historical Research</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-index">Active Findings Index</button>',
+        ]
+    else:
+        rail_items = [
+            '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Overview &amp; Heat Map</button>',
+            f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
+        ]
     overview_narrative = ""
     extra_panels: list[str] = []
     if not presentation:
-        return "".join(nav_items), overview_narrative, ""
+        return "".join(top_items), "".join(rail_items), overview_narrative, ""
 
     by_id = {finding["id"]: finding for finding in findings}
     known_ids = set(by_id)
@@ -771,14 +773,18 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
             inner_grid = re.sub(r'^<section class="card-section"><h2>.*?</h2>', "", rendered_sec, count=1)
             inner_grid = re.sub(r"</section>\s*$", "", inner_grid, count=1)
             overview_narrative = (
-                f'<details class="bc-accordion" open><summary><span>{escape(section["heading"])}</span></summary>'
+                f'<details id="acc-overview" class="bc-accordion" open><summary><span>{escape(section["heading"])}</span></summary>'
                 f'<div class="bc-accordion-body">{inner_grid}</div></details>'
             )
         else:
             vid = f"view-sec-{idx}"
-            nav_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{escape(_nav_label(section))} <span class="nav-count">{len(section["entries"])}</span></button>')
+            lbl = escape(_nav_label(section))
+            cnt = len(section["entries"])
+            top_items.append(f'<button type="button" class="top-tab" role="tab" aria-selected="false" data-view="{vid}">{lbl} <span class="nav-count">{cnt}</span></button>')
+            if not has_d3:
+                rail_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{lbl} <span class="nav-count">{cnt}</span></button>')
             extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
-    return "".join(nav_items), overview_narrative, "".join(extra_panels)
+    return "".join(top_items), "".join(rail_items), overview_narrative, "".join(extra_panels)
 
 
 def render_d3_dashboard(presentation: dict[str, Any] | None) -> tuple[str, str]:
@@ -831,7 +837,7 @@ def render(
         if consistency_errors:
             raise ValueError("; ".join(consistency_errors))
     summaries = risk_summary_map(presentation)
-    nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
+    top_nav, nav, overview_narrative, narrative_panels = render_views(presentation, report["findings"])
     counts = Counter(finding["evidence_status"] for finding in report["findings"])
     count_data = json.dumps(
         {"total": len(report["findings"]), **{status: counts[status] for status in (*ACTIVE, "REFUTED")}},
@@ -872,12 +878,14 @@ def render(
             metadata.insert(0, '<span class="status-pill" style="background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4">Operational Urgency: CRITICAL</span>')
         matrix_html = d3_dashboard_html
         dashboard_html = (
-            '<details class="bc-accordion"><summary><span>Active findings index (evidence-status table)</span></summary>'
+            '<details id="acc-index" class="bc-accordion"><summary><span>Active findings index (evidence-status table)</span></summary>'
             f'<div class="bc-accordion-body">{heatmap(report["findings"], note=hm_note)}</div></details>'
         )
+        rail_title = "On This Page"
     else:
         matrix_html = risk_matrix(report["findings"], cvss_context)
         dashboard_html = heatmap(report["findings"], note=hm_note)
+        rail_title = "Assessment Views"
     return template(
         "page.html",
         title=escape(title),
@@ -886,6 +894,8 @@ def render(
         conclusion=escape(report["conclusion"]),
         metadata="".join(metadata),
         count_data=count_data,
+        top_nav=top_nav,
+        rail_title=rail_title,
         nav=nav,
         kpis=render_kpis(report["findings"]),
         methodology=render_methodology(presentation),
