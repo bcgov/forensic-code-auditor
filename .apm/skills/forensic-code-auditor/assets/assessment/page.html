@@ -27,6 +27,8 @@ footer{background:#fff;border-top:1px solid #d8dce3;margin-top:2rem}
 .nav-btn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.55rem .7rem;border:1px solid transparent;border-radius:6px;background:transparent;color:#1f2937;font:inherit;font-size:.9rem;font-weight:600;line-height:1.25;cursor:pointer}
 .nav-btn:hover{background:#eef3fa;color:#013366}
 .nav-btn[aria-selected="true"]{background:#013366;color:#fff}
+.nav-btn[data-jump]{border-left:3px solid transparent;border-radius:0 6px 6px 0;padding-left:.65rem}
+.nav-btn[data-jump][aria-selected="true"]{background:#eef3fa;color:#013366;border-left-color:#013366}
 .nav-count{flex-shrink:0;font-size:.75rem;padding:.1rem .45rem;border-radius:999px;background:#e5e9f0;color:#1f2937;font-weight:700}
 .nav-btn[aria-selected="true"] .nav-count{background:rgba(255,255,255,.22);color:#fff}
 .rail-meta{margin-top:.85rem;padding-top:.85rem;border-top:1px solid #e5e9f0;display:flex;flex-direction:column;gap:.4rem}
@@ -133,6 +135,14 @@ h3{margin:0 0 .4rem;font-size:1.02rem;color:var(--color-brand-primary,#013366)}
 .b-critical,.b-high{background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4}
 .b-medium{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 .b-low{background:#e0edff;color:#1e40af;border-color:#bfdbfe}
+.b-cvss-crit{background:#7f1d1d;color:#fff;border-color:#7f1d1d}
+.b-cvss-high{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.b-cvss-med{background:#b45309;color:#fff;border-color:#b45309}
+.b-cvss-low{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.b-urgency-emergency{background:#7f1d1d;color:#fff;border-color:#7f1d1d}
+.b-urgency-critical{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.b-urgency-expedited{background:#c2410c;color:#fff;border-color:#c2410c}
+.b-urgency-scheduled{background:#b45309;color:#fff;border-color:#b45309}
 .b-status{background:#eef2f7;color:#1f2937;border-color:#cbd5e1}
 .plain-box{background:#f0f6ff;border-left:4px solid #013366;padding:.65rem .9rem;border-radius:0 4px 4px 0;margin:.4rem 0 .6rem;font-size:.94rem}
 .plain-box strong{display:block;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:#013366;margin-bottom:.15rem}

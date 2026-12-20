@@ -212,14 +212,42 @@ def heatmap(findings: list[dict[str, Any]], *, note: str = "") -> str:
     return template("heatmap.html", rows="\n".join(rows), note=note_html)
 
 
+def _cvss_badge(score: float | None) -> str:
+    """Return a high-contrast colored CVSS pill badge when a numeric score exists."""
+    if score is None:
+        return ""
+    cls = "b-cvss-crit" if score >= 9.0 else "b-cvss-high" if score >= 7.0 else "b-cvss-med" if score >= 4.0 else "b-cvss-low"
+    return f'<span class="badge {cls}">CVSS {score:.1f}</span>'
+
+
+def _urgency_badge(priority: str | None) -> str:
+    """Return a colored remediation urgency pill badge."""
+    if not priority:
+        return ""
+    cls_map = {
+        "EMERGENCY_ACTION": "b-urgency-emergency",
+        "CRITICAL_REMEDIATION": "b-urgency-critical",
+        "EXPEDITED_REMEDIATION": "b-urgency-expedited",
+        "SCHEDULED_REMEDIATION": "b-urgency-scheduled",
+    }
+    cls = cls_map.get(priority, "b-status")
+    return f'<span class="badge {cls}">{escape(priority.replace("_", " "))}</span>'
+
+
 # Render a single collapsible finding detail card with evidence and path metadata.
-def finding_detail(finding: dict[str, Any], summary: str | None = None, order: int = 0) -> str:
+def finding_detail(
+    finding: dict[str, Any],
+    summary: str | None = None,
+    order: int = 0,
+    decision: dict[str, Any] | None = None,
+) -> str:
     """Render an HTML detail article card for one canonical finding.
 
     Args:
         finding (dict[str, Any]): Finding dictionary.
         summary (str | None): Optional plain-language risk summary text.
         order (int): Zero-based display order attribute.
+        decision (dict[str, Any] | None): Optional canonical remediation decision.
 
     Returns:
         str: Rendered finding detail HTML string.
@@ -228,14 +256,18 @@ def finding_detail(finding: dict[str, Any], summary: str | None = None, order: i
     category = finding.get("category", "")
     sev = escape(finding["severity"])
     stat = escape(finding["evidence_status"])
+    stat_display = "HOST CHECK PENDING" if finding["evidence_status"] == "NON LIQUET" else stat
     verif = escape(finding["verification"])
+    score = decision.get("cvss_score") if decision else _extract_cvss(finding, summary)
+    urgency = decision.get("remediation_priority") if decision else None
     attrs = (
         f'id="{ident}" class="finding-card" data-order="{order}" '
         f'data-severity="{sev}" data-status="{stat}" data-category="{escape(category)}"'
     )
     badges = (
-        f'<div class="badges"><span class="badge b-{finding["severity"].lower()}">{sev}</span>'
-        f'<span class="badge b-status">{stat}</span><span class="badge b-status">{verif}</span>'
+        f'<div class="badges">{_cvss_badge(score)}<span class="badge b-{finding["severity"].lower()}">{sev}</span>'
+        f'{_urgency_badge(urgency)}'
+        f'<span class="badge b-status">{stat_display}</span><span class="badge b-status">{verif}</span>'
         + (f'<span class="badge b-status">{escape(category)}</span>' if category else "")
         + "</div>"
     )
@@ -719,11 +751,20 @@ def _render_section(section: dict[str, Any], by_id: dict[str, dict[str, Any]]) -
 
 
 def _nav_label(section: dict[str, Any]) -> str:
-    """Return a concise sidebar navigation label for a presentation section."""
+    """Return a concise single-row navigation label for a presentation section."""
+    purpose = section.get("purpose", "")
     heading = section["heading"]
-    if section.get("purpose") == "known_vulnerabilities" and len(heading) > 28:
-        return "Known Vulnerabilities"
-    return heading
+    short_map = {
+        "known_vulnerabilities": "Known CVEs",
+        "questions": "Questions",
+        "actions": "Actions",
+        "recommendations": "Actions",
+        "limits": "Limits",
+        "risk_summaries": "Risk Summaries",
+    }
+    if purpose in short_map:
+        return short_map[purpose]
+    return heading if len(heading) <= 22 else heading[:20] + "…"
 
 
 # Render tabbed navigation buttons, overview narrative, and secondary view panels.
@@ -739,8 +780,8 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
     """
     has_d3 = bool(presentation and "remediation_assessment" in presentation)
     top_items = [
-        '<button type="button" class="top-tab" role="tab" aria-selected="true" data-view="view-overview">Executive Overview</button>',
-        f'<button type="button" class="top-tab" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
+        '<button type="button" class="top-tab" role="tab" aria-selected="true" data-view="view-overview">Overview</button>',
+        f'<button type="button" class="top-tab" role="tab" aria-selected="false" data-view="view-findings">Findings <span class="nav-count">{len(findings)}</span></button>',
     ]
     if has_d3:
         rail_items = [
@@ -886,6 +927,11 @@ def render(
         matrix_html = risk_matrix(report["findings"], cvss_context)
         dashboard_html = heatmap(report["findings"], note=hm_note)
         rail_title = "Assessment Views"
+    decisions_by_id = {
+        d["id"]: d
+        for d in (presentation or {}).get("remediation_assessment", {}).get("decisions", [])
+        if "id" in d
+    }
     return template(
         "page.html",
         title=escape(title),
@@ -897,7 +943,7 @@ def render(
         top_nav=top_nav,
         rail_title=rail_title,
         nav=nav,
-        kpis=render_kpis(report["findings"]),
+        kpis="" if d3_dashboard_html else render_kpis(report["findings"]),
         methodology=render_methodology(presentation),
         ai_limits=template("ai-limits-notice.html"),
         dashboard=dashboard_html,
@@ -906,7 +952,10 @@ def render(
         overview_narrative=overview_narrative,
         narrative_panels=narrative_panels,
         filters=render_filters(report["findings"]),
-        details="\n".join(finding_detail(f, summaries.get(f["id"]), i) for i, f in enumerate(report["findings"])) or "<p>No findings recorded.</p>",
+        details="\n".join(
+            finding_detail(f, summaries.get(f["id"]), i, decisions_by_id.get(f["id"]))
+            for i, f in enumerate(report["findings"])
+        ) or "<p>No findings recorded.</p>",
     )
 
 
