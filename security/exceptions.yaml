@@ -17,3 +17,45 @@ exceptions:
     approver: repo-owner
     expires_at: 2027-03-20
     remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-59951
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline without MCP server/client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-116685
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline without MCP server/client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-116684
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline without MCP server/client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-116686
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline without MCP server/client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-115563
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline without MCP server/client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-132276
+    package: wcmatch
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins wcmatch==8.5.2; dev/CI-only scanner running on trusted repo files."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"

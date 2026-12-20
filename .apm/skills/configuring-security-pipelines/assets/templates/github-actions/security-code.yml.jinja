@@ -108,7 +108,7 @@ jobs:
           echo "tool=semgrep version=$(semgrep --version) date=$(date -u +%Y-%m-%d) target=."
           semgrep --test security/rules/semgrep
           set +e
-          semgrep --config security/rules/semgrep --json --output semgrep-report.json --metrics=off .
+          semgrep --config security/rules/semgrep --exclude security/rules/semgrep --json --output semgrep-report.json --metrics=off .
           SG_EXIT=$?
           set -e
           python3 security/evaluate_security_gate.py \
