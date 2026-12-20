@@ -416,5 +416,263 @@ class DashboardParityTests(unittest.TestCase):
             self.assertTrue(any("unverified installation/version" in e for e in errors))
 
 
+class HardenedEvidenceAndApplicabilityTests(unittest.TestCase):
+    """P3: All 12 deterministic artifact-integrity and applicability regression scenarios."""
+
+    def test_p3_01_valid_patch_artifact_correct_asset_and_cve(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "opatch-prod.txt"
+            art.write_text("Asset: forms-prod-01\nPatch  37112233  : applied on 2026-12-18\n", encoding="utf-8")
+            ev = {
+                "artifact": "opatch-prod.txt",
+                "sha256": sha256(art),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-2026-99010",
+                "target_asset": "forms-prod-01",
+                "patch_id": "37112233",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2026-99010",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["37112233"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertEqual(res["closure_certainty"], "DETERMINISTIC_ARTIFACT_VERIFIED")
+
+    def test_p3_02_correct_patch_wrong_asset_rejected(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "opatch-dev.txt"
+            art.write_text("Asset: forms-dev-99\nPatch  37112233  : applied\n", encoding="utf-8")
+            ev = {
+                "artifact": "opatch-dev.txt",
+                "sha256": sha256(art),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-2026-99010",
+                "target_asset": "forms-prod-01",
+                "patch_id": "37112233",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2026-99010",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["37112233"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-CONTENT-MISMATCH", res["triggered_policy_rules"])
+
+    def test_p3_03_real_artifact_missing_claimed_patch_rejected(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "opatch-other.txt"
+            art.write_text("Asset: forms-prod-01\nPatch  11111111  : unrelated patch\n", encoding="utf-8")
+            ev = {
+                "artifact": "opatch-other.txt",
+                "sha256": sha256(art),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-2026-99010",
+                "target_asset": "forms-prod-01",
+                "patch_id": "37112233",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2026-99010",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["37112233"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-CONTENT-MISMATCH", res["triggered_policy_rules"])
+
+    def test_p3_04_fabricated_nonexistent_artifact_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ev = {
+                "artifact": "does-not-exist.txt",
+                "sha256": "0" * 64,
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-2026-99010",
+                "target_asset": "forms-prod-01",
+                "patch_id": "37112233",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2026-99010",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 9.8,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["37112233"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertIn("INV-3.7-CLOSURE-REJECTED-MISSING-ARTIFACT", res["triggered_policy_rules"])
+
+    def test_p3_05_superseded_evidence_rejected(self) -> None:
+        ev = _valid_closure("CVE-2026-99011", "PATCH_INSTALLED")
+        ev["superseded_by"] = "opatch-2026-12-19.txt"
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-2026-99011",
+                "asset_id": "forms-prod-01",
+                "cvss_score": 9.8,
+                "installed_patch_verification": "VERIFIED_PATCHED",
+                "closure_evidence": [ev],
+            },
+            config=CFG,
+        )
+        self.assertNotEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+        self.assertIn("INV-3.7-CLOSURE-REJECTED-SUPERSEDED-EVIDENCE", res["triggered_policy_rules"])
+
+    def test_p3_07_inherited_shared_component_inferred_applicable(self) -> None:
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-2026-99012",
+                "cvss_score": 9.8,
+                "product_applicability": "CREDIBLE_APPLICABILITY",
+                "applicability_evidence": {"shared_component_present": True},
+                "lifecycle_status": "UNSUPPORTED_EOS",
+                "installed_patch_verification": "UNKNOWN",
+            },
+            config=CFG,
+        )
+        self.assertEqual(res["applicability_grade"], "INFERRED_APPLICABLE")
+        self.assertEqual(res["remediation_priority"], "EMERGENCY_ACTION")
+
+    def test_p3_08_feature_introduced_only_in_newer_release_excluded(self) -> None:
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-2026-99013",
+                "cvss_score": 9.8,
+                "deployed_version": "12.2.1.3.0",
+                "applicability_evidence": {
+                    "deployed_version": "12.2.1.3.0",
+                    "feature_introduced_in": "14.1.2.0.0",
+                    "authoritative_source": "Oracle Forms 14c New Features Guide",
+                },
+            },
+            config=CFG,
+        )
+        self.assertEqual(res["applicability_grade"], "VERIFIED_NOT_APPLICABLE")
+        self.assertEqual(res["remediation_priority"], "VERIFIED_NOT_APPLICABLE")
+        self.assertIn("APP-FEATURE-INTRODUCED-LATER", res["triggered_policy_rules"])
+
+    def test_p3_09_unsupported_release_omitted_from_advisory_potentially_applicable(self) -> None:
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-2026-99014",
+                "cvss_score": 9.8,
+                "product_applicability": "CREDIBLE_APPLICABILITY",
+                "lifecycle_status": "UNSUPPORTED_EOS",
+                "installed_patch_verification": "UNKNOWN",
+                "vendor_patch_availability": "NO_PATCH_AVAILABLE",
+            },
+            config=CFG,
+        )
+        self.assertEqual(res["applicability_grade"], "POTENTIALLY_APPLICABLE")
+        self.assertEqual(res["remediation_priority"], "EMERGENCY_ACTION")
+
+    def test_p3_10_historical_backported_patch_verified_remediated(self) -> None:
+        from evidence import sha256
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            art = root / "backport-inventory.json"
+            art.write_text(json.dumps({"asset_id": "forms-prod-01", "patches": ["BP-2019-2886"]}), encoding="utf-8")
+            ev = {
+                "artifact": "backport-inventory.json",
+                "sha256": sha256(art),
+                "proposition": "PATCH_INSTALLED",
+                "target_cve": "CVE-2019-2886",
+                "target_asset": "forms-prod-01",
+                "patch_id": "BP-2019-2886",
+                "collected_at": "2026-12-18",
+                "provenance": "opatch_lsinventory",
+                "verdict": "AFFIRMATIVE",
+            }
+            res = evaluate_vulnerability(
+                {
+                    "id": "CVE-2019-2886",
+                    "asset_id": "forms-prod-01",
+                    "cvss_score": 6.1,
+                    "installed_patch_verification": "VERIFIED_PATCHED",
+                    "fixed_by_patches": ["BP-2019-2886"],
+                    "closure_evidence": [ev],
+                },
+                config=CFG,
+                evidence_root=root,
+            )
+            self.assertEqual(res["remediation_priority"], "VERIFIED_REMEDIATED")
+            self.assertEqual(res["closure_certainty"], "DETERMINISTIC_ARTIFACT_VERIFIED")
+
+    def test_p3_11_unknown_applicability_with_critical_lifecycle_risk_escalates(self) -> None:
+        res = evaluate_vulnerability(
+            {
+                "id": "CVE-2026-99015",
+                "cvss_score": 9.8,
+                "product_applicability": "NOT_ESTABLISHED",
+                "component_applicability": "NOT_ESTABLISHED",
+                "lifecycle_status": "UNSUPPORTED_EOS",
+                "installed_patch_verification": "UNKNOWN",
+            },
+            config=CFG,
+        )
+        self.assertEqual(res["applicability_grade"], "APPLICABILITY_UNRESOLVED")
+        self.assertEqual(res["remediation_priority"], "EMERGENCY_ACTION")
+        self.assertIn("ESC-INDEPENDENT-LIFECYCLE-RISK", res["triggered_policy_rules"])
+
+    def test_p3_12_duplicate_cves_across_product_families_deduplicated(self) -> None:
+        payload = evaluate_assessment(
+            [
+                {"id": "CVE-2026-99020", "asset_id": "app-01", "product": "Oracle Fusion Middleware", "cvss_score": 9.8, "installed_patch_verification": "UNKNOWN"},
+                {"id": "CVE-2026-99020", "asset_id": "app-01", "product": "Oracle WebLogic Server", "cvss_score": 9.8, "known_exploitation": "CISA_KEV", "installed_patch_verification": "UNKNOWN"},
+            ],
+            config=CFG,
+        )
+        self.assertEqual(payload["summary"]["total_evaluated"], 1)
+        self.assertEqual(len(payload["decisions"]), 1)
+        self.assertEqual(payload["decisions"][0]["remediation_priority"], "EMERGENCY_ACTION")
+        self.assertIn("removed 1 duplicate", payload["populations"]["deduplication_note"])
+
+
 if __name__ == "__main__":
     unittest.main()
