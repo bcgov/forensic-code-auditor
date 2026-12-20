@@ -7,6 +7,26 @@
     "commit": "<full sha>"
   },
   "mode": "incremental_revalidation",
+  "audit_objective": "Verify authorization boundaries, state transitions, and known platform advisories",
+  "permitted_verification_methods": [
+    "static_analysis",
+    "local_synthetic_reproduction"
+  ],
+  "budgets": {
+    "max_retries": 2,
+    "time_limit_minutes": 60,
+    "api_cost_ceiling_usd": 0
+  },
+  "authorized_actions": [
+    "read_source",
+    "run_local_scanners",
+    "write_external_audit_workspace"
+  ],
+  "explicit_exclusions": [
+    "no_live_production_probing",
+    "no_cloud_upload_of_internal_code"
+  ],
+  "plan_approved": false,
   "systems": [
     {
       "product": "Oracle Forms",

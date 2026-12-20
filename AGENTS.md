@@ -7,7 +7,8 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 - [Architecture](ARCHITECTURE.md)
 - [Installation and migration](INSTALL.md)
 - [Canonical skill source](.apm/skills/forensic-code-auditor/SKILL.md)
-- [Adversarial PoC verifier skill](.apm/skills/adversarial-poc-verifier/SKILL.md)
+- [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
+- [Adversarial PoC verifier skill](.apm/skills/verifying-vulnerability-pocs/SKILL.md)
 - [Tests and limits](.apm/skills/forensic-code-auditor/references/testing.md)
 
 ## Invariants
@@ -20,8 +21,8 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 4. Preserve Step 0 plus the seven-step forensic method. Discover surfaces before conditional routing;
    record missing entry paths and complete or explicitly leave unresolved all operation contract items.
 5. Reproductions use explicitly authorized disposable local environments and synthetic data only.
-6. Edit `.apm/skills/forensic-code-auditor/` or `.apm/skills/adversarial-poc-verifier/`, never installed `.agents`, `.claude` or other harness copies.
-   Never transmit proprietary or internal `bcgov` source code to personal Colab VMs; `adversarial-poc-verifier` is strictly gated to `public`, `synthetic`, or `sanitized` slices.
+6. Edit `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/` or `.apm/skills/verifying-vulnerability-pocs/`, never installed `.agents`, `.claude` or other harness copies.
+   Never transmit proprietary or internal `bcgov` source code to personal Colab VMs; `verifying-vulnerability-pocs` is strictly gated to `public`, `synthetic`, or `sanitized` slices.
 7. Keep target checkouts in ignored `repos/`; private findings, local state and evidence belong in ignored
    `temp/` or `evidence/`. Runtime downloads, installed tools and private recovery bundles are not public assets.
 8. Crow and Raven may be optional local tools/targets; do not add them as package dependencies.

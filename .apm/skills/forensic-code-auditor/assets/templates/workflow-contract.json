@@ -1,0 +1,205 @@
+{
+  "contract_version": "1.0.0",
+  "skill": "forensic-code-auditor",
+  "description": "Canonical W0-W5 forensic audit workflow contract aligned 1:1 with references/audit-workflow-dag.mmd and scripts/audit_checklist.py.",
+  "steps": {
+    "W0_INTAKE": {
+      "title": "Guided intake interview and scope authorization",
+      "mandatory": true,
+      "requires": [],
+      "actor": "operator-and-analyst",
+      "outputs": ["intake.json", "execution-plan.json"],
+      "acceptance_criteria": "Intake decisions, classification, budgets, authorized actions, and explicit exclusions persisted and approved.",
+      "evidence_required": ["intake.json"],
+      "failure_handling": "Stop and ask unresolved intake decisions one at a time.",
+      "resume_rule": "Material scope or target change invalidates frozen plan pin and downstream receipts."
+    },
+    "W0_CHK": {
+      "title": "Initialize audit checklist and run pin",
+      "mandatory": true,
+      "requires": ["W0_INTAKE"],
+      "actor": "scripts/audit_checklist.py",
+      "outputs": ["audit-checklist.json", "run.json"],
+      "acceptance_criteria": "Workspace audit-checklist.json and frozen contract pin initialized.",
+      "evidence_required": ["audit-checklist.json"],
+      "failure_handling": "Abort before discovery if workspace is not isolated outside target repo.",
+      "resume_rule": "Verify existing run.json pin before resuming."
+    },
+    "W1_PRIOR": {
+      "title": "Inventory prior evidence and workspaces",
+      "mandatory": true,
+      "requires": ["W0_CHK"],
+      "actor": "forensic-systems-analyst",
+      "outputs": ["prior-evidence.json"],
+      "acceptance_criteria": "Prior audit workspaces and experiments inventoried or explicitly marked none.",
+      "evidence_required": ["prior-evidence.json"],
+      "failure_handling": "Record missing prior workspaces explicitly.",
+      "resume_rule": "Reuse if prior workspaces unchanged."
+    },
+    "W1_SINKS": {
+      "title": "Inventory operation sinks and attack surfaces",
+      "mandatory": true,
+      "requires": ["W0_CHK"],
+      "actor": "scripts/inventory_sinks.py",
+      "outputs": ["operations.json"],
+      "acceptance_criteria": "Protected state-changing operations and entry paths enumerated.",
+      "evidence_required": ["operations.json"],
+      "failure_handling": "Record unavailable entry paths; never assume absence.",
+      "resume_rule": "Re-run if target commit changes."
+    },
+    "W1_PLAT": {
+      "title": "Inventory platform and middleware components",
+      "mandatory": true,
+      "requires": ["W0_CHK"],
+      "actor": "scripts/inventory_platform.py",
+      "outputs": ["platform.json"],
+      "acceptance_criteria": "Runtime and middleware versions inventoried with provenance.",
+      "evidence_required": ["platform.json"],
+      "failure_handling": "Mark unverified host versions as VERSION UNVERIFIED.",
+      "resume_rule": "Re-run if platform sources change."
+    },
+    "W1_SEMGREP": {
+      "title": "Run optional static analysis (Semgrep / CodeQL)",
+      "mandatory": false,
+      "requires": ["W0_CHK"],
+      "actor": "semgrep-codeql",
+      "outputs": ["static-candidates.json"],
+      "acceptance_criteria": "Candidates collected with rule counts and exit status.",
+      "evidence_required": ["static-candidates.json"],
+      "failure_handling": "Record tool error or NOT_RUN without treating as clean.",
+      "resume_rule": "Optional; skip only with explicit justification."
+    },
+    "W1_ADV": {
+      "title": "Enumerate known advisories (NVD / CISA KEV)",
+      "mandatory": true,
+      "requires": ["W1_PLAT"],
+      "actor": "scripts/platform_advisories.py",
+      "outputs": ["platform-advisories.json"],
+      "acceptance_criteria": "Advisories enumerated for discovered components or missing feeds documented.",
+      "evidence_required": ["platform-advisories.json"],
+      "failure_handling": "Keep unresolved critical advisories visible.",
+      "resume_rule": "Re-enumerate if advisory sources updated."
+    },
+    "W2_JOIN": {
+      "title": "Triage and route discovered surfaces",
+      "mandatory": true,
+      "requires": ["W1_PRIOR", "W1_SINKS", "W1_ADV"],
+      "actor": "forensic-systems-analyst",
+      "outputs": ["surface-triage.json"],
+      "acceptance_criteria": "All discovered surfaces mapped to specialist reviews or justified exclusions.",
+      "evidence_required": ["surface-triage.json"],
+      "failure_handling": "Block W3 until all mandatory W1 discovery steps complete.",
+      "resume_rule": "Re-triage if new surfaces are discovered."
+    },
+    "W3_SURF": {
+      "title": "Execute applicable specialist surface reviews",
+      "mandatory": true,
+      "requires": ["W2_JOIN"],
+      "actor": "forensic-systems-analyst",
+      "outputs": ["surface-findings.json"],
+      "acceptance_criteria": "Seven-step forensic dossiers completed for selected operations.",
+      "evidence_required": ["surface-findings.json"],
+      "failure_handling": "Record missing evidence as NON LIQUET rather than guessing.",
+      "resume_rule": "Resume per operation dossier."
+    },
+    "W3_PERS": {
+      "title": "Consult optional read-only personas or verifying-vulnerability-pocs",
+      "mandatory": false,
+      "requires": ["W2_JOIN"],
+      "actor": "optional-personas",
+      "outputs": ["model-leads.json"],
+      "acceptance_criteria": "Every lead recorded in lead ledger with disposition and deciding path:line.",
+      "evidence_required": ["model-leads.json"],
+      "failure_handling": "Never drop or soften leads; obey data-classification gate.",
+      "resume_rule": "Optional per engagement."
+    },
+    "W4_ANALYST": {
+      "title": "Adjudicate findings and synthesize report.json",
+      "mandatory": true,
+      "requires": ["W3_SURF"],
+      "actor": "forensic-systems-analyst",
+      "outputs": ["report.json"],
+      "acceptance_criteria": "Schema-v2 report.json synthesized with independent evidence/verification/assurance fields.",
+      "evidence_required": ["report.json"],
+      "failure_handling": "Preserve unresolved critical risks visibly.",
+      "resume_rule": "Re-synthesize if W3 findings change."
+    },
+    "W4_EXCL": {
+      "title": "Challenge exclusions and vendor claims",
+      "mandatory": true,
+      "requires": ["W4_ANALYST"],
+      "actor": "scripts/exclusion_review.py",
+      "outputs": ["exclusion-review.json"],
+      "acceptance_criteria": "Every exclusion or NOT_APPLICABLE claim backed by affirmative evidence.",
+      "evidence_required": ["exclusion-review.json"],
+      "failure_handling": "Reject unsupported exclusions.",
+      "resume_rule": "Re-run after any report edit."
+    },
+    "W5_VAL_REP": {
+      "title": "Validate report evidence and schema v2",
+      "mandatory": true,
+      "requires": ["W4_EXCL"],
+      "actor": "scripts/validate_report.py",
+      "outputs": ["report-validation.json"],
+      "acceptance_criteria": "validate_report.py exits 0 with evidence hashes verified.",
+      "evidence_required": ["report-validation.json"],
+      "failure_handling": "Fix schema or evidence gaps before rendering HTML.",
+      "resume_rule": "Re-run after report changes."
+    },
+    "W5_EXEC": {
+      "title": "Review plain-language summary and deterministic remediation policy",
+      "mandatory": true,
+      "requires": ["W5_VAL_REP"],
+      "actor": "scripts/remediation_policy.py",
+      "outputs": ["remediation-policy.json"],
+      "acceptance_criteria": "13-dimension remediation decisions computed deterministically.",
+      "evidence_required": ["remediation-policy.json"],
+      "failure_handling": "Do not downgrade published CVSS on missing host verification.",
+      "resume_rule": "Recompute if findings change."
+    },
+    "W5_PRES": {
+      "title": "Save presentation JSON and render offline assessment.html",
+      "mandatory": true,
+      "requires": ["W5_EXEC"],
+      "actor": "scripts/render_assessment.py",
+      "outputs": ["assessment.html"],
+      "acceptance_criteria": "Self-contained offline HTML dashboard rendered with vendored D3.js.",
+      "evidence_required": ["assessment.html"],
+      "failure_handling": "Fail on external CDN references or JSON/HTML mismatch.",
+      "resume_rule": "Re-render after presentation edits."
+    },
+    "W5_VAL_ASSESS": {
+      "title": "Validate assessment JSON and HTML parity",
+      "mandatory": true,
+      "requires": ["W5_PRES"],
+      "actor": "scripts/validate_assessment.py",
+      "outputs": ["assessment-validation.json"],
+      "acceptance_criteria": "validate_assessment.py confirms JSON/HTML reconciliation.",
+      "evidence_required": ["assessment-validation.json"],
+      "failure_handling": "Reconcile mismatches before closeout.",
+      "resume_rule": "Re-run after re-render."
+    },
+    "W5_CHK_VER": {
+      "title": "Verify checklist, receipts, and delivery records",
+      "mandatory": true,
+      "requires": ["W5_VAL_ASSESS"],
+      "actor": "scripts/audit_checklist.py",
+      "outputs": ["validation-report.json", "completed.md"],
+      "acceptance_criteria": "audit_checklist.py verify and workflow_gate.py verify both exit 0.",
+      "evidence_required": ["validation-report.json"],
+      "failure_handling": "Withhold completed.md until all mandatory receipts and checklist items verify.",
+      "resume_rule": "Re-run verify after resolving gaps."
+    },
+    "W5_RETRO": {
+      "title": "Record post-audit retrospective and limitations",
+      "mandatory": true,
+      "requires": ["W5_CHK_VER"],
+      "actor": "forensic-systems-analyst",
+      "outputs": ["retrospective.md"],
+      "acceptance_criteria": "Assurance coverage, gaps, and remaining limitations accurately recorded.",
+      "evidence_required": ["retrospective.md"],
+      "failure_handling": "Explicitly record unverified surfaces.",
+      "resume_rule": "Append-only post-audit notes."
+    }
+  }
+}

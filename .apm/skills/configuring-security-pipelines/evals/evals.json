@@ -1,0 +1,30 @@
+[
+  {
+    "query": "Set up pre-commit security hooks and GitHub Actions Trivy and Semgrep workflows for this repository",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn the fail-open authorization finding from our forensic audit into a permanent Semgrep regression rule and CI merge gate",
+    "should_trigger": true
+  },
+  {
+    "query": "Audit our .github/workflows security pipelines for unpinned actions, excessive permissions, and expired security/exceptions.yaml entries",
+    "should_trigger": true
+  },
+  {
+    "query": "Inventory this repo's languages, Dockerfiles, and Terraform to recommend an incremental security scanner stack",
+    "should_trigger": true
+  },
+  {
+    "query": "Run a full seven-step forensic logic audit of the Oracle Forms authorization triggers in this codebase",
+    "should_trigger": false
+  },
+  {
+    "query": "Verify this Semgrep candidate finding on a Colab L4 GPU and reproduce it in local Podman",
+    "should_trigger": false
+  },
+  {
+    "query": "What time is it in Vancouver?",
+    "should_trigger": false
+  }
+]

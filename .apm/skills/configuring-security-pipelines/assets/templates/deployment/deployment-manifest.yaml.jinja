@@ -1,0 +1,63 @@
+# Structural deployment blueprint for configuring-security-pipelines.
+# Consumed by operators and scripts/generate_security_pipeline.py.
+schema_version: "1.0.0"
+repository: "[[ repo_name ]]"
+default_branch: "[[ default_branch ]]"
+enforcement_mode: "[[ enforcement_mode ]]"
+
+components:
+  - group: policy
+    template: scanner-configs/policy.yaml.jinja
+    destination: security/policy.yaml
+    when: always
+    rollout_phase: 1
+  - group: policy
+    template: scanner-configs/exceptions.yaml.jinja
+    destination: security/exceptions.yaml
+    when: always
+    rollout_phase: 1
+  - group: policy
+    template: scanner-configs/requirements-security.in.jinja
+    destination: security/requirements-security.in
+    when: always
+    rollout_phase: 1
+  - group: policy
+    template: deployment/security-readme.md.jinja
+    destination: security/README.md
+    when: always
+    rollout_phase: 1
+  - group: pre-commit
+    template: pre-commit/.pre-commit-config.yaml.jinja
+    destination: .pre-commit-config.yaml
+    when: always
+    rollout_phase: 2
+  - group: pre-commit
+    template: pre-commit/run_local_checks.py.jinja
+    destination: security/run_local_checks.py
+    when: always
+    rollout_phase: 2
+  - group: workflows
+    template: github-actions/dependabot.yml.jinja
+    destination: .github/dependabot.yml
+    when: always
+    rollout_phase: 1
+  - group: workflows
+    template: github-actions/security-code.yml.jinja
+    destination: .github/workflows/security-code.yml
+    when: always
+    rollout_phase: 1
+  - group: workflows
+    template: github-actions/security-dependencies.yml.jinja
+    destination: .github/workflows/security-dependencies.yml
+    when: always
+    rollout_phase: 1
+  - group: workflows
+    template: github-actions/security-container.yml.jinja
+    destination: .github/workflows/security-container.yml
+    when: dockerfiles_present
+    rollout_phase: 1
+  - group: workflows
+    template: github-actions/security-scheduled.yml.jinja
+    destination: .github/workflows/security-scheduled.yml
+    when: always
+    rollout_phase: 3

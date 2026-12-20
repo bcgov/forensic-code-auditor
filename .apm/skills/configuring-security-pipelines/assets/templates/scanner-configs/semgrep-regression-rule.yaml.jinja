@@ -1,0 +1,24 @@
+rules:
+  - id: [[ rule_id ]]
+    languages: [[[ rule_language ]]]
+    severity: ERROR
+    message: >-
+      Authorization check catches an exception and returns True (fail-open).
+      Return False or re-raise on authorization failure.
+    metadata:
+      category: security
+      source_audit: forensic-code-auditor
+      cwe: "CWE-755: Improper Handling of Exceptional Conditions"
+    patterns:
+      - pattern: |
+          try:
+              ...
+          except $ERR:
+              ...
+              return True
+      - pattern-inside: |
+          def $FUNC(...):
+              ...
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: (?i).*(auth|perm|allow|access|check_role|can_).*
