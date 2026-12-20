@@ -58,7 +58,13 @@ Each `known_vulnerabilities` entry may carry `deployed_version`, `version_assess
 
 Start with [the presentation example](../assets/templates/assessment-presentation.example.json).
 Use [the presentation schema](../assets/templates/assessment-presentation.schema.json) to check
-structure. The save and render commands require `jsonschema` when using presentation JSON.
+structure. When `remediation_assessment` (from `scripts/remediation_policy.py`, schema
+`assets/templates/remediation-policy.schema.json`) is present, `render_assessment.py` embeds the
+locally vendored D3.js v7.9.0 build (`assets/vendor/d3/d3.v7.9.0.min.js`) inline with zero external
+CDN calls and renders B.C. Design System accordions and a sticky top navigation bar (see
+[remediation criticality methodology](remediation-criticality-methodology.md)). `validate_assessment.py`
+rejects external `<script>`/`<link>` URLs, tampered canonical decisions, and non-null deployment CVE
+counts on unverified components. The save and render commands require `jsonschema` when using presentation JSON.
 
 ```sh
 python3 scripts/save_assessment_json.py assessment.json --input draft.json
