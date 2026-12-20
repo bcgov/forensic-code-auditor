@@ -1,0 +1,26 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+# Shift-left pre-commit hooks matching CI security enforcement.
+# Install: pip install pre-commit && pre-commit install
+# Set SECURITY_HOOKS_STRICT=1 to fail commits when local scanner binaries are missing.
+repos:
+  - repo: local
+    hooks:
+      - id: trivy-fs-fast
+        name: Trivy fast IaC & misconfiguration scan
+        entry: python3 security/run_local_checks.py --check trivy
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: gitleaks-protect
+        name: Gitleaks staged secret scan (redacted)
+        entry: python3 security/run_local_checks.py --check gitleaks
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: semgrep-regression-rules
+        name: Run repository Semgrep security regression rules
+        entry: python3 security/run_local_checks.py --check semgrep
+        language: system
+        pass_filenames: true
+        files: \.(py|js|ts|tsx|java|cs|go|php)$
+        stages: [pre-commit]

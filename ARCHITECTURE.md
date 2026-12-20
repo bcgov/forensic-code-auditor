@@ -9,7 +9,7 @@ Local checkouts live in ignored `repos/`; temporary scratch state lives in ignor
 audit workspaces/findings default to an external directory (`../security-audits/<target>-<YYYY-MM-DD>/`)
 outside both the target and skill repositories.
 
-The canonical distribution roots are `.apm/skills/forensic-code-auditor/` and `.apm/skills/adversarial-poc-verifier/`. `apm.yml` includes both
+The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, and `.apm/skills/verifying-vulnerability-pocs/`. `apm.yml` includes all three
 skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
 
 ## Analytical flow
@@ -52,7 +52,7 @@ authorization. New procedures are manual references, not an automatic orchestrat
 
 ## Model-assisted verification and discovery
 
-The companion `adversarial-poc-verifier` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
+The companion `verifying-vulnerability-pocs` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
 **verification** (one scanner candidate to a reachability verdict, `verify_finding.py`) and **discovery** (line-numbered file
 sections to attack leads, `build_discovery_payloads.py --style attacker|reviewer|modeler|variant|blast|forensic`). Persona
 styles load their system prompt from `forensic-code-auditor/agents/`, so each persona has one source. A classification gate

@@ -1,0 +1,34 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+name: Security - Workflow Hardening (actionlint & zizmor)
+
+on:
+  pull_request:
+    branches: [[[ default_branch ]]]
+    paths:
+      - '.github/workflows/**'
+      - 'security/**'
+      - '.pre-commit-config.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint-and-audit:
+    name: Audit GitHub Actions (actionlint & zizmor)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint on GitHub Actions workflows
+        run: |
+          actionlint -version
+          actionlint .github/workflows/*.yml
+
+      - name: Run zizmor GitHub Actions security audit
+        run: |
+          zizmor --version
+          zizmor .github/workflows/

@@ -16,5 +16,8 @@ dependencies:
   mcp: []
 includes:
   - .apm/skills/forensic-code-auditor
-  - .apm/skills/adversarial-poc-verifier
+  - .apm/skills/configuring-security-pipelines
+  - .apm/skills/verifying-vulnerability-pocs
+  - .apm/agents/security-pipeline-reviewer.md
+  - .apm/agents/forensic-audit-challenger.md
 scripts: {}

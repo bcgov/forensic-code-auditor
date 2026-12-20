@@ -1,0 +1,42 @@
+flowchart TD
+    subgraph P0["S0-S2 · Guided Intake, Auto-Discovery & Plan Freeze"]
+        D0["Auto-discover locally<br/>Repo profile, languages, Dockerfiles, IaC,<br/>existing CI & local tool readiness (--check-env)"]
+        Q1["Q1: Authorize read-only GitHub check?<br/>(CodeQL Default Setup, Rulesets, Dependabot)"]
+        Q2["Q2: Install missing local tools?<br/>(trivy, gitleaks, semgrep, actionlint, zizmor, pre-commit)"]
+        Q3["Q3: Starting PR mode?<br/>Observe first (report-only) vs Enforce now"]
+        Q4{"Containers or Cloud<br/>Deployments Detected?"}
+        Q4_YES["Conditional Deployment Interview<br/>(Dockerfiles, registries, SBOM, Azure/OCP envs)"]
+        Q5["Q4: GitHub Branch Governance?<br/>(Keep unchanged for Phase 1 vs update Ruleset)"]
+        PLAN["Freeze execution-plan.json + SHA-256 pin<br/>Obtain explicit Owner Approval (S2_PLAN_APPROVAL)"]
+
+        D0 --> Q1 --> Q2 --> Q3 --> Q4
+        Q4 -- Yes --> Q4_YES --> Q5
+        Q4 -- "No (NOT_APPLICABLE)" --> Q5
+        Q5 --> PLAN
+    end
+
+    subgraph P1["Phase 1 · Observe & Verify Locally (report-only)"]
+        S3["S3_CONFIGURE<br/>Generate adaptive controls & locked requirements<br/>(preserve existing CI, skip redundant CodeQL)"]
+        S4["S4_VALIDATE_CONFIG<br/>validate_security_pipeline.py + actionlint + zizmor"]
+        S5["S5_EXECUTE_SCANNERS<br/>semgrep --test, semgrep, trivy fs, gitleaks --redact"]
+        S6["S6_EVALUATE_GATES<br/>Central policy gate (PASS/FAIL/NOT_RUN/INCOMPLETE_COVERAGE)"]
+        S7["S7_CLOSEOUT<br/>Verify SHA-256 receipts & 6 conclusions -> completed.md"]
+
+        S3 --> S4 --> S5 --> S6 --> S7
+    end
+
+    subgraph P2["Phase 2 · Live PR Verification & Enforcement"]
+        PR["Open feature branch PR to main<br/>Run GitHub Actions workflows live"]
+        CHECKS["Reconcile actual emitted GitHub check names<br/>Fix any real findings or record time-limited exceptions"]
+        ENFORCE["Owner approves Phase 2:<br/>Flip policy.yaml to enforce & update main Ruleset"]
+
+        PR --> CHECKS --> ENFORCE
+    end
+
+    subgraph P3["Phase 3 · Continuous Hygiene"]
+        SCHED["Weekly CVE rescan & deduplicated tracking issue<br/>Turn forensic-code-auditor findings into Semgrep rules"]
+    end
+
+    PLAN --> S3
+    S7 --> PR
+    ENFORCE --> SCHED

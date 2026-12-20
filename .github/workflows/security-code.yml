@@ -1,0 +1,116 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+name: Security - Code, SAST, IaC & Secrets Scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-config-and-secrets:
+    name: Trivy IaC & Misconfiguration Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy misconfiguration scan (JSON)
+        id: trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig
+          format: json
+          output: trivy-config.json
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: '0'
+
+      - name: Evaluate Trivy findings via central policy gate
+        run: |
+          python3 security/evaluate_security_gate.py \
+            --policy security/policy.yaml \
+            --exceptions security/exceptions.yaml \
+            --report trivy-config.json \
+            --tool trivy \
+            --target repo-config \
+            --scanner-exit-code 0
+
+      - name: Upload config scan summary (non-secret)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-config-report
+          path: trivy-config.json
+          retention-days: 30
+
+  gitleaks-secret-scan:
+    name: Gitleaks Secret Scan (Redacted)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Gitleaks (redacted output, never uploaded as raw artifact)
+        run: |
+          set +e
+          gitleaks detect --source . --redact --report-format json --report-path gitleaks-redacted.json --exit-code 1
+          GL_EXIT=$?
+          set -e
+          SCANNED=$(git ls-files | wc -l | tr -d ' ')
+          python3 security/evaluate_security_gate.py \
+            --policy security/policy.yaml \
+            --exceptions security/exceptions.yaml \
+            --report gitleaks-redacted.json \
+            --tool gitleaks \
+            --target repo-secrets \
+            --scanner-exit-code "$GL_EXIT" \
+            --scanned-targets "$SCANNED"
+
+  semgrep-sast:
+    name: Semgrep General & Custom Regression Rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Run Semgrep rule tests and repository scan via locked requirements
+        run: |
+          if [ ! -f security/requirements-security.txt ]; then
+            echo "ERROR: security/requirements-security.txt missing. Compile security/requirements-security.in with pip-compile." >&2
+            exit 1
+          fi
+          python -m pip install --no-cache-dir -r security/requirements-security.txt
+          echo "tool=semgrep version=$(semgrep --version) date=$(date -u +%Y-%m-%d) target=."
+          semgrep --test security/rules/semgrep
+          set +e
+          semgrep --config security/rules/semgrep --json --output semgrep-report.json --metrics=off .
+          SG_EXIT=$?
+          set -e
+          python3 security/evaluate_security_gate.py \
+            --policy security/policy.yaml \
+            --exceptions security/exceptions.yaml \
+            --report semgrep-report.json \
+            --tool semgrep \
+            --target repo-sast \
+            --scanner-exit-code "$SG_EXIT"

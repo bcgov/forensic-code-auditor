@@ -1,0 +1,9 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+# Security scanner & policy-evaluator intent file.
+# Compile deterministically with:
+#   pip-compile --generate-hashes security/requirements-security.in -o security/requirements-security.txt
+# Never run ad-hoc unpinned `pip install` in CI workflows.
+
+semgrep>=1.100.0
+pip-audit>=2.7.3
+pyyaml>=6.0.2

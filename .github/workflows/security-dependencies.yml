@@ -1,0 +1,96 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+name: Security - Dependency Scan
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: GitHub Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run GitHub Dependency Review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: always
+
+  trivy-dependency-scan:
+    name: Trivy Dependency Manifest Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy filesystem vulnerability scan (all severities, unfixed visible)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: json
+          output: trivy-deps.json
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: '0'
+
+      - name: Evaluate dependency findings via central policy gate
+        run: |
+          python3 security/evaluate_security_gate.py \
+            --policy security/policy.yaml \
+            --exceptions security/exceptions.yaml \
+            --report trivy-deps.json \
+            --tool trivy \
+            --target dependency-manifests \
+            --scanner-exit-code 0
+
+      - name: Upload dependency scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-dependency-report
+          path: trivy-deps.json
+          retention-days: 30
+
+  pip-audit:
+    name: Python pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install locked security tools and run pip-audit
+        run: |
+          if [ ! -f security/requirements-security.txt ]; then
+            echo "ERROR: security/requirements-security.txt missing. Compile security/requirements-security.in with pip-compile." >&2
+            exit 1
+          fi
+          python -m pip install --no-cache-dir -r security/requirements-security.txt
+          echo "tool=pip-audit version=$(pip-audit --version) date=$(date -u +%Y-%m-%d)"
+          set +e
+          pip-audit -r .apm/skills/configuring-security-pipelines/requirements-tests.txt -f json -o pip-audit.json
+          PA_EXIT=$?
+          set -e
+          python3 security/evaluate_security_gate.py --policy security/policy.yaml --exceptions security/exceptions.yaml --report pip-audit.json --tool pip-audit --target python-deps --scanner-exit-code "$PA_EXIT"

@@ -1,0 +1,8 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

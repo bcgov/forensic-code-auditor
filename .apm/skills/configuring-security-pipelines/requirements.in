@@ -1,0 +1,12 @@
+# Optional runtime Python dependencies for configuring-security-pipelines scripts
+# (All scripts also include zero-dependency Python stdlib fallbacks.)
+#
+# External non-Python CLI scanner binaries (dev/audit tools per dependency-management.md §15-18;
+# install via official OS packages, not ad-hoc pip install):
+#   - trivy      (dependency manifest CVE + IaC/config + container scan)
+#   - gitleaks   (secret scanning)
+#   - actionlint (GitHub Actions syntax & correctness)
+#   - zizmor     (GitHub Actions security audit)
+#   - pre-commit (local shift-left hook runner)
+jinja2>=3.1.6
+pyyaml>=6.0.2

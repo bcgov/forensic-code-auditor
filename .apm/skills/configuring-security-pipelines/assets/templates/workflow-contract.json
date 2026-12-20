@@ -1,0 +1,103 @@
+{
+  "contract_version": "1.0.0",
+  "skill": "configuring-security-pipelines",
+  "description": "Canonical W0-W5 workflow contract for repeatable, evidence-backed security pipeline configuration.",
+  "steps": {
+    "S0_INTAKE": {
+      "title": "Guided intake and authorization",
+      "mandatory": true,
+      "requires": [],
+      "actor": "operator-and-agent",
+      "inputs": ["target_repo"],
+      "outputs": ["intake.json"],
+      "acceptance_criteria": "All unresolved intake decisions recorded in validated intake.json with explicit local/remote permissions.",
+      "evidence_required": ["intake.json"],
+      "failure_handling": "Stop and ask unresolved intake questions one decision at a time.",
+      "resume_rule": "Re-validate intake.json digest; reconfirm if target or scope changed."
+    },
+    "S1_INVENTORY": {
+      "title": "Deterministic repository inventory",
+      "mandatory": true,
+      "requires": ["S0_INTAKE"],
+      "actor": "scripts/inventory_security_controls.py",
+      "inputs": ["intake.json"],
+      "outputs": ["evidence/inventory.json"],
+      "acceptance_criteria": "Languages, manifests, Dockerfiles, IaC, and existing controls deterministically inventoried.",
+      "evidence_required": ["evidence/inventory.json"],
+      "failure_handling": "Abort if target repository is unreadable.",
+      "resume_rule": "Reuse receipt if target commit unchanged; re-run if repository changed."
+    },
+    "S2_PLAN_APPROVAL": {
+      "title": "Freeze execution plan and confirm approval",
+      "mandatory": true,
+      "requires": ["S1_INVENTORY"],
+      "actor": "human-owner",
+      "inputs": ["intake.json", "evidence/inventory.json"],
+      "outputs": ["execution-plan.json"],
+      "acceptance_criteria": "Owner approved the exact execution-plan.json digest and modification boundaries.",
+      "evidence_required": ["execution-plan.json"],
+      "failure_handling": "Do not modify target files if owner refuses authorization.",
+      "resume_rule": "Any material change to intake or plan invalidates S2_PLAN_APPROVAL and downstream receipts."
+    },
+    "S3_CONFIGURE": {
+      "title": "Incremental pipeline generation and reconciliation",
+      "mandatory": true,
+      "requires": ["S2_PLAN_APPROVAL"],
+      "actor": "scripts/generate_security_pipeline.py",
+      "inputs": ["execution-plan.json", "intake.json"],
+      "outputs": ["evidence/generation-receipt.json"],
+      "acceptance_criteria": "Templates rendered safely without symlink escape, preserving/reconciling existing controls.",
+      "evidence_required": ["evidence/generation-receipt.json"],
+      "failure_handling": "Fail closed on path traversal, symlink, or unapproved plan digest.",
+      "resume_rule": "Idempotent regeneration skips already-written files."
+    },
+    "S4_VALIDATE_CONFIG": {
+      "title": "Validate pipeline syntax, hardening, and policy",
+      "mandatory": true,
+      "requires": ["S3_CONFIGURE"],
+      "actor": "scripts/validate_security_pipeline.py",
+      "inputs": ["evidence/generation-receipt.json"],
+      "outputs": ["evidence/pipeline-validation.json"],
+      "acceptance_criteria": "Validator exits 0 with status PASS (valid YAML, 40-char SHAs, persist-credentials: false, rule dirs present).",
+      "evidence_required": ["evidence/pipeline-validation.json"],
+      "failure_handling": "Remediate validation findings before running scanners.",
+      "resume_rule": "Re-run after any workflow, pre-commit, policy, or exception edit."
+    },
+    "S5_EXECUTE_SCANNERS": {
+      "title": "Execute required local scanners and rule tests",
+      "mandatory": true,
+      "requires": ["S4_VALIDATE_CONFIG"],
+      "actor": "semgrep-trivy-gitleaks-scanners",
+      "inputs": ["evidence/pipeline-validation.json"],
+      "outputs": ["evidence/scanner-output.json"],
+      "acceptance_criteria": "Required scanners executed with tool version, DB date, exit code, and non-zero target coverage.",
+      "evidence_required": ["evidence/scanner-output.json"],
+      "failure_handling": "Record crash or missing binary explicitly; never mark PASS without execution.",
+      "resume_rule": "Re-run scanners if repository or rules changed."
+    },
+    "S6_EVALUATE_GATES": {
+      "title": "Evaluate central deterministic policy gate",
+      "mandatory": true,
+      "requires": ["S5_EXECUTE_SCANNERS"],
+      "actor": "scripts/evaluate_security_gate.py",
+      "inputs": ["evidence/scanner-output.json"],
+      "outputs": ["evidence/gate-result.json"],
+      "acceptance_criteria": "Gate evaluated policy.yaml and exceptions.yaml with non-zero coverage and visible unfixed risks.",
+      "evidence_required": ["evidence/gate-result.json"],
+      "failure_handling": "Block completion on NOT_CONFIGURED, NOT_RUN, INCOMPLETE_COVERAGE, or unexcepted enforce FAIL.",
+      "resume_rule": "Re-evaluate whenever policy.yaml, exceptions.yaml, or scanner output changes."
+    },
+    "S7_CLOSEOUT": {
+      "title": "Verify run evidence and publish handoff",
+      "mandatory": true,
+      "requires": ["S6_EVALUATE_GATES"],
+      "actor": "scripts/workflow_runner.py",
+      "inputs": ["evidence/gate-result.json"],
+      "outputs": ["validation-report.json", "completed.md"],
+      "acceptance_criteria": "Trace replay, contract pin, SHA-256 receipts, and remote-setting verification status confirmed.",
+      "evidence_required": ["validation-report.json"],
+      "failure_handling": "Withhold completed.md and list missing receipts or unverified remote controls.",
+      "resume_rule": "Re-run verify after closing remaining gaps."
+    }
+  }
+}

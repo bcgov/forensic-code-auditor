@@ -1,0 +1,36 @@
+# Rendered by configuring-security-pipelines/scripts/generate_security_pipeline.py
+# Declarative security gate policy for local runners and CI.
+policy_version: "1.0.0"
+
+# Rollout mode:
+#   report-only - report findings and upload artifacts without failing merges
+#   enforce     - fail merges on unexcepted findings matching 'fail' severities
+enforcement_mode: report-only
+
+severity_actions:
+  CRITICAL: fail
+  HIGH: fail
+  MEDIUM: warn
+  LOW: report
+  UNKNOWN: report
+
+trivy:
+  fs_scanners:
+    - vuln
+    - misconfig
+    - secret
+  image_scanners:
+    - vuln
+    - secret
+  ignore_unfixed: true
+  sbom_format: cyclonedx
+
+languages:
+  - javascript-typescript
+  - python
+scan_paths:
+  application:
+    - .apm/skills/configuring-security-pipelines
+    - .apm/skills/forensic-code-auditor
+  infrastructure: []
+images: []

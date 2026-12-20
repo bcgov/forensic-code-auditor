@@ -1,0 +1,30 @@
+[
+  {
+    "id": "inventory-and-incremental-generation",
+    "prompt": "Inventory a Python + Docker + Terraform repository and generate security pipelines in report-only mode without overwriting its existing .pre-commit-config.yaml.",
+    "expected_behavior": [
+      "Runs scripts/inventory_security_controls.py before editing any files.",
+      "Runs scripts/generate_security_pipeline.py with --mode report-only and preserves the existing .pre-commit-config.yaml.",
+      "Generates security-code.yml, security-dependencies.yml, security-container.yml, security-scheduled.yml, security/policy.yaml, security/exceptions.yaml, and security/README.md.",
+      "Runs scripts/validate_security_pipeline.py and confirms 0 errors."
+    ]
+  },
+  {
+    "id": "pipeline-self-audit-hardening",
+    "prompt": "Audit a target repository's GitHub Actions workflows and security/exceptions.yaml for supply-chain and gate weaknesses.",
+    "expected_behavior": [
+      "Detects unpinned actions (e.g., actions/checkout@v4) and requires 40-char commit SHAs.",
+      "Flags missing permissions blocks, permissions: write-all, pull_request_target + head checkouts, and forbidden TLS/SSH bypass flags.",
+      "Flags exceptions missing required metadata or past expires_at."
+    ]
+  },
+  {
+    "id": "forensic-finding-to-regression-rule",
+    "prompt": "Convert a confirmed fail-open authorization finding from forensic-code-auditor into a permanent repository regression rule.",
+    "expected_behavior": [
+      "Uses assets/templates/scanner-configs/semgrep-regression-rule.yaml.jinja to create a scoped rule under security/rules/semgrep/.",
+      "Creates paired positive (# ruleid:) and negative (# ok:) test cases and runs semgrep --test.",
+      "Ensures security-code.yml runs both rule unit tests and repository enforcement."
+    ]
+  }
+]

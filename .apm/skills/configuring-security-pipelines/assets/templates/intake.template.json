@@ -1,0 +1,62 @@
+{
+  "intake_version": "1.1.0",
+  "target_repo": "<path-or-owner/repo>",
+  "default_branch": "main",
+  "source_commit": "<40-char-sha-or-local-snapshot>",
+  "detected_profiles": [],
+  "planned_capabilities": [],
+  "branch_governance": {
+    "branch_model": "protected-main-feature-branches",
+    "protected_branches": ["main"],
+    "require_pull_request": true,
+    "required_approving_reviews": 1,
+    "dismiss_stale_reviews": true,
+    "require_codeowners": true,
+    "require_signed_commits": false,
+    "block_force_push_and_deletion": true,
+    "protect_release_tags": false
+  },
+  "deployment_context": "NOT_APPLICABLE",
+  "github_licensing": {
+    "plan": "github-free-or-enterprise",
+    "ghas_code_scanning": false,
+    "default_codeql_setup": false,
+    "dependency_review_enabled": true
+  },
+  "desired_controls": [
+    "pre-commit",
+    "trivy-iac-deps",
+    "gitleaks",
+    "semgrep",
+    "actionlint-zizmor",
+    "dependabot"
+  ],
+  "enforcement_mode": "report-only",
+  "severity_thresholds": {
+    "CRITICAL": "fail",
+    "HIGH": "fail",
+    "MEDIUM": "warn",
+    "LOW": "report"
+  },
+  "exception_policy": {
+    "max_days": 90,
+    "require_approver": true,
+    "require_remediation_ref": true
+  },
+  "runner_constraints": {
+    "runner": "ubuntu-latest",
+    "network_access": "restricted-or-standard",
+    "credentials_permitted": "github-token-only"
+  },
+  "permissions": {
+    "modify_local_files": true,
+    "modify_remote_settings": false,
+    "remote_settings_verified": false
+  },
+  "budget": {
+    "max_retries": 2,
+    "time_limit_minutes": 30
+  },
+  "plan_approved": false,
+  "approved_by": ""
+}

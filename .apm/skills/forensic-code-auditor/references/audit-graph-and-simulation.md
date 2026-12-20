@@ -18,7 +18,7 @@ The canonical workflow graph lives in [audit-workflow-dag.mmd](audit-workflow-da
 | **W0** | Sequential | `intake_and_discovery.intake_recorded`, `audit_checklist.py init` | Must complete before any scan or network lookup |
 | **W1** | Parallel fan-out | `prior_evidence_inventoried`, `inventory_sinks.py`, `inventory_platform.py` -> `platform_advisories.py`, `semgrep`, `codeql` | Wait for all selected W1 discovery tools before routing |
 | **W2** | Sequential barrier | Discovery triage & routing (`audit_checklist.py update` for inapplicable surfaces) | Every surface is triaged before W3 fan-out |
-| **W3** | Parallel fan-out | Applicable `surfaces` (`references/`, `prompts/`) and selected `personas` (`agents/`, `adversarial-poc-verifier`) | Read-only isolation; workers never edit `report.json` directly |
+| **W3** | Parallel fan-out | Applicable `surfaces` (`references/`, `prompts/`) and selected `personas` (`agents/`, `verifying-vulnerability-pocs`) | Read-only isolation; workers never edit `report.json` directly |
 | **W4** | Sequential join | `personas.forensic-systems-analyst` adjudicates all leads -> `report.json` | `exclusion_decisions_reviewed` complete |
 | **W5** | Sequential gate | `validate_report.py` -> `save_assessment_json.py` / `render_assessment.py` -> `validate_assessment.py` -> `audit_checklist.py verify --workspace WORKSPACE` (includes `audit_records.py verify`: coverage ledger, secret scan, independent-review record) -> §6 retrospective | Hard fail if any mandatory gate or evidence path is incomplete |
 
