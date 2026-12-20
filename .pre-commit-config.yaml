@@ -32,3 +32,11 @@ repos:
         pass_filenames: true
         files: ^\.github/workflows/.*\.ya?ml$
         stages: [pre-commit]
+      # Unit suite gate (mirrors CI `verify`). Requires: pre-commit install --hook-type pre-push
+      - id: unit-tests
+        name: Unit tests (same command as CI verify)
+        entry: bash -c 'cd .apm/skills/forensic-code-auditor && uv run --python 3.12 --with jsonschema==4.25.1 --with-requirements requirements-tests.txt python -m unittest discover -s tests'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
