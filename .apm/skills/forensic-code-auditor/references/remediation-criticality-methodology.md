@@ -52,7 +52,28 @@ Monotonic escalation rules in `scripts/remediation_policy.py` raise priority (ne
 - Internet-facing services or credible internal/lateral movement paths (`ESC-INTERNET-FACING`, `ESC-INTERNAL-LATERAL-PATH`)
 - Business-critical government information systems (`ESC-CRITICAL-GOV-SYSTEM`)
 
-## 3. Standards vs. Organizational Policy
+## 3. Evidence-Graded Applicability & Deterministic Closure
+
+### Five Applicability Grades (Separated from Remediation Urgency)
+
+Do not assume unsupported releases are safe because they are omitted from vendor advisories, and do not blindly assume every vulnerability in a newer release existed in an older release:
+
+- `CONFIRMED_APPLICABLE`: authoritative vendor advisory or version range matches the deployed build.
+- `INFERRED_APPLICABLE`: credible technical evidence supports inheritance (e.g., shared component lineage, pre-existing vulnerable feature).
+- `POTENTIALLY_APPLICABLE`: unsupported release omitted from current advisories with plausible exposure requiring investigation.
+- `APPLICABILITY_UNRESOLVED`: insufficient evidence (independent EoS lifecycle risk still triggers conservative containment).
+- `VERIFIED_NOT_APPLICABLE`: affirmative evidence rules out exposure (e.g., feature introduced only in a newer release than the deployed version, or component verified absent).
+
+### Deterministic Artifact Verification for Closure
+
+Validating a JSON metadata claim alone does not prove closure. When `evidence_root` is supplied to `remediation_policy.evaluate_vulnerability()` / `evaluate_assessment()`:
+
+1. `scripts/evidence.py` resolves the physical artifact and verifies its SHA-256 digest (rejecting missing, path-traversed, or tampered files).
+2. Deterministic parsers verify machine-readable patch/config artifacts (`opatch lsinventory` text or JSON) actually contain the claimed `patch_id` for the matching `asset_id` and that `patch_id` is mapped to `target_cve` via `fixed_by_patches`.
+3. Superseded (`superseded_by`), stale (`collected_at > max_evidence_age_days`), wrong-asset/snapshot, or contradictory (`verdict == "CONTRADICTORY"`) artifacts are rejected and preserve unresolved risk.
+4. Where semantic interpretation is unavoidable (`verification_mode == "SEMANTIC_JUDGMENT"`), a `reviewer_id` is required and `closure_certainty` is explicitly recorded as `SEMANTIC_JUDGMENT_NOT_DETERMINISTIC`.
+
+## 4. Standards vs. Organizational Policy
 
 - **Authoritative standards:**
   - **FIRST CVSS v3.1/v4.0** (`https://www.first.org/cvss/user-guide`, `specification-document`): Base scores measure intrinsic technical severity and must be preserved; CVSS Base alone is not a complete prioritization decision.

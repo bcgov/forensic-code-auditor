@@ -81,6 +81,7 @@
           "known_exploitation",
           "product_applicability",
           "component_applicability",
+          "applicability_grade",
           "applicability_basis",
           "applicability_rationale",
           "installed_patch_verification",
@@ -91,6 +92,7 @@
           "compensating_controls",
           "lifecycle_status",
           "audit_assurance",
+          "closure_certainty",
           "deployment_bucket",
           "remediation_priority",
           "remediation_action_label",
@@ -121,14 +123,28 @@
           "component_applicability": {
             "enum": ["CONFIRMED_INSTALLED", "CREDIBLE_APPLICABILITY", "NOT_ESTABLISHED", "VERIFIED_ABSENT"]
           },
+          "applicability_grade": {
+            "enum": [
+              "CONFIRMED_APPLICABLE",
+              "INFERRED_APPLICABLE",
+              "POTENTIALLY_APPLICABLE",
+              "APPLICABILITY_UNRESOLVED",
+              "VERIFIED_NOT_APPLICABLE"
+            ]
+          },
           "applicability_basis": {
             "enum": [
               "VENDOR_CONFIRMED_VERSION",
               "DOCUMENTED_VERSION_RANGE",
               "CREDIBLE_INHERITED_HYPOTHESIS",
+              "EOS_OMITTED_FROM_ADVISORY",
+              "FEATURE_INTRODUCED_LATER",
+              "CREDIBLE_APPLICABILITY",
+              "VERIFIED_NOT_APPLICABLE",
               "INSUFFICIENT_EVIDENCE"
             ]
           },
+          "closure_certainty": { "type": "string", "minLength": 1 },
           "applicability_rationale": { "type": "string" },
           "installed_patch_verification": {
             "enum": ["VERIFIED_PATCHED", "CONFIRMED_UNPATCHED", "UNKNOWN"]
