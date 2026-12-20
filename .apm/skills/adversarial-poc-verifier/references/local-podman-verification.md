@@ -40,8 +40,8 @@ If Podman is unavailable in a local test environment, run `verify_local.py` only
 
 Record the deterministic harness exit status and output in the finding record:
 
-| Local Harness Outcome | `evidence_status` | `verification` | Action |
-|---|---|---|---|
-| Invariant breach reproduced deterministically | `CONFIRMED` | `DYNAMIC_REPRODUCED` | Attach execution stdout/hash to `proof[]` |
-| Counterexample blocked by guard/sanitizer | `REFUTED` | `DYNAMIC_REPRODUCED` | Mark static finding false positive with proof |
-| Missing dependency, timeout, or ambiguous state | `NON LIQUET` | `NOT_VERIFIED` | Record gap in `limitations` / `needed` |
+| Local Harness Outcome | Exit Code | `evidence_status` | `verification` | Action |
+|---|---|---|---|---|
+| Invariant breach reproduced deterministically | `0` | `CONFIRMED` | `DYNAMIC_REPRODUCED` | Attach execution stdout/hash to `proof[]` |
+| Candidate counterexample blocked by guard/sanitizer | `2` | `INCONCLUSIVE` | `CANDIDATE_BLOCKED` | Refutes only *this candidate PoC*; do **not** close the finding as `REFUTED` without independent code-level or exhaustive proof |
+| Model claimed `reachable: false` (`poc_counterexample: null`), missing dependency, timeout, malformed PoC, or non-adversarial input | `1` | `INCONCLUSIVE` | `NOT_VERIFIED` | Record gap in `limitations` / `needed`; absence of an LLM PoC never establishes safety |

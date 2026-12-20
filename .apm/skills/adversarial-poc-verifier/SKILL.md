@@ -43,7 +43,7 @@ Verifies static-analysis findings by running 4-bit quantized abliterated coding 
 3. **Minimal-Slice Inference**: Query `http://127.0.0.1:<port>/v1/chat/completions` with the Semgrep/CodeQL finding + slice and capture strict JSON.
 4. **Cloud Teardown (Colab only)**: Immediately run `colab_infer_cli.py stop` (confirms 0 sessions) or, in the browser, `Runtime -> Disconnect and delete runtime`.
 5. **Model verdicts are hypotheses**: Request JSON mode (`response_format: json_object`) and never accept `reachable` on the model's word; abliterated 7B models produced a verified false positive on the negative control ([synthetic-e2e-test.md](references/synthetic-e2e-test.md)).
-6. **Local Empirical Verification**: Route the JSON counterexample into the isolated local Podman harness (`--network=none --read-only`) to record `DYNAMIC_REPRODUCED` (`CONFIRMED`), `REFUTED`, or `NON LIQUET` ([local-podman-verification.md](references/local-podman-verification.md)).
+6. **Local Empirical Verification**: Route the JSON counterexample into the isolated local Podman harness (`--network=none --read-only`) to record `CONFIRMED` (`DYNAMIC_REPRODUCED`, exit `0`), `INCONCLUSIVE` (`CANDIDATE_BLOCKED`, exit `2` — refutes only that candidate PoC), or `INCONCLUSIVE` (`NOT_VERIFIED`, exit `1` — missing/malformed PoC or model-only `reachable: false`) ([local-podman-verification.md](references/local-podman-verification.md)). Neither a model's `reachable: false` claim nor a single blocked candidate input closes the underlying finding as `REFUTED`.
 
 ## Output Contract
 

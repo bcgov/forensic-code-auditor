@@ -12,12 +12,14 @@ Usage:
 
 Index:
     check_data_classification, _validate_loopback_endpoint, build_payload,
-    query_endpoint, main
+    validate_model_response, stamp_epistemic_envelope, query_endpoint, main
 """
 
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -30,16 +32,18 @@ MAX_RESPONSE_BYTES = 2_000_000
 
 
 # Enforce hard data-classification gate before any cloud/Colab inference.
-def check_data_classification(finding: dict, is_local_offline: bool) -> None:
+def check_data_classification(finding: object, is_local_offline: bool) -> None:
     """Hard-block non-public/internal findings from reaching cloud VMs.
 
     Args:
-        finding (dict): Finding JSON dictionary.
+        finding (object): Parsed finding JSON object (must be a dict).
         is_local_offline (bool): True only when running on local/private GPU compute.
 
     Raises:
-        SystemExit: If classification is missing or not public/synthetic/sanitized/redacted.
+        SystemExit: If finding is not a dict, or classification is missing or not allowed.
     """
+    if not isinstance(finding, dict):
+        raise SystemExit("HARD BLOCK: finding JSON must be a JSON object.")
     if is_local_offline:
         return
     classification = str(finding.get("classification", "")).strip().lower()
@@ -103,6 +107,81 @@ def build_payload(model: str, finding: dict, code_slice: str) -> dict:
     }
 
 
+# Validate strict JSON reachability schema returned by the LLM.
+def validate_model_response(raw_response: object) -> dict:
+    """Validate and normalize the LLM reachability JSON response fail-closed.
+
+    Rejects missing keys, non-boolean reachable flags, missing input_vector on
+    reachable claims, or non-null poc_counterexample on unreachable claims.
+    Strips any unrequested keys so the model cannot self-assert CONFIRMED status.
+
+    Args:
+        raw_response (object): Decoded JSON value from the model message content.
+
+    Returns:
+        dict: Normalized dict containing only validated reachability keys.
+
+    Raises:
+        ValueError: If any schema invariant is violated.
+    """
+    if not isinstance(raw_response, dict):
+        raise ValueError("model response must be a JSON object")
+    trace = raw_response.get("step_by_step_execution_trace")
+    if not isinstance(trace, str) or not trace.strip():
+        raise ValueError("model response must include non-empty string 'step_by_step_execution_trace'")
+    reachable = raw_response.get("reachable")
+    if not isinstance(reachable, bool):
+        raise ValueError("model response 'reachable' must be a strict boolean")
+    poc = raw_response.get("poc_counterexample")
+    if reachable:
+        if not isinstance(poc, dict) or not isinstance(poc.get("input_vector"), dict):
+            raise ValueError(
+                "model response with reachable=true must include object 'poc_counterexample' with dict 'input_vector'"
+            )
+    elif poc is not None:
+        raise ValueError("model response with reachable=false must set 'poc_counterexample' to null")
+    return {
+        "step_by_step_execution_trace": trace,
+        "reachable": reachable,
+        "poc_counterexample": poc,
+    }
+
+
+# Stamp non-overridable epistemic status and artifact hashes onto model output.
+def stamp_epistemic_envelope(
+    verdict: dict,
+    *,
+    model: str,
+    finding: dict,
+    code_slice: str,
+) -> dict:
+    """Attach mandatory TEST_GENERATED/SUSPECTED status and SHA-256 provenance.
+
+    Args:
+        verdict (dict): Validated reachability verdict from validate_model_response.
+        model (str): Model identifier string.
+        finding (dict): Input finding JSON dictionary.
+        code_slice (str): Input minimal source slice string.
+
+    Returns:
+        dict: Copy of verdict stamped with epistemic status and provenance hashes.
+    """
+    finding_bytes = json.dumps(finding, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    slice_bytes = code_slice.encode("utf-8")
+    return {
+        **verdict,
+        "evidence_status": "SUSPECTED",
+        "verification": "TEST_GENERATED",
+        "deterministic_verdict_required": True,
+        "provenance": {
+            "model": model,
+            "finding_sha256": hashlib.sha256(finding_bytes).hexdigest(),
+            "slice_sha256": hashlib.sha256(slice_bytes).hexdigest(),
+            "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        },
+    }
+
+
 # Query loopback LLM server and parse the strict JSON reachability response.
 def query_endpoint(endpoint: str, model: str, finding: dict, code_slice: str, timeout: int) -> dict:
     """Submit minimal finding + slice to a loopback OpenAI-compatible server.
@@ -115,7 +194,7 @@ def query_endpoint(endpoint: str, model: str, finding: dict, code_slice: str, ti
         timeout (int): Request timeout in seconds.
 
     Returns:
-        dict: Parsed reachability JSON verdict from the model.
+        dict: Validated reachability JSON verdict stamped with epistemic metadata.
 
     Raises:
         ValueError: If endpoint is non-loopback, response exceeds limit, or JSON shape is invalid.
@@ -137,7 +216,8 @@ def query_endpoint(endpoint: str, model: str, finding: dict, code_slice: str, ti
     content = raw["choices"][0].get("message", {}).get("content")
     if not isinstance(content, str):
         raise ValueError("missing message content in chat-completions response")
-    return json.loads(content)
+    validated = validate_model_response(json.loads(content))
+    return stamp_epistemic_envelope(validated, model=model, finding=finding, code_slice=code_slice)
 
 
 # CLI entrypoint for minimal-slice reachability verification.
