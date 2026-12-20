@@ -918,9 +918,11 @@ def render(
         elif rm_summary.get("critical_remediation_required", 0) > 0:
             metadata.insert(0, '<span class="status-pill" style="background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4">Operational Urgency: CRITICAL</span>')
         matrix_html = d3_dashboard_html
+        inner_hm = re.sub(r'^<section class="card-section"[^>]*>\s*<h2[^>]*>.*?</h2>\s*', "", heatmap(report["findings"], note=hm_note), count=1)
+        inner_hm = re.sub(r"</section>\s*$", "", inner_hm, count=1)
         dashboard_html = (
-            '<details id="acc-index" class="bc-accordion"><summary><span>Active findings index (evidence-status table)</span></summary>'
-            f'<div class="bc-accordion-body">{heatmap(report["findings"], note=hm_note)}</div></details>'
+            '<details id="acc-index" class="bc-accordion"><summary><span>Active findings quick index</span></summary>'
+            f'<div class="bc-accordion-body">{inner_hm}</div></details>'
         )
         rail_title = "On This Page"
     else:
