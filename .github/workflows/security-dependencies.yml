@@ -28,6 +28,9 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: always
+          # Time-limited exception tracked in security/exceptions.yaml (expires 2027-03-20):
+          # upstream semgrep 1.190.0 pins mcp==1.29.0; CLI runs offline without MCP OAuth.
+          allow-ghsas: GHSA-qx49-fqc8-xw99
 
   trivy-dependency-scan:
     name: Trivy Dependency Manifest Scan

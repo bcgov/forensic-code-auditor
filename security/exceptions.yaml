@@ -9,4 +9,11 @@
 #   expires_at:      ISO-8601 date (YYYY-MM-DD); expired entries are ignored automatically
 #   remediation_ref: Issue or PR tracking the permanent fix
 
-exceptions: []
+exceptions:
+  - id: GHSA-qx49-fqc8-xw99
+    package: mcp
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 pins mcp==1.29.0; CI runs semgrep CLI offline (--metrics=off) and never invokes MCP OAuth client."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"

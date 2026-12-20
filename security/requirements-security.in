@@ -4,6 +4,6 @@
 #   pip-compile --generate-hashes security/requirements-security.in -o security/requirements-security.txt
 # Never run ad-hoc unpinned `pip install` in CI workflows.
 
-semgrep>=1.100.0
+semgrep>=1.182.1
 pip-audit>=2.7.3
 pyyaml>=6.0.2
