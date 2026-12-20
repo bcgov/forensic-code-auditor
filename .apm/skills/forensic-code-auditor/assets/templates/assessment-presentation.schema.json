@@ -10,6 +10,10 @@
     "schema_version": {
       "const": 1
     },
+    "remediation_assessment": {
+      "type": "object",
+      "required": ["schema_version", "summary", "decisions", "components"]
+    },
     "sections": {
       "type": "array",
       "items": {

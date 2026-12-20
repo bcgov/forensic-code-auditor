@@ -31,6 +31,7 @@ from typing import Any
 from urllib.parse import quote
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "assessment"
+VENDOR_D3 = Path(__file__).resolve().parents[1] / "assets" / "vendor" / "d3" / "d3.v7.9.0.min.js"
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 SEVERITY_ORDER = {severity: index for index, severity in enumerate(SEVERITIES)}
 ACTIVE = ("CONFIRMED", "SUSPECTED", "NON LIQUET")
@@ -51,12 +52,135 @@ def template(name: str, **fields: Any) -> str:
     return Template((ASSETS / name).read_text(encoding="utf-8")).substitute(fields)
 
 
+# Build a self-contained inline SVG 4-quadrant Likelihood x Criticality matrix.
+def _extract_cvss(finding: dict[str, Any], summary: str | dict[str, Any] | None) -> float | None:
+    """Extract numeric CVSS score from a finding or linked risk summary text/dict."""
+    raw = finding.get("cvss_score")
+    if isinstance(raw, (int, float)):
+        return max(0.0, min(10.0, float(raw)))
+    if isinstance(summary, str):
+        hay = summary
+    elif isinstance(summary, dict):
+        hay = f"{summary.get('heading', '')} {summary.get('text', '')}"
+    else:
+        return None
+    match = re.search(r"CVSS\s+([0-9]+(?:\.[0-9]+)?)", hay, re.IGNORECASE)
+    return max(0.0, min(10.0, float(match.group(1)))) if match else None
+
+
+def _pack_matrix_point(
+    target_x: float,
+    target_y: float,
+    min_x: float,
+    max_x: float,
+    min_y: float,
+    max_y: float,
+    placed: list[tuple[float, float]],
+    min_dist: float = 24.0,
+) -> tuple[float, float]:
+    """Find a deterministic non-overlapping coordinate strictly inside column and band bounds."""
+    for dy_step in range(0, 12):
+        dy_options = [0.0] if dy_step == 0 else [dy_step * 24.0, -dy_step * 24.0]
+        for dy in dy_options:
+            cy = target_y + dy
+            if cy < min_y or cy > max_y:
+                continue
+            for dx_step in range(0, 10):
+                dx_options = [0.0] if dx_step == 0 else [dx_step * 24.0, -dx_step * 24.0]
+                for dx in dx_options:
+                    cx = target_x + dx
+                    if cx < min_x or cx > max_x:
+                        continue
+                    if all((cx - px) ** 2 + (cy - py) ** 2 >= min_dist ** 2 for px, py in placed):
+                        return cx, cy
+    return max(min_x, min(max_x, target_x)), max(min_y, min(max_y, target_y))
+
+
+def risk_matrix(
+    findings: list[dict[str, Any]],
+    summaries: dict[str, str | dict[str, Any]] | None = None,
+) -> str:
+    """Plot active findings linearly by CVSS 0-10 score across 3 evidence-certainty columns.
+
+    Args:
+        findings (list[dict[str, Any]]): Report findings list.
+        summaries (dict[str, str | dict[str, Any]] | None): Optional finding-id summary map.
+
+    Returns:
+        str: Rendered 3-column inline SVG risk matrix HTML section.
+    """
+    sev_fallback = {"CRITICAL": 9.5, "HIGH": 8.0, "MEDIUM": 5.5, "LOW": 2.0}
+    x_bounds = {
+        "NON LIQUET": (91.0, 275.0),
+        "SUSPECTED": (301.0, 485.0),
+        "CONFIRMED": (511.0, 695.0),
+    }
+    color_map = {"CRITICAL": "#9b1c1c", "HIGH": "#b91c1c", "MEDIUM": "#b45309", "LOW": "#1d4ed8"}
+    summary_map = summaries or {}
+
+    placed: list[tuple[float, float]] = []
+    nodes: list[dict[str, Any]] = []
+    all_numeric = True
+    for finding in findings:
+        status = finding.get("evidence_status", "")
+        severity = finding.get("severity", "")
+        if status not in x_bounds or severity not in sev_fallback:
+            continue
+        score = _extract_cvss(finding, summary_map.get(finding["id"]))
+        if score is None:
+            all_numeric = False
+        plot_score = round(score if score is not None else sev_fallback[severity], 1)
+        nodes.append({"finding": finding, "score": score, "plot_score": plot_score, "status": status})
+
+    nodes.sort(key=lambda n: (-n["plot_score"], n["status"], n["finding"]["id"]))
+    points: list[str] = []
+    for node in nodes:
+        finding = node["finding"]
+        score = node["score"]
+        status = node["status"]
+        min_x, max_x = x_bounds[status]
+        base_x = (min_x + max_x) / 2.0
+        # Exact linear scale: CVSS 10.0 -> y=56, CVSS 7.0 -> y=146, CVSS 0.0 -> y=356.
+        target_y = 356.0 - node["plot_score"] * 30.0
+        # Keep nodes strictly on their side of the CVSS 7.0 divider (y=146).
+        if node["plot_score"] >= 7.0:
+            min_y, max_y = 56.0, 145.0
+        else:
+            min_y, max_y = 158.0, 344.0
+        cx, cy = _pack_matrix_point(base_x, target_y, min_x, max_x, min_y, max_y, placed)
+        placed.append((cx, cy))
+        ident = finding["id"]
+        sev = finding["severity"]
+        score_txt = f"{score:.1f}" if score is not None else sev[0]
+        score_label = f"CVSS {score:.1f}" if score is not None else f"{sev} (no CVSS)"
+        title = f'{ident} — {score_label} ({sev}) — {status} ({finding.get("verification", "NOT_VERIFIED")})'
+        points.append(
+            f'<a href="#{quote(ident, safe="")}">'
+            f'<g class="matrix-dot">'
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="11" '
+            f'fill="{color_map[sev]}" stroke="#ffffff" stroke-width="1.5"/>'
+            f'<text x="{cx:.1f}" y="{cy + 3.2:.1f}" text-anchor="middle" '
+            f'font-size="7.5" font-weight="700" fill="#ffffff">{escape(score_txt)}</text>'
+            f'<title>{escape(title)}</title></g></a>'
+        )
+    plotted = len(nodes)
+
+    basis = "exact CVSS score" if all_numeric else "CVSS score or severity midpoint"
+    summary = (
+        f"{plotted} active finding{'s' if plotted != 1 else ''} plotted by {basis} (hover for CVE, click to inspect)."
+        if plotted
+        else "No active findings to plot in this scope."
+    )
+    return template("risk-matrix.html", points="\n".join(points), summary=summary)
+
+
 # Build the severity x evidence-status heat map linking active findings.
-def heatmap(findings: list[dict[str, Any]]) -> str:
+def heatmap(findings: list[dict[str, Any]], *, note: str = "") -> str:
     """Link active findings to matching detail IDs in the containing document.
 
     Args:
         findings (list[dict[str, Any]]): Report findings list.
+        note (str): Optional plain-language note displayed above the matrix.
 
     Returns:
         str: Rendered heatmap HTML table.
@@ -84,7 +208,8 @@ def heatmap(findings: list[dict[str, Any]]) -> str:
             shade = f' class="hm-{severity.lower()}"' if links else ' class="hm-none"'
             cells.append(f'<td{shade}>{" ".join(links) or "None"}</td>')
         rows.append(f'<tr><th scope="row">{severity.title()}</th>{"".join(cells)}</tr>')
-    return template("heatmap.html", rows="\n".join(rows))
+    note_html = f'<div class="plain-box"><strong>Note</strong>{escape(note)}</div>\n' if note else ""
+    return template("heatmap.html", rows="\n".join(rows), note=note_html)
 
 
 # Render a single collapsible finding detail card with evidence and path metadata.
@@ -413,8 +538,8 @@ def render_methodology(presentation: dict[str, Any] | None) -> str:
             for entry in sorted(section["entries"], key=lambda e: order.get(e.get("topic"), len(order)))
         )
         rendered.append(
-            template("presentation-section.html", heading=escape(section["heading"]), entries=entries)
-            .replace('<section class="card-section">', '<section class="card-section methodology">', 1)
+            f'<details class="bc-accordion methodology"><summary><span>{escape(section["heading"])}</span></summary>'
+            f'<div class="bc-accordion-body"><div class="card-grid">{entries}</div></div></details>'
         )
     return "".join(rendered)
 
@@ -457,7 +582,7 @@ def render_kpis(findings: list[dict[str, Any]]) -> str:
         ("", len(findings), "Total findings"),
         ("CONFIRMED", counts["CONFIRMED"], "Confirmed"),
         ("SUSPECTED", counts["SUSPECTED"], "Suspected"),
-        ("NON LIQUET", counts["NON LIQUET"], "Unresolved (NON LIQUET)"),
+        ("NON LIQUET", counts["NON LIQUET"], "Known — Host Check Pending"),
         ("REFUTED", counts["REFUTED"], "Refuted"),
     ]
     return '<div class="kpi-grid">' + "".join(
@@ -593,6 +718,14 @@ def _render_section(section: dict[str, Any], by_id: dict[str, dict[str, Any]]) -
     return template("presentation-section.html", heading=escape(section["heading"]), entries="".join(cards))
 
 
+def _nav_label(section: dict[str, Any]) -> str:
+    """Return a concise sidebar navigation label for a presentation section."""
+    heading = section["heading"]
+    if section.get("purpose") == "known_vulnerabilities" and len(heading) > 28:
+        return "Known Vulnerabilities"
+    return heading
+
+
 # Render tabbed navigation buttons, overview narrative, and secondary view panels.
 def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, Any]]) -> tuple[str, str, str]:
     """Render view tabs, overview narrative, and secondary tab panels.
@@ -607,10 +740,21 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
     Raises:
         ValueError: If risk summaries are invalid or unknown finding IDs are linked.
     """
+    has_d3 = bool(presentation and "remediation_assessment" in presentation)
     nav_items = [
-        '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Overview &amp; Heat Map</button>',
-        f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>',
+        '<button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="view-overview">Executive Overview</button>',
     ]
+    if has_d3:
+        nav_items.extend([
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-matrix">Remediation Matrix</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-cvss">CVSS Distribution</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-components">Component Coverage</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-flow">Decision Flow</button>',
+            '<button type="button" class="nav-btn" role="tab" aria-selected="false" data-jump="acc-historical">Historical Research</button>',
+        ])
+    nav_items.append(
+        f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="view-findings">Findings Explorer <span class="nav-count">{len(findings)}</span></button>'
+    )
     overview_narrative = ""
     extra_panels: list[str] = []
     if not presentation:
@@ -624,12 +768,38 @@ def render_views(presentation: dict[str, Any] | None, findings: list[dict[str, A
     for idx, section in enumerate(narrative_sections):
         rendered_sec = _render_section(section, by_id)
         if idx == 0:
-            overview_narrative = rendered_sec
+            inner_grid = re.sub(r'^<section class="card-section"><h2>.*?</h2>', "", rendered_sec, count=1)
+            inner_grid = re.sub(r"</section>\s*$", "", inner_grid, count=1)
+            overview_narrative = (
+                f'<details class="bc-accordion" open><summary><span>{escape(section["heading"])}</span></summary>'
+                f'<div class="bc-accordion-body">{inner_grid}</div></details>'
+            )
         else:
             vid = f"view-sec-{idx}"
-            nav_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{escape(section["heading"])} <span class="nav-count">{len(section["entries"])}</span></button>')
+            nav_items.append(f'<button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="{vid}">{escape(_nav_label(section))} <span class="nav-count">{len(section["entries"])}</span></button>')
             extra_panels.append(f'<div id="{vid}" class="view-panel" role="tabpanel" hidden>{rendered_sec}</div>')
     return "".join(nav_items), overview_narrative, "".join(extra_panels)
+
+
+def render_d3_dashboard(presentation: dict[str, Any] | None) -> tuple[str, str]:
+    """Render offline D3.js 5-visual dashboard HTML and inline vendor scripts.
+
+    Args:
+        presentation (dict[str, Any] | None): Optional presentation dictionary.
+
+    Returns:
+        tuple[str, str]: (dashboard_html, inline_scripts_html).
+    """
+    if not presentation or "remediation_assessment" not in presentation:
+        return "", ""
+    remediation_json = json.dumps(
+        presentation["remediation_assessment"], separators=(",", ":")
+    ).replace("<", "\\u003c")
+    dashboard_html = template("d3-dashboard.html", remediation_json=remediation_json)
+    d3_src = VENDOR_D3.read_text(encoding="utf-8").replace("</script>", "<\\/script>")
+    dash_js = (ASSETS / "dashboard-d3.js").read_text(encoding="utf-8").replace("</script>", "<\\/script>")
+    scripts_html = f'<script type="text/javascript">{d3_src}</script><script type="text/javascript">{dash_js}</script>'
+    return dashboard_html, scripts_html
 
 
 # Render a complete self-contained offline HTML assessment page.
@@ -674,6 +844,40 @@ def render(
         metadata.append(f'<span class="status-pill">Handling: {escape(handling.get("marking", ""))} — {escape(handling.get("distribution", ""))}</span>')
     if snapshot:
         metadata.append(f'<span class="status-pill">Source snapshot: {escape(snapshot.get("id", ""))}</span>')
+    hm_note = ""
+    if not report["findings"] and presentation:
+        kv_count = sum(
+            len(s.get("entries", []))
+            for s in presentation.get("sections", [])
+            if s.get("purpose") == "known_vulnerabilities"
+        )
+        if kv_count:
+            hm_note = (
+                f"No code-level findings were recorded in this scope. "
+                f"{kv_count} platform advisory entries are listed under Known Vulnerabilities."
+            )
+    cvss_context: dict[str, str | dict[str, Any]] = dict(summaries)
+    if presentation:
+        for sec in presentation.get("sections", []):
+            if sec.get("purpose") == "risk_summaries":
+                for entry in sec.get("entries", []):
+                    for fid in entry.get("findings", []):
+                        cvss_context[fid] = f"{entry.get('heading', '')} {entry.get('text', '')}"
+    d3_dashboard_html, d3_scripts_html = render_d3_dashboard(presentation)
+    if d3_dashboard_html:
+        rm_summary = (presentation or {}).get("remediation_assessment", {}).get("summary", {})
+        if rm_summary.get("emergency_action_required", 0) > 0:
+            metadata.insert(0, '<span class="status-pill" style="background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4">Operational Urgency: EMERGENCY ACTION</span>')
+        elif rm_summary.get("critical_remediation_required", 0) > 0:
+            metadata.insert(0, '<span class="status-pill" style="background:#fde8e8;color:#9b1c1c;border-color:#f8b4b4">Operational Urgency: CRITICAL</span>')
+        matrix_html = d3_dashboard_html
+        dashboard_html = (
+            '<details class="bc-accordion"><summary><span>Active findings index (evidence-status table)</span></summary>'
+            f'<div class="bc-accordion-body">{heatmap(report["findings"], note=hm_note)}</div></details>'
+        )
+    else:
+        matrix_html = risk_matrix(report["findings"], cvss_context)
+        dashboard_html = heatmap(report["findings"], note=hm_note)
     return template(
         "page.html",
         title=escape(title),
@@ -686,7 +890,9 @@ def render(
         kpis=render_kpis(report["findings"]),
         methodology=render_methodology(presentation),
         ai_limits=template("ai-limits-notice.html"),
-        dashboard=heatmap(report["findings"]),
+        dashboard=dashboard_html,
+        matrix=matrix_html,
+        d3_scripts=d3_scripts_html,
         overview_narrative=overview_narrative,
         narrative_panels=narrative_panels,
         filters=render_filters(report["findings"]),

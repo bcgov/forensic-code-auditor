@@ -7,5 +7,8 @@
   "codeql/python-all": "1.0.7",
   "codeql/javascript-all": "2.6.0",
   "codeql_macos_sha256": "37d8e06c3fe21f0a61283c6e95458440cecfef681da539375a8fd2614668b338",
+  "d3": "7.9.0",
+  "d3_min_js_sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
+  "d3_license_sha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
   "baseline_commit": "c7cb05da831a6eac78993193d94a95753bd29306"
 }

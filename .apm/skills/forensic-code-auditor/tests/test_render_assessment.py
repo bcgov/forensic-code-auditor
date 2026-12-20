@@ -113,6 +113,51 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             heatmap([dict(id="F1", severity="URGENT", evidence_status="SUSPECTED")])
 
+    def test_risk_matrix_plots_active_findings_offline(self):
+        import re
+        from render_assessment import risk_matrix
+
+        findings = [
+            dict(id="CVE-2026-83099", severity="CRITICAL", evidence_status="NON LIQUET", verification="NOT_VERIFIED"),
+            dict(id="F-2", severity="HIGH", evidence_status="CONFIRMED", verification="STATIC_PROVEN"),
+            dict(id="F-3", severity="LOW", evidence_status="REFUTED", verification="STATIC_PROVEN"),
+        ]
+        summaries = {
+            "CVE-2026-83099": {"heading": "CVE-2026-83099 — CVSS 10.0 (CRITICAL)", "text": "RCE."},
+        }
+        html = risk_matrix(findings, summaries)
+        self.assertIn('href="#CVE-2026-83099"', html)
+        self.assertIn(">10.0<", html)
+        self.assertIn("CVSS 10.0", html)
+        self.assertIn("CVSS score or severity midpoint", html)
+        self.assertIn('href="#F-2"', html)
+        self.assertNotIn('href="#F-3"', html)
+        self.assertNotIn("http://", html)
+        self.assertNotIn("https://", html)
+        self.assertIn("2 active findings plotted", html)
+
+        # Stress test: 22 findings across all 3 columns including 10 tied Criticals.
+        stress = []
+        stress_sum = {}
+        scores = [10.0, 9.9, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.1, 9.0, 8.6, 8.1, 7.9, 7.5, 7.5, 7.4, 6.5, 6.1, 5.3]
+        for i, sc in enumerate(scores):
+            fid = f"S-{i}"
+            sev = "CRITICAL" if sc >= 9.0 else "HIGH" if sc >= 7.0 else "MEDIUM"
+            stress.append(dict(id=fid, severity=sev, evidence_status="NON LIQUET", verification="NOT_VERIFIED"))
+            stress_sum[fid] = f"CVSS {sc:.1f}"
+        stress.append(dict(id="S-SUSP", severity="MEDIUM", evidence_status="SUSPECTED", verification="NOT_VERIFIED"))
+        stress_sum["S-SUSP"] = "CVSS 6.5"
+        stress.append(dict(id="S-CONF", severity="LOW", evidence_status="CONFIRMED", verification="STATIC_PROVEN"))
+        stress_sum["S-CONF"] = "CVSS 0.5"
+        stress_html = risk_matrix(stress, stress_sum)
+        coords = [(float(x), float(y)) for x, y in re.findall(r'<circle cx="([0-9.]+)" cy="([0-9.]+)"', stress_html)]
+        self.assertEqual(len(coords), len(stress))
+        for i, (x1, y1) in enumerate(coords):
+            for x2, y2 in coords[i + 1 :]:
+                self.assertGreaterEqual(((x1 - x2) ** 2 + (y1 - y2) ** 2) ** 0.5, 23.5)
+        self.assertNotIn("http://", stress_html)
+        self.assertNotIn("https://", stress_html)
+
 
     def test_risk_summaries_require_complete_unique_finding_coverage(self):
         from render_assessment import validate_presentation
