@@ -31,8 +31,12 @@ No point rewards or uncertainty caps apply. Quantity of confirmed findings is no
 Do not flag the absence of a preferred implementation when a verified alternative enforces the sourced property.
 
 A vendor advisory lists evaluated (supported) releases. A deployed release earlier than every listed release in
-its product line is presumed affected, never cleared by the list. Declined, unreached or blocked work and a missing
-independent review cap assurance below `VERIFIED_SCOPE` ([protocol sections 7 to 9](audit-output-protocol.md#7-coverage-ledger-declined-filtered-and-unreached-work)).
+its product line is never cleared by omission from the list; grade applicability using the 5-level evidence rubric
+in [remediation criticality methodology](remediation-criticality-methodology.md) (`CONFIRMED_APPLICABLE`,
+`INFERRED_APPLICABLE`, `POTENTIALLY_APPLICABLE`, `APPLICABILITY_UNRESOLVED`, or `VERIFIED_NOT_APPLICABLE` only
+when affirmative lineage evidence proves the vulnerable feature was introduced in a later release). Declined,
+unreached or blocked work and a missing independent review cap assurance below `VERIFIED_SCOPE`
+([protocol sections 7 to 9](audit-output-protocol.md#7-coverage-ledger-declined-filtered-and-unreached-work)).
 
 Source an invariant from a business requirement, schema constraint, authoritative API contract or
 documented platform security boundary (`platform_spec`). For intended authorization policy, code,

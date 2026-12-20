@@ -79,7 +79,7 @@ Validating a JSON metadata claim alone does not prove closure. When `evidence_ro
   - **FIRST CVSS v3.1/v4.0** (`https://www.first.org/cvss/user-guide`, `specification-document`): Base scores measure intrinsic technical severity and must be preserved; CVSS Base alone is not a complete prioritization decision.
   - **CISA SSVC** (`https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc`): Prioritization combines exploitation status, exposure, automatable/technical impact, and mission/public well-being.
   - **CISA KEV** (`https://www.cisa.gov/known-exploited-vulnerabilities-catalog`): Known exploited vulnerabilities mandate immediate action.
-  - **Vendor lifecycle & fixing policies** (e.g., Oracle CPU FAQ, Security Fixing Policies, FMW Support Lifecycle): Releases past Error Correction Support receive no new CPUs/SPBs; older-than-listed releases are presumed affected.
+  - **Vendor lifecycle & fixing policies** (e.g., Oracle CPU FAQ, Security Fixing Policies, FMW Support Lifecycle): Releases past Error Correction Support receive no new CPUs/SPBs; older-than-listed releases are never cleared by omission and are graded `INFERRED_APPLICABLE` or `POTENTIALLY_APPLICABLE` unless affirmative lineage evidence proves the vulnerable feature was introduced later.
 - **Conservative organizational policy (this skill's default `PolicyConfig`):**
   - Precautionary escalation of Critical + unknown patch status to `EMERGENCY_ACTION` (parallel verification, containment, and remediation preparation).
   - Affirmative evidence requirement for any closure (`VERIFIED_REMEDIATED`, `VERIFIED_NOT_APPLICABLE`, `VERIFIED_MITIGATED`).
