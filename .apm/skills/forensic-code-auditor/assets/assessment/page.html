@@ -7,7 +7,15 @@ body{font:1rem/1.55 "BC Sans",system-ui,-apple-system,sans-serif;margin:0;color:
 a{color:var(--color-brand-primary,#013366);text-underline-offset:2px}
 a:focus-visible,[tabindex]:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--color-brand-focus,#2e5dd7);outline-offset:2px}
 .skip{position:absolute;left:-9999px}.skip:focus{left:1rem;top:1rem;padding:.5rem .75rem;background:#fff;z-index:200}
-header{background:#fff;border-bottom:3px solid var(--color-brand-accent,#fcba19);position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+header{background:#fff;border-bottom:3px solid var(--color-brand-accent,#fcba19);position:sticky;top:0;z-index:60;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.top-nav{background:#013366;border-bottom:1px solid #002244;position:sticky;top:0;z-index:55;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.top-nav-inner{max-width:84rem;margin:0 auto;padding:.4rem 1.25rem;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.top-tab{background:transparent;color:#e2e8f0;border:1px solid transparent;border-radius:6px;padding:.45rem .8rem;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}
+.top-tab:hover{background:rgba(255,255,255,.14);color:#fff}
+.top-tab[aria-selected="true"]{background:#fff;color:#013366;border-color:#fff}
+.top-tab .nav-count{background:rgba(255,255,255,.2);color:#fff}
+.top-tab[aria-selected="true"] .nav-count{background:#e5e9f0;color:#013366}
+.view-panel,details.bc-accordion,.card-section{scroll-margin-top:4.5rem}
 header,.ack,footer details{padding:.75rem max(1.25rem,calc((100vw - 84rem)/2))}
 header img{max-width:150px;max-height:48px;display:block}
 .ack{background:var(--color-surface-dark,#013366);color:var(--color-text-invert,#fff);border-block:4px solid var(--color-border-indigenous,#fcba19)}
@@ -142,9 +150,10 @@ pre{white-space:pre-wrap}
 }
 @media (max-width:640px){dl{grid-template-columns:1fr}dt{margin-top:.35rem}}
 </style></head><body><a class="skip" href="#main">Skip to main content</a>$header
+<nav class="top-nav" aria-label="Primary report views"><div class="top-nav-inner" role="tablist">$top_nav</div></nav>
 <div class="shell">
-<aside class="rail" aria-label="Report navigation">
-<p class="rail-title">Assessment Views</p>
+<aside class="rail" aria-label="On this page and report status">
+<p class="rail-title">$rail_title</p>
 <div class="nav-list" role="tablist" aria-orientation="vertical">$nav</div>
 <div class="rail-meta">
 <span class="status-pill">Assurance: $assurance</span>
@@ -177,7 +186,8 @@ $narrative_panels
 </div>
 $footer$d3_scripts<script type="text/javascript">
 (function(){
-  var navBtns=[].slice.call(document.querySelectorAll(".nav-btn[data-view]"));
+  var navBtns=[].slice.call(document.querySelectorAll("[data-view]"));
+  var jumpBtns=[].slice.call(document.querySelectorAll("[data-jump]"));
   var panels=[].slice.call(document.querySelectorAll(".view-panel"));
   var sev=document.getElementById("f-sev"),stat=document.getElementById("f-stat"),cat=document.getElementById("f-cat"),sort=document.getElementById("f-sort"),kw=document.getElementById("f-kw"),cnt=document.getElementById("f-count"),rst=document.getElementById("f-reset"),expAll=document.getElementById("f-expand"),colAll=document.getElementById("f-collapse"),list=document.getElementById("findings-list");
   var cards=list?[].slice.call(list.querySelectorAll("article[id]")):[];
@@ -185,20 +195,26 @@ $footer$d3_scripts<script type="text/javascript">
   var kpis=[].slice.call(document.querySelectorAll(".kpi-btn[data-filter-status]"));
   var sevRank={CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3};
   var statRank={CONFIRMED:0,SUSPECTED:1,"NON LIQUET":2,REFUTED:3};
-  var allNav=[].slice.call(document.querySelectorAll(".nav-btn"));
-  function showView(viewId){
-    panels.forEach(function(p){p.hidden=(p.id!==viewId);});
-    allNav.forEach(function(b){b.setAttribute("aria-selected",b.dataset.view===viewId?"true":"false");});
+  function showView(viewId,shouldScroll){
+    var activePanel=null;
+    panels.forEach(function(p){
+      var match=(p.id===viewId);
+      p.hidden=!match;
+      if(match)activePanel=p;
+    });
+    navBtns.forEach(function(b){b.setAttribute("aria-selected",b.dataset.view===viewId?"true":"false");});
+    jumpBtns.forEach(function(b){b.setAttribute("aria-selected","false");});
+    if(shouldScroll&&activePanel){
+      activePanel.scrollIntoView({behavior:"smooth",block:"start"});
+    }
   }
   navBtns.forEach(function(b){b.addEventListener("click",function(){
-    showView(b.dataset.view);
-    var m=document.getElementById("main");
-    if(m)m.scrollIntoView({behavior:"smooth",block:"start"});
+    showView(b.dataset.view,true);
   });});
-  [].slice.call(document.querySelectorAll(".nav-btn[data-jump]")).forEach(function(b){
+  jumpBtns.forEach(function(b){
     b.addEventListener("click",function(){
-      showView("view-overview");
-      allNav.forEach(function(nb){nb.setAttribute("aria-selected","false");});
+      showView("view-overview",false);
+      jumpBtns.forEach(function(jb){jb.setAttribute("aria-selected","false");});
       b.setAttribute("aria-selected","true");
       var target=document.getElementById(b.dataset.jump);
       if(target){
