@@ -5,6 +5,7 @@ Select the smallest scanner stack that covers every detected surface without dup
 ## Contents
 
 - [Surface-to-Scanner Matrix](#surface-to-scanner-matrix)
+- [Small Setup for a One-Owner Repository](#small-setup-for-a-one-owner-repository)
 - [Incremental Adoption Strategy](#incremental-adoption-strategy)
 - [Coverage Verification](#coverage-verification)
 
@@ -23,6 +24,21 @@ Select the smallest scanner stack that covers every detected surface without dup
 | Secrets (all repos) | Trivy `fs` (`secret`) or Gitleaks | GitHub Secret Scanning + Push Protection | Enable pre-commit secret scanning to stop leaks before push. |
 | GitHub Actions (`.github/workflows/`) | Action SHA-pin verifier, `actionlint` | CodeQL (`actions`), zizmor | Treat workflow files as privileged code. |
 | Legacy Oracle Forms / PL/SQL | `forensic-code-auditor` custom Semgrep rules | Manual forensic audit | Off-the-shelf SAST rarely covers Forms/PL/SQL; rely on custom regression rules. |
+
+## Small Setup for a One-Owner Repository
+
+For a small repository that one person maintains, with no containers, IaC or package lockfiles, offer this first. The full policy and exception files can cost more upkeep than they return.
+
+| Control | Setup |
+|---|---|
+| Secrets, before each commit | Gitleaks as a local `language: system` hook on staged changes |
+| Private terms, before each commit (optional) | A small script that reads a word list kept outside the repository. It reports the line, never the word |
+| SAST and shell checks | Semgrep and ShellCheck inside the existing test suite, so there is one command to run |
+| Backup in CI | One read-only workflow: secret scan of the full history, the same tests, pinned tools |
+
+- Prove each hook blocks something: try a made-up key and confirm the commit is refused.
+- Check whether the plan allows branch protection (`gh api repos/OWNER/REPO/branches/main/protection`). On a private repository under a free personal plan GitHub refuses it, so a red check can't block a merge. Say so.
+- Move to the full setup when containers, dependencies, a second maintainer or a deployment appear.
 
 ## Incremental Adoption Strategy
 
@@ -46,5 +62,6 @@ A green check that scanned 0 files is a false sense of security. For every confi
 
 - **Target paths match reality**: Every app directory, `requirements*.txt`, `Dockerfile`, and Terraform/Helm root in the inventory appears in workflow inputs or `security/policy.yaml`.
 - **Non-zero file coverage**: Inspect scanner logs/JSON outputs for scanned target count > 0.
+- **Semgrep's default ignores**: Without a `.semgrepignore`, Semgrep skips folders such as `tests/`. Pass an explicit file list with `--x-ignore-semgrepignore-files`, or add a reviewed `.semgrepignore`. Then compare `paths.scanned` in the JSON output with the files you expected.
 - **No accidental global ignores**: Audit `.trivyignore`, `.semgrepignore`, and `codeql` path filters to ensure production directories are not excluded.
 - **Avoid duplicate CodeQL runs**: If GitHub Default CodeQL Setup is already enabled on the repository, document it in `security-code.yml` instead of adding a conflicting manual CodeQL workflow.
