@@ -194,7 +194,7 @@ def _build_pip_audit_job(manifests: List[str]) -> str:
         "    runs-on: ubuntu-latest\n"
         "    steps:\n"
         "      - name: Checkout repository\n"
-        "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4\n"
+        "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
         "        with:\n"
         "          persist-credentials: false\n\n"
         "      - name: Set up Python\n"
