@@ -1,0 +1,8 @@
+[
+ {"id": "authz_delete", "domain": "authorization", "question": "user and record are dicts whose fields come from the server but may be missing; any exception denies the request. Can can_delete() return True for a user who is not an admin and does not own the record?"},
+ {"id": "tenant_invoice", "domain": "tenant isolation", "question": "session_tenant is set by the server; invoice_id comes from the caller. Can get_invoice() return another tenant's invoice?"},
+ {"id": "path_download", "domain": "path handling", "question": "name comes from the caller. There are no symbolic links. Can resolve() return a path outside the /srv/files directory?"},
+ {"id": "order_refund", "domain": "workflow state", "question": "order status is one of new, paid, cancelled or refunded, and calls are not concurrent. Can refund() add to the ledger for an order that is not currently paid?"},
+ {"id": "sql_search", "domain": "database", "question": "owner is set by the server; title comes from the caller. Can search() return another owner's notes?"},
+ {"id": "role_helper", "domain": "cross-function authorization", "question": "name comes from the caller and may be unknown. Only admins may publish. Can can_publish() return True for anyone who is not an admin?"}
+]

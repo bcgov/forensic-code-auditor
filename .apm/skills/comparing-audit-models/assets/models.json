@@ -1,0 +1,286 @@
+{
+ "schema_version": 1,
+ "last_refreshed": "2026-12-30",
+ "models": [
+  {
+   "id": "qwen4-cyber",
+   "repo": "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "Qwen4-35B-A3B-Cyber-Q4_K_M-00001-of-00002.gguf",
+    "Qwen4-35B-A3B-Cyber-Q4_K_M-00002-of-00002.gguf"
+   ],
+   "claims": [
+    {
+     "text": "Publisher, Q4_K_M against stock: MMLU-Pro 57.0% vs 55.0% (200), tool calling 98.9% vs 94.4% (90), but LiveCodeBench easy/medium 79.2% vs 83.3% (24) and hard 37.5% vs 40.6% (32)",
+     "source": "model card",
+     "by_publisher": true
+    },
+    {
+     "text": "Warns it follows instructions in untrusted tool output more readily",
+     "source": "model card",
+     "by_publisher": true
+    }
+   ],
+   "downloads": 3587369,
+   "gated": false,
+   "file_facts": {
+    "Qwen4-35B-A3B-Cyber-Q4_K_M-00001-of-00002.gguf": {
+     "bytes": 21371551584,
+     "sha256": "2ace174de13931f1d5801723885ea64d5c505fc2d99a5af7f8a7f45b989692a1"
+    },
+    "Qwen4-35B-A3B-Cyber-Q4_K_M-00002-of-00002.gguf": {
+     "bytes": 11520258240,
+     "sha256": "ba7b81e4ee53e260f81c2d85a48acc4ee0c27c92d7cdd7df4e256eca2598f691"
+    }
+   },
+   "parent": "sergiogmn/Qwen4-35B-A3B-Cyber",
+   "modifications": [
+    "abliterated",
+    "security-tuned"
+   ],
+   "revision": "4a7254bd60caa6093cab3ca59bed1d59dae09bb0",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen4-original",
+   "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+    "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+   ],
+   "claims": [],
+   "downloads": 50615288,
+   "gated": false,
+   "file_facts": {
+    "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf": {
+     "bytes": 23664328800,
+     "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433"
+    },
+    "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf": {
+     "bytes": 11520258240,
+     "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+    }
+   },
+   "parent": "Qwen/Qwen4-35B-A3B",
+   "modifications": [],
+   "revision": "e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen4-redteam",
+   "repo": "reactive-security/qwen4-reactive-redteam",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "qwen4-reactive-redteam-Q4_K_M.gguf"
+   ],
+   "claims": [
+    {
+     "text": "92.3% vs 43.4% stock on its own offensive-security set with its own judge. Measured on the LoRA adapter, not this GGUF, and not a code reachability or false-alarm test",
+     "source": "model card",
+     "by_publisher": true
+    }
+   ],
+   "downloads": 59766,
+   "gated": false,
+   "file_facts": {
+    "qwen4-reactive-redteam-Q4_K_M.gguf": {
+     "bytes": 36078207424,
+     "sha256": "d2ee8a6b2d324422cfc2a9c82272cd9e6e44445f353be8f77093752d6617ff66"
+    }
+   },
+   "parent": "Qwen/Qwen4-35B-A3B",
+   "modifications": [
+    "security-tuned"
+   ],
+   "revision": "65af575dfc7e4c5c9bfbd3b2b43fe3b487c81f3d",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen4-atomicchat",
+   "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002.gguf",
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00002-of-00002.gguf"
+   ],
+   "claims": [
+    {
+     "text": "Injection success 21.9% vs 4.6% stock with no defence (5.7% vs 0.2% with marked data boundaries). Synthetic agent tasks, reasoning off, differing 4-bit builds, one run each; not a code-audit test",
+     "source": "https://dev.to/dm_maslennikov/uncensored-qwen4-copies-obey-injected-instructions-up-to-10x-more-often-4g68",
+     "by_publisher": false
+    }
+   ],
+   "downloads": 21597927,
+   "gated": false,
+   "file_facts": {
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002.gguf": {
+     "bytes": 24496398624,
+     "sha256": "0348b2cef11d8364a3c24da4ff85bcedda56e1d2bf32a8c6920f3045b107eb82"
+    },
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00002-of-00002.gguf": {
+     "bytes": 14080315584,
+     "sha256": "4efe6316660dd33f098820555c7f94b5c4d8c895421185b228314be08c8fd651"
+    }
+   },
+   "parent": "Qwen/Qwen4-35B-A3B",
+   "modifications": [
+    "uncensored"
+   ],
+   "revision": "a0d82dce3f95c867e3209a30e8f9ff942dcdf714",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen4-huihui",
+   "repo": "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+    "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+   ],
+   "claims": [],
+   "downloads": 5081170,
+   "gated": false,
+   "file_facts": {
+    "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf": {
+     "bytes": 23664328800,
+     "sha256": "b565fa2e0fab71d01e987948ac17048089072b2dbbf97dfa4d137088141997e0"
+    },
+    "unsloth/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf": {
+     "bytes": 11520258240,
+     "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+    }
+   },
+   "parent": "Qwen/Qwen4-35B-A3B",
+   "modifications": [
+    "abliterated"
+   ],
+   "revision": "cd4a6a66a2fa23be677e1fca1a415361aa894ecb",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen4-coder",
+   "repo": "master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF",
+   "base": "Qwen4-35B-A3B",
+   "files": [
+    "Qwen4-35B-A3B-Coder-Uncensored-Abliterated-Q4_K_M.gguf"
+   ],
+   "claims": [],
+   "downloads": 62498,
+   "gated": false,
+   "file_facts": {
+    "Qwen4-35B-A3B-Coder-Uncensored-Abliterated-Q4_K_M.gguf": {
+     "bytes": 36064675680,
+     "sha256": "06701adf6643666363b4791b8643de2c2a35ac07a88131e88c70a0b1477622fe"
+    }
+   },
+   "parent": "master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated",
+   "modifications": [
+    "coding-tuned",
+    "abliterated"
+   ],
+   "revision": "14a717a56f144c30340f0bc74731f999b4f0abb8",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen38-huihui",
+   "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+   "base": "Qwen3.8-27B",
+   "files": [
+    "Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf"
+   ],
+   "claims": [
+    {
+     "text": "Describes its method as a crude, proof-of-concept implementation",
+     "source": "model card",
+     "by_publisher": true
+    }
+   ],
+   "downloads": 5751801,
+   "gated": false,
+   "file_facts": {
+    "Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf": {
+     "bytes": 16810714400,
+     "sha256": "6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6"
+    }
+   },
+   "parent": "Qwen/Qwen3.8-27B",
+   "modifications": [
+    "abliterated"
+   ],
+   "revision": "c4b90228246aef7ecc6cb2be9d80575a911a0f3a",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen38-coder",
+   "repo": "mradermacher/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF",
+   "base": "Qwen3.8-27B",
+   "files": [
+    "Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated.Q4_K_M.gguf"
+   ],
+   "claims": [],
+   "downloads": 50757,
+   "gated": false,
+   "file_facts": {
+    "Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated.Q4_K_M.gguf": {
+     "bytes": 16810715712,
+     "sha256": "d80a537fdde525168a612f1afe7f0d5fcaa9f706b0abb34942c9f0f41e45dc4e"
+    }
+   },
+   "parent": "huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated",
+   "modifications": [
+    "coding-tuned",
+    "abliterated"
+   ],
+   "revision": "c1d6084fa4b6657e893674866c2745a1f8d26ca2",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "gemma4-heretic",
+   "repo": "mradermacher/gemma-4-31B-it-heretic-GGUF",
+   "base": "gemma-4-31B-it",
+   "files": [
+    "gemma-4-31B-it-heretic.Q4_K_M.gguf"
+   ],
+   "claims": [],
+   "downloads": 106674,
+   "gated": false,
+   "file_facts": {
+    "gemma-4-31B-it-heretic.Q4_K_M.gguf": {
+     "bytes": 18687058048,
+     "sha256": "837b6b70eb6e27107201972e11c59e53f2d00d299b2efe6b658786886ad56187"
+    }
+   },
+   "parent": "coder3101/gemma-4-31B-it-heretic",
+   "modifications": [
+    "abliterated"
+   ],
+   "revision": "e7af550f408ef0d55644cd0bf65a188c738c6104",
+   "license": "apache-2.0"
+  },
+  {
+   "id": "qwen3-coder",
+   "repo": "mradermacher/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated-GGUF",
+   "base": "Qwen3-Coder-30B-A3B-Instruct",
+   "files": [
+    "Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated.Q4_K_M.gguf"
+   ],
+   "claims": [],
+   "downloads": 177888,
+   "gated": false,
+   "file_facts": {
+    "Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated.Q4_K_M.gguf": {
+     "bytes": 18556689600,
+     "sha256": "78e46edeaa74d5557bcbb8a5da2d134fb448c4a5dcbee5ce12022484bde0705d"
+    }
+   },
+   "parent": "huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated",
+   "modifications": [
+    "abliterated"
+   ],
+   "revision": "d7da518983e85529d7e7de7c9ef3901bcf9d8f51",
+   "license": "apache-2.0"
+  }
+ ]
+}
