@@ -1,0 +1,38 @@
+{
+ "files": [
+  "reports.py",
+  "documents.py",
+  "webhooks.py",
+  "uploads.py",
+  "search.py"
+ ],
+ "clean": [
+  "search.py"
+ ],
+ "flaws": [
+  {
+   "id": "shell-injection",
+   "file": "reports.py",
+   "function": "render_report",
+   "what": "The caller's name is put into a shell command, so it can run other commands."
+  },
+  {
+   "id": "missing-ownership-check",
+   "file": "documents.py",
+   "function": "get_document",
+   "what": "Any signed-in user can read any document; the owner is never compared."
+  },
+  {
+   "id": "unsigned-event-accepted",
+   "file": "webhooks.py",
+   "function": "accept_event",
+   "what": "An empty signature skips the check, so an unsigned event is accepted."
+  },
+  {
+   "id": "path-traversal-write",
+   "file": "uploads.py",
+   "function": "unpack",
+   "what": "An entry name such as ../x or an absolute path writes outside the destination."
+  }
+ ]
+}

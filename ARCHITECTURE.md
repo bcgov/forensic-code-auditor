@@ -9,7 +9,7 @@ Local checkouts live in ignored `repos/`; temporary scratch state lives in ignor
 audit workspaces/findings default to an external directory (`../security-audits/<target>-<YYYY-MM-DD>/`)
 outside both the target and skill repositories.
 
-The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, and `.apm/skills/verifying-vulnerability-pocs/`. `apm.yml` includes all three
+The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-vulnerability-pocs/` and `.apm/skills/comparing-audit-models/`. `apm.yml` includes all four
 skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
 
 ## Analytical flow
@@ -68,6 +68,25 @@ flowchart LR
     R --> V[Variant and bypass tester]
     V --> D[Detection engineer]
     J -.optional.-> B[Blast-radius reviewer]
+```
+
+## Choosing a local model
+
+`comparing-audit-models` helps pick which local model produces leads. It keeps a dated list with approved revisions and
+hashes, and runs one model at a time on an authenticated loopback `llama-server` against synthetic code. It reuses the
+verifier's `build_discovery_payloads.py` and `verify_finding.py`, so it must be installed beside
+`verifying-vulnerability-pocs`. It is a smoke test that can rule a model out; its results give no model any authority and
+stay in ignored `temp/`.
+
+```mermaid
+flowchart LR
+    L[Model list: revision and SHA-256] --> C[comparing-audit-models]
+    C --> D[Discovery: planted flaws]
+    C --> V[Verification: vulnerable and safe pairs]
+    D --> H[Owner picks a model]
+    V --> H
+    H --> P[verifying-vulnerability-pocs]
+    P --> J[Analyst adjudicates]
 ```
 
 Reference and analyst Markdown filenames use kebab-case. Python module filenames retain underscores.
