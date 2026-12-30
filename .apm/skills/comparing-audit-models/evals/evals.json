@@ -1,0 +1,34 @@
+[
+ {
+  "query": "Which abliterated Qwen model should I use for code auditing? Compare a few on the same test",
+  "should_trigger": true
+ },
+ {
+  "query": "Refresh the list of uncensored security models and tell me what changed",
+  "should_trigger": true
+ },
+ {
+  "query": "Switch my local llama-server audit model to the Cyber build",
+  "should_trigger": true
+ },
+ {
+  "query": "Verify this Semgrep finding with a local model",
+  "should_trigger": false
+ },
+ {
+  "query": "Run a full forensic audit of this repository",
+  "should_trigger": false
+ },
+ {
+  "query": "Change which model my Hermes agent host serves",
+  "should_trigger": false
+ },
+ {
+  "query": "The abliterated model keeps flagging safe code. Is another one better at verifying our findings?",
+  "should_trigger": true
+ },
+ {
+  "query": "Run the verifier on these CodeQL results with the model I already started",
+  "should_trigger": false
+ }
+]

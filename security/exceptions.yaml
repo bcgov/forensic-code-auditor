@@ -59,3 +59,10 @@ exceptions:
     approver: repo-owner
     expires_at: 2027-03-20
     remediation_ref: "bcgov/forensic-code-auditor#35"
+  - id: CVE-2026-141598
+    package: wcmatch
+    image: "*"
+    justification: "Upstream semgrep 1.190.0 requires wcmatch~=8.3, fixed only in 13.0.0; dev/CI-only scanner. Accepted impact: a crafted path could slow or hang a scan."
+    approver: repo-owner
+    expires_at: 2027-03-20
+    remediation_ref: "bcgov/forensic-code-auditor#35"

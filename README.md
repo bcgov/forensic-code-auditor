@@ -20,9 +20,17 @@ The auditor can optionally use **model-assisted discovery**: an abliterated mode
 - [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
 - [Remediation criticality methodology](.apm/skills/forensic-code-auditor/references/remediation-criticality-methodology.md)
 - [Adversarial PoC verifier skill](.apm/skills/verifying-vulnerability-pocs/SKILL.md)
+- [Audit model comparison skill](.apm/skills/comparing-audit-models/SKILL.md)
 - [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/references/testing.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
 - [Contributor instructions](AGENTS.md)
+
+## Choosing a local audit model (draft)
+
+The `comparing-audit-models` skill lists candidate abliterated, security-tuned and original models, checks their hashes,
+runs the same synthetic discovery and verification tests on each, and frees the disk space afterwards. It needs
+`llama.cpp` and `lsof`. No listed model has been compared yet. Start with
+[its instructions](.apm/skills/comparing-audit-models/SKILL.md).
 
 ## Repository layout
 
@@ -32,6 +40,7 @@ The auditor can optionally use **model-assisted discovery**: an abliterated mode
 │   ├── forensic-code-auditor/            # Core auditing skill, references, templates, scripts, rules, tests
 │   ├── configuring-security-pipelines/   # Pre-commit, GitHub Actions, policy gates & regression rules
 │   ├── verifying-vulnerability-pocs/         # Optional local/Colab GPU verification + Podman harness
+│   ├── comparing-audit-models/           # Choose a local audit model: list, smoke tests, cleanup
 │   └── setting-up-cyber-verification/    # CVP workspace-scoped API key setup helper
 ├── apm.yml                          # APM package manifest
 ├── ARCHITECTURE.md                  # Analytical flow and evidence/assurance contracts
@@ -150,6 +159,7 @@ when a trace or reproduction proves it.
   tests/                          # Synthetic local acceptance and workflow simulation tests
   evals/                          # Existing routing and behavioral evaluation cases
 .apm/skills/verifying-vulnerability-pocs/  # Companion skill (local GPU or optional colab-gpu-offload)
+.apm/skills/comparing-audit-models/        # Companion skill (choose a local model)
   SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
   scripts/                        # verify_finding.py (one candidate) and build_discovery_payloads.py (find leads)
   references/                     # Local/private GPU, optional Colab L4/A100, discovery runbook, model catalog, Podman harness, E2E test

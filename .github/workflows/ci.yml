@@ -28,6 +28,11 @@ jobs:
         run: python -m pip install -r "$SKILL/requirements-tests.txt"
       - name: Unit, validator probes, corpus, generator and documentation tests
         run: python -m unittest discover -s "$SKILL/tests" -v
+      - name: Verifier and model comparison unit tests
+        run: |
+          python -m unittest discover -s .apm/skills/verifying-vulnerability-pocs/tests -v
+          python -m unittest discover -s .apm/skills/comparing-audit-models/tests -v
+          python .apm/skills/comparing-audit-models/scripts/check_models.py
       - name: Paired Semgrep rules
         run: semgrep --test "$SKILL/references/rules/semgrep"
       - name: Model reproduction and evidence validation
