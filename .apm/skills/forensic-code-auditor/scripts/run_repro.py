@@ -30,7 +30,7 @@ import uuid
 from evidence import reference, resolve
 
 SAFE_ENV_KEYS = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR")
-ALLOWED_PYTHONS = ("python", "python3", "python3.11", "python3.12", "python3.13", "python3.14")
+ALLOWED_PYTHONS = ("python", "python3", "python3.11", "python3.12", "python3.13", "python3.14", "python3.15")
 
 
 # Return current UTC timestamp in ISO-8601 format.
