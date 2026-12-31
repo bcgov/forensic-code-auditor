@@ -63,6 +63,8 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             vf.check_data_classification("not-a-dict", is_local_offline=True)
         vf.check_data_classification({"classification": "internal"}, is_local_offline=True)
+        with self.assertRaises(SystemExit):
+            vf.check_data_classification({"classification": "redacted"}, is_local_offline=False)
         vf.check_data_classification({"classification": "public"}, is_local_offline=False)
 
     def test_query_endpoint_rejects_non_loopback(self) -> None:

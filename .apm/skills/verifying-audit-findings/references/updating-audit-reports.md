@@ -17,9 +17,18 @@ Local model scripts and `results/*.md` outputs are **`TEST_GENERATED` leads** un
 2. **Both positive and negative controls** on live loopback checks.
 3. **File integrity** (`result_sha256` recorded automatically by `apply_verification_results.py`).
 
-`apply_verification_results.py` defaults every finding to `"analyst_approved": false` and skips any unapproved entry.
+`apply_verification_results.py` defaults every finding to `"analyst_approved": false` and skips any unapproved entry. With zero approvals the CLI exits 2 without writing a patch. Never use an earlier patch after an error.
+
+### Stop and resume checklist
+
+- [ ] Confirm the report revision and manifest before review. Use a separate destination for every candidate.
+- [ ] Keep attempt-only labels in the result. A single blocked candidate leaves the underlying finding unresolved.
+- [ ] If the result changes, preserve the earlier files, initialize a new decision file under a fresh name and request fresh analyst review. For report or plan changes regenerate the plan first.
+- [ ] After approval, run steps 3–5 and check each exit code before proceeding. On failure preserve the original report and resolve the reported gap.
 
 ## 2. Reconcile a Single Audit Workspace
+
+Read the [contract and diagrams](../../forensic-code-auditor/references/verification-contract.md). Use a fresh plan and initialize adjudications after results are complete. Preserve prior decisions before generating a new template. Install the auditor’s jsonschema dependency in the active Python environment.
 
 Run from `.apm/skills/verifying-audit-findings/` (adjust paths to your `WORKSPACE`):
 
@@ -38,13 +47,14 @@ python3 scripts/apply_verification_results.py \
 Inspect each completed script and result file, then edit `WORKSPACE/verification-tests/adjudications.json` to set:
 - `"analyst_approved": true`
 - `"reviewer": "<your-name-or-handle>"`
-- `"evidence_status"`: `CONFIRMED` | `SUSPECTED` | `INCONCLUSIVE` | `REFUTED`
-- `"verification"`: `DYNAMIC_REPRODUCED` | `STATIC_PROVEN` | `CANDIDATE_BLOCKED` | `TEST_GENERATED` | `NOT_VERIFIED` | `INDEPENDENTLY_REFUTED`
+- `"evidence_status"`: `CONFIRMED` | `SUSPECTED` | `NON LIQUET` | `REFUTED`
+- `"verification"`: `DYNAMIC_REPRODUCED` | `STATIC_PROVEN` | `TEST_GENERATED` | `NOT_VERIFIED`
 - `"summary"`: concise factual basis for the disposition
 
 Then emit the schema-v1 change file and apply it with `forensic-code-auditor`:
 
 ```bash
+set -e
 # 3. Emit reconcile_report.py-compatible change file with SHA-256 proof entries
 python3 scripts/apply_verification_results.py \
   --report WORKSPACE/report.json \
@@ -64,8 +74,10 @@ uv run --python 3.12 --with jsonschema==4.25.1 python \
   ../forensic-code-auditor/scripts/validate_report.py \
   WORKSPACE/report.reconciled.json --evidence-root WORKSPACE
 
-mv WORKSPACE/report.reconciled.json WORKSPACE/report.json
+diff -u WORKSPACE/report.json WORKSPACE/report.reconciled.json || test $? -eq 1
 ```
+
+Review the validated candidate and preserve the original revision. Adopt the candidate only after confirming the requested changes. Stop on any error and discard stale candidates.
 
 ## 3. Regenerate Single-Workspace HTML Assessment
 

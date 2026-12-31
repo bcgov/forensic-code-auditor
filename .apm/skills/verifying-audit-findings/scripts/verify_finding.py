@@ -26,7 +26,7 @@ import sys
 import urllib.parse
 import urllib.request
 
-ALLOWED_CLOUD_CLASSIFICATIONS = {"public", "synthetic", "sanitized", "redacted"}
+ALLOWED_CLOUD_CLASSIFICATIONS = {"public", "synthetic", "sanitized"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 MAX_RESPONSE_BYTES = 2_000_000
 

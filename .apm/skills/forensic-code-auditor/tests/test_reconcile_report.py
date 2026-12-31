@@ -70,7 +70,7 @@ class ReconcileReportTests(unittest.TestCase):
                 ],
             })
 
-    def test_cli_writes_only_requested_output(self):
+    def test_incomplete_v2_does_not_write_output(self):
         report_path = self.root / "report.json"
         changes_path = self.root / "changes.json"
         output_path = self.root / "updated.json"
@@ -79,10 +79,10 @@ class ReconcileReportTests(unittest.TestCase):
             "schema_version": 1,
             "report": {"handling": {"marking": "INTERNAL"}},
         }))
-        result = reconcile_report.reconcile_file(report_path, changes_path, output_path)
-        self.assertEqual(result["handling"], {"marking": "INTERNAL"})
+        with self.assertRaisesRegex(ValueError, "Invalid revised report"):
+            reconcile_report.reconcile_file(report_path, changes_path, output_path)
         self.assertEqual(json.loads(report_path.read_text()), self.report)
-        self.assertTrue(output_path.exists())
+        self.assertFalse(output_path.exists())
 
 
 if __name__ == "__main__":

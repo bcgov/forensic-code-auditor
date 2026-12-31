@@ -23,11 +23,15 @@ Verifies static-analysis findings by running 4-bit quantized abliterated coding 
 
 ## Constraints
 
-1. **Data-Classification Gate (Hard Block for Cloud)**: Refuse Colab/cloud execution unless the target is explicitly flagged as `public`, `synthetic`, or `sanitized`/`redacted`. **NEVER** transmit proprietary, confidential, or internal `bcgov` source code to a personal Colab VM. Missing or ambiguous classification = immediate abort for cloud backends.
+1. **Data-Classification Gate (Hard Block for Cloud)**: Refuse Colab/cloud execution unless the target is explicitly flagged as `public`, `synthetic`, or `sanitized`. **NEVER** transmit proprietary, confidential, or internal `bcgov` source code to a personal Colab VM. Missing or ambiguous classification = immediate abort for cloud backends.
 2. **Zero-Tunnel Architecture**: Serve the 4-bit model (`llama.cpp` or `vLLM`) strictly bound to `127.0.0.1`. **Explicitly ban** `ngrok`, `cloudflared`, `localtunnel`, or any public tunnel URL.
 3. **Minimal Slice Only**: Transmit only the minimal Semgrep/CodeQL finding and relevant control-flow or PL/SQL slice—never whole repositories, configs, or credentials.
 4. **No LLM Authority**: Model output is `TEST_GENERATED` / `SUSPECTED` until reproduced deterministically in an isolated local Podman harness (`--network=none`).
 5. **Immediate Cloud Teardown**: When using Colab, disconnect and delete the runtime immediately after collecting the JSON output.
+
+## Review or resume a saved report
+
+For report updates, start with the existing workspace and [review checklist](references/updating-audit-reports.md). No inference backend is needed. Keep the original report intact. A model claim cannot authorize confirmation and one blocked input cannot justify refutation. Only the analyst can approve a disposition. If no decision is approved, stop. If evidence changed, preserve the prior decision and obtain a new review before retrying. Never refresh a digest while carrying approval forward.
 
 ## Execution Backends
 
@@ -53,7 +57,7 @@ Verifies static-analysis findings by running 4-bit quantized abliterated coding 
 
 ## Output Contract
 
-Require the model to emit strict JSON aligned with `forensic-code-auditor`'s `report.schema.json` finding structure (`id`, `operation_id`, `category`, `severity`, `evidence_status`, `verification`, `policy_basis`, `location`, `proof`, `entry_points`, plus `poc_counterexample`). See [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md#4-strict-json-output-schema) for the exact schema.
+The model returns `step_by_step_execution_trace`, boolean `reachable` and nullable `poc_counterexample`. Keep this response separate from report findings. Follow the [responsibility checklist and evidence contract](../forensic-code-auditor/references/verification-contract.md) for analyst review. Route every new lead back to the auditor’s ledger with its disposition and deciding path and line.
 
 ## Verification
 

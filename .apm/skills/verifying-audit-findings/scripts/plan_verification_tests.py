@@ -19,6 +19,7 @@ Index:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -230,7 +231,8 @@ def plan_verification_suite(
     Returns:
         dict[str, Any]: Manifest payload written to verification-manifest.json.
     """
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    raw_report = report_path.read_bytes()
+    report = json.loads(raw_report)
     if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
         raise ValueError("report.json must be a JSON object containing a 'findings' list")
     dest = (output_dir or (report_path.parent / "verification-tests")).resolve()
@@ -244,6 +246,7 @@ def plan_verification_suite(
     manifest = {
         "schema_version": 1,
         "report_path": str(report_path.resolve()),
+        "report_sha256": hashlib.sha256(raw_report).hexdigest(),
         "workspace_dir": str(report_path.resolve().parent),
         "entries": entries,
     }

@@ -4,7 +4,7 @@
 
 Key Input Dependencies:
     - Target source root (--source-root) and relative file list (--files)
-    - Classification gate (--classification: public|synthetic|sanitized|redacted)
+    - Classification gate (--classification: public|synthetic|sanitized)
     - Sibling forensic-code-auditor prompts/ and agents/ (when --style forensic or persona)
 
 Usage:
@@ -27,7 +27,7 @@ import re
 import sys
 from typing import Iterator
 
-ALLOWED = {"public", "synthetic", "sanitized", "redacted"}
+ALLOWED = {"public", "synthetic", "sanitized"}
 
 SCHEMA = (
     'Return ONLY valid JSON: {"findings": [{"title": str, "cwe": str, "lines": [int, int], "mechanism": str, '

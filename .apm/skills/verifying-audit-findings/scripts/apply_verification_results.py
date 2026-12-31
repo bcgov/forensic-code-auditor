@@ -34,14 +34,12 @@ from typing import Any
 
 import plan_verification_tests as pvt
 
-VALID_EVIDENCE_STATUS = {"CONFIRMED", "SUSPECTED", "INCONCLUSIVE", "REFUTED"}
+VALID_EVIDENCE_STATUS = {"CONFIRMED", "SUSPECTED", "NON LIQUET", "REFUTED"}
 VALID_VERIFICATION = {
     "DYNAMIC_REPRODUCED",
     "STATIC_PROVEN",
-    "CANDIDATE_BLOCKED",
     "TEST_GENERATED",
     "NOT_VERIFIED",
-    "INDEPENDENTLY_REFUTED",
 }
 
 
@@ -69,8 +67,10 @@ def init_adjudications_template(manifest_path: Path, output_path: Path) -> dict[
     Returns:
         dict[str, Any]: Adjudications template dictionary written to disk.
     """
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes)
     base_dir = manifest_path.resolve().parent
+    relative_dir = base_dir.relative_to(Path(manifest["workspace_dir"]).resolve())
     results_dir = base_dir / "results"
     decisions: list[dict[str, Any]] = []
     for entry in manifest.get("entries", []):
@@ -81,17 +81,17 @@ def init_adjudications_template(manifest_path: Path, output_path: Path) -> dict[
                 "finding_id": entry["finding_id"],
                 "analyst_approved": False,
                 "reviewer": "",
-                "result_file": f"verification-tests/results/{entry['result_file']}",
+                "result_file": (relative_dir / "results" / entry["result_file"]).as_posix(),
                 "result_exists": result_path.is_file() and result_path.stat().st_size > 0,
                 "result_sha256": _sha256_file(result_path) if result_path.is_file() else None,
-                "script_file": f"verification-tests/{entry['script_file']}",
+                "script_file": (relative_dir / entry["script_file"]).as_posix(),
                 "script_exists": script_path.is_file(),
                 "evidence_status": entry.get("evidence_status", "SUSPECTED"),
                 "verification": entry.get("verification", "NOT_VERIFIED"),
                 "summary": "PENDING_ANALYST_REVIEW: inspect result and script before setting analyst_approved=true.",
             }
         )
-    payload = {"schema_version": 1, "decisions": decisions}
+    payload = {"schema_version": 1, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(), "decisions": decisions}
     output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return payload
 
@@ -107,7 +107,10 @@ def _validate_decision(decision: dict[str, Any]) -> None:
         ValueError: If reviewer, evidence_status, or verification is invalid.
     """
     fid = decision.get("finding_id", "<missing>")
-    if not str(decision.get("reviewer", "")).strip():
+    summary = decision.get("summary")
+    if not isinstance(summary, str) or not summary.strip() or summary.strip().startswith("PENDING_ANALYST_REVIEW"):
+        raise ValueError(f"{fid}: analyst summary required")
+    if not isinstance(decision.get("reviewer"), str) or not decision["reviewer"].strip():
         raise ValueError(f"{fid}: analyst_approved=true requires a non-empty 'reviewer'")
     if decision.get("evidence_status") not in VALID_EVIDENCE_STATUS:
         raise ValueError(f"{fid}: invalid evidence_status {decision.get('evidence_status')!r}")
@@ -131,9 +134,22 @@ def build_reconcile_changes(
     Returns:
         tuple[dict[str, Any], list[str]]: (changes payload, skipped finding IDs).
     """
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report_bytes = report_path.read_bytes()
+    report = json.loads(report_bytes)
     adjudications = json.loads(adjudications_path.read_text(encoding="utf-8"))
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes)
     workspace_dir = report_path.resolve().parent
+    if manifest.get("schema_version") != 1 or adjudications.get("schema_version") != 1:
+        raise ValueError("Unsupported manifest or adjudication version")
+    if manifest.get("report_sha256") != hashlib.sha256(report_bytes).hexdigest():
+        raise ValueError("Report changed or missing digest, regenerate the plan")
+    if adjudications.get("manifest_sha256") != hashlib.sha256(manifest_bytes).hexdigest():
+        raise ValueError("Manifest changed, renew analyst review")
+    entries = {entry["finding_id"]: entry for entry in manifest["entries"]}
+    if len(entries) != len(manifest["entries"]) or len({e["result_file"].casefold() for e in entries.values()}) != len(entries):
+        raise ValueError("Ambiguous manifest IDs or result files")
+    seen = set()
     findings_by_id = {
         str(item["id"]): item
         for item in report.get("findings", [])
@@ -144,7 +160,12 @@ def build_reconcile_changes(
 
     for decision in adjudications.get("decisions", []):
         fid = str(decision.get("finding_id", "")).strip()
-        if not decision.get("analyst_approved"):
+        if type(decision.get("analyst_approved")) is not bool:
+            raise ValueError(f"{fid}: approval must be a JSON boolean")
+        if fid in seen or fid not in entries:
+            raise ValueError(f"{fid}: duplicate or unplanned decision")
+        seen.add(fid)
+        if not decision["analyst_approved"]:
             skipped.append(fid)
             continue
         _validate_decision(decision)
@@ -153,21 +174,25 @@ def build_reconcile_changes(
         updated = copy.deepcopy(findings_by_id[fid])
         updated["evidence_status"] = decision["evidence_status"]
         updated["verification"] = decision["verification"]
-        result_rel = str(decision.get("result_file", "")).strip()
-        result_abs = workspace_dir / result_rel if result_rel else None
-        digest = _sha256_file(result_abs) if result_abs and result_abs.is_file() else decision.get("result_sha256")
-        proof_entry = {
-            "kind": "verification_result",
-            "path": result_rel or str(manifest_path.name),
-            "sha256": digest,
-            "reviewer": str(decision["reviewer"]).strip(),
-            "summary": str(decision.get("summary", "")).strip(),
-        }
-        updated.setdefault("proof", []).append(proof_entry)
+        filename = entries[fid]["result_file"]
+        folder = manifest_path.resolve().parent.relative_to(workspace_dir)
+        result_rel = (folder / "results" / filename).as_posix()
+        result_abs = workspace_dir / result_rel
+        if (filename != Path(filename).name or result_rel != decision.get("result_file")
+                or result_abs.resolve() != result_abs or not result_abs.is_file()
+                or not result_abs.stat().st_size):
+            raise ValueError(f"{fid}: missing or invalid result file")
+        digest = _sha256_file(result_abs)
+        if digest != decision.get("result_sha256"):
+            raise ValueError(f"{fid}: result changed since review. Preserve the previous decision and obtain fresh analyst approval.")
+        proof = {"path": result_rel, "sha256": digest}
+        if proof not in updated.setdefault("proof", []):
+            updated["proof"].append(proof)
         upserts.append(updated)
 
     changes = {
         "schema_version": 1,
+        "base_report_sha256": manifest["report_sha256"],
         "upsert_findings": upserts,
         "remove_finding_ids": [],
         "upsert_operations": [],
@@ -202,7 +227,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.report or not args.adjudications or not args.output:
         parser.error("--report, --adjudications, and --output are required unless --init-adjudications is set")
-    changes, skipped = build_reconcile_changes(args.report, args.manifest, args.adjudications)
+    for source in (args.report, args.manifest, args.adjudications):
+        if args.output.resolve() == source.resolve() or (args.output.exists() and args.output.samefile(source)):
+            parser.error("Choose a separate output file for the proposed changes")
+    try:
+        changes, skipped = build_reconcile_changes(args.report, args.manifest, args.adjudications)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+    if not changes["upsert_findings"]:
+        parser.error("No approved decisions. Stop and request analyst review before reconciliation.")
     args.output.write_text(json.dumps(changes, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if args.refresh_readme:
         pvt.refresh_readme_status(args.manifest.resolve().parent)
