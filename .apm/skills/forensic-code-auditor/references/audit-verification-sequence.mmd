@@ -1,0 +1,24 @@
+sequenceDiagram
+    participant A as Forensic auditor
+    participant V as Verifier
+    participant E as Local evidence
+    participant H as Human analyst
+    A->>V: Validated report and selected IDs
+    V->>E: Freeze plan and report digest
+    opt Optional model
+        E-->>V: TEST_GENERATED hypothesis only
+    end
+    V->>E: Record independent checks and raw hashes
+    E-->>H: Canonical result and Markdown view
+    H->>V: Disposition and explicit approval or rejection
+    alt Missing approval or stale input
+        V-->>H: Stop and request fresh review
+    else Approved and unchanged
+        V->>A: Proposed changes referencing one result digest
+        A->>A: Recheck report and artifacts before writing candidate
+        A-->>H: Candidate for adoption or validation errors
+        opt Adopted
+            A->>V: Refresh from current report
+            A->>A: Regenerate and validate assessment
+        end
+    end

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "finding_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "summary": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "attempt_outcome": {
+      "type": "string",
+      "enum": [
+        "PROVEN",
+        "REFUTED",
+        "INCONCLUSIVE",
+        "CANDIDATE_BLOCKED",
+        "NOT_VERIFIED"
+      ]
+    },
+    "model_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "verification": {
+          "type": "string",
+          "const": "TEST_GENERATED"
+        }
+      },
+      "required": [
+        "model",
+        "verification"
+      ]
+    },
+    "deterministic_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "is_negative_control": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_RUN"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "is_negative_control",
+          "outcome"
+        ]
+      }
+    },
+    "raw_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "sha256"
+        ]
+      }
+    },
+    "cleanup_verified": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pre_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "post_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "diff_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pre_sha256",
+        "post_sha256",
+        "diff_bytes"
+      ]
+    },
+    "caveats": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "finding_id",
+    "summary",
+    "attempt_outcome",
+    "deterministic_checks",
+    "raw_artifacts"
+  ]
+}

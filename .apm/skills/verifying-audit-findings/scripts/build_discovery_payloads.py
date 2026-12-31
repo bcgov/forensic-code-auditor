@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Build chunked discovery payloads: ask an abliterated model to find and diagnose defects.
+"""Purpose: Build chunked discovery payloads: ask an abliterated model to find and diagnose defects.
 
 Key Input Dependencies:
     - Target source root (--source-root) and relative file list (--files)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal-slice reachability verifier for verifying-audit-findings.
+"""Purpose: Minimal-slice reachability verifier for verifying-audit-findings.
 
 Key Input Dependencies:
     - Finding JSON file (--finding) with classification field
@@ -11,6 +11,7 @@ Usage:
     python3 scripts/verify_finding.py --finding finding.json --slice slice.py --output payload.json --emit-payload
 
 Index:
+    redirect_request,
     check_data_classification, _validate_loopback_endpoint, _NoRedirect, _open, build_payload,
     validate_model_response, stamp_epistemic_envelope, query_endpoint, main
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from http.client import HTTPResponse
 import hashlib
 import json
 from pathlib import Path
@@ -73,11 +75,14 @@ def _validate_loopback_endpoint(endpoint: str) -> None:
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Refuse every redirect."""
 
+    # Decline every HTTP redirect.
     def redirect_request(self, *args: object, **kwargs: object) -> None:
+        """Decline every HTTP redirect."""
         return None
 
 
-def _open(request: urllib.request.Request, timeout: int):
+# Send one request directly: no proxy, no redirect.
+def _open(request: urllib.request.Request, timeout: int) -> HTTPResponse:
     """Send one request directly: no proxy, no redirect."""
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
     return opener.open(request, timeout=timeout)

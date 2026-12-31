@@ -20,7 +20,7 @@ verdicts, severity or policy. Classification comes from the audit; never edit th
 | Artifact | Made by | Rule |
 |---|---|---|
 | `operations.json` | `scripts/inventory_sinks.py` (alias `build_operation_graph.py`) plus `--manual-operations` | Candidate inventory, never ground truth. Add unsupported formats (PL/SQL library exports, JNLP, config) by hand with exact lines |
-| `report.json` (schema v2) | The auditor, in a small project-local script | No generator CLI. Shape: `templates/report.schema.json` |
+| `report.json` (schema v2) | The auditor, in a small project-local script | No generator CLI. Shape: `assets/templates/report.schema.json` |
 | `coverage.json`, `owner_questions.json`, `matrix.csv` | The auditor | Referenced from `artifacts` in the report |
 | Presentation JSON | Draft by the auditor, saved with `scripts/save_assessment_json.py` | Context, decisions, questions and plain-language risk summaries. Never classification |
 | `assessment.html` | `scripts/render_assessment.py` | Generated. Change inputs or templates, then re-render |
@@ -55,7 +55,7 @@ usually, a line.
    ```
 3. Build `report.json` with a project-local script. Use `scripts/evidence.py`:
    `reference(path, root, line=N)` returns `{path, sha256, line}`. Copy a complete operation and finding from
-   `templates/report.schema.json` or from `scripts/demo_authorization.py` output, then change fields. Required
+   `assets/templates/report.schema.json` or from `scripts/demo_authorization.py` output, then change fields. Required
    top-level keys: `schema_version` (2), `assurance`, `conclusion`, `scope`, `operations`, `findings`,
    `references_loaded`, `artifacts`, `discovery`, `tools_executed`.
 4. Make the script idempotent: load, refuse if the ID already exists, append, dump. Keep it next to the record.
@@ -94,6 +94,8 @@ remediation text from owner answers. Entries carry `deployed_version`, `version_
 presumed-affected verdict. Run `platform_advisories.py verify` first, and `audit_records.py verify` before delivery.
 
 ## Presentation JSON
+
+After adopting an [approved verification revision](verification-contract.md), refresh the tracker, update the presentation draft and repeat the save, render and validation steps.
 
 Shape: `assets/templates/assessment-presentation.schema.json`; example beside it. Sections have `heading`,
 `entries[{heading,text,findings?}]` and a `purpose`: `overview`, `risk_summaries`, `decisions`, `questions`,

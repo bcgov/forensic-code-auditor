@@ -1,3 +1,16 @@
+"""Purpose: Exercise report reconciliation with synthetic records.
+
+Key Input Dependencies:
+    reconcile_report and temporary JSON files.
+Usage:
+    python3 -m unittest discover -s tests -p test_reconcile_report.py
+Index:
+    setUp,
+    test_upsert_split_and_scope_moves_are_idempotent,
+    test_rejects_unknown_scope_category_and_duplicate_ids,
+    test_incomplete_v2_does_not_write_output,
+    ReconcileReportTests
+"""
 import json
 import sys
 import tempfile
@@ -9,8 +22,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import reconcile_report
 
 
+# Exercise reconciliation and rejected writes.
 class ReconcileReportTests(unittest.TestCase):
-    def setUp(self):
+    """Exercise reconciliation and rejected writes."""
+    # Create a disposable workspace and an incomplete report.
+    def setUp(self) -> None:
+        """Create a disposable workspace and an incomplete report."""
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -32,7 +49,9 @@ class ReconcileReportTests(unittest.TestCase):
             "tools_executed": [],
         }
 
-    def test_upsert_split_and_scope_moves_are_idempotent(self):
+    # Cover upsert split and scope moves are idempotent.
+    def test_upsert_split_and_scope_moves_are_idempotent(self) -> None:
+        """Check that repeating a split leaves the report unchanged."""
         changes = {
             "schema_version": 1,
             "remove_finding_ids": ["F-1"],
@@ -55,7 +74,9 @@ class ReconcileReportTests(unittest.TestCase):
         self.assertEqual(updated["scope"]["categories"][0]["operation_ids"], ["op-a", "op-b"])
         self.assertEqual(reconcile_report.apply_changes(updated, changes), updated)
 
-    def test_rejects_unknown_scope_category_and_duplicate_ids(self):
+    # Cover rejects unknown scope category and duplicate ids.
+    def test_rejects_unknown_scope_category_and_duplicate_ids(self) -> None:
+        """Reject ambiguous IDs and unknown scope categories."""
         with self.assertRaisesRegex(ValueError, "unknown scope category"):
             reconcile_report.apply_changes(self.report, {
                 "schema_version": 1,
@@ -70,7 +91,9 @@ class ReconcileReportTests(unittest.TestCase):
                 ],
             })
 
-    def test_incomplete_v2_does_not_write_output(self):
+    # Cover incomplete v2 does not write output.
+    def test_incomplete_v2_does_not_write_output(self) -> None:
+        """Leave both files untouched when candidate validation fails."""
         report_path = self.root / "report.json"
         changes_path = self.root / "changes.json"
         output_path = self.root / "updated.json"

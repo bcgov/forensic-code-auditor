@@ -81,9 +81,11 @@ offline B.C. styling. Identical inputs, assets and renderer revisions produce id
 Use an explicit, reviewed change file instead of hand-editing or duplicating a report-specific updater:
 
 ```sh
-python3 scripts/reconcile_report.py report.json changes.json --output updated-report.json
-python3 scripts/validate_report.py updated-report.json --evidence-root WORKSPACE
+python3 scripts/reconcile_report.py WORKSPACE/report.json WORKSPACE/changes.json --output WORKSPACE/updated-report.json
+python3 scripts/validate_report.py WORKSPACE/updated-report.json --evidence-root WORKSPACE
 ```
+
+For verification results, follow the [evidence contract](verification-contract.md) before adoption. The v2 reconciler validates against the input report directory before writing.
 
 The change file supports idempotent `upsert_findings`, `upsert_operations`,
 `remove_finding_ids`, `remove_operation_ids`, `scope_operation_ids`, and top-level `report`

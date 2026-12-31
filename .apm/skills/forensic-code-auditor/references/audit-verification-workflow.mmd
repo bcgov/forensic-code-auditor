@@ -1,0 +1,17 @@
+flowchart TD
+    R[Validated report] --> P[Immutable verification manifest]
+    P --> J{JSON result present?}
+    J -->|Yes| V[Validate record and raw artifact hashes]
+    V -->|Valid| M[Render Markdown view and bind JSON]
+    V -->|Invalid| B[Block and preserve evidence]
+    J -->|No| L[Bind existing Markdown result]
+    L --> A{Analyst approved?}
+    M --> A
+    A -->|No| S[Stop without proposal]
+    A -->|Yes| D{Inputs unchanged?}
+    D -->|No| B
+    B --> N[Preserve prior decision and renew review]
+    N --> J
+    D -->|Yes| C[Propose and validate candidate]
+    C -->|Invalid| B
+    C -->|Adopted| F[Refresh tracker from report and validate HTML]

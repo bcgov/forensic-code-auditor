@@ -1,4 +1,4 @@
-"""Exercise the synthetic evidence handoff between auditor and verifier.
+"""Purpose: Exercise the synthetic evidence handoff between auditor and verifier.
 
 Key Input Dependencies:
     - Auditor demo fixtures, report schema, reconciliation and assessment scripts
@@ -12,9 +12,10 @@ Index:
     ContractTests: setUp, tearDown, changes, test_round_trip,
     test_invalid_approvals, test_schema_rejects_adjudication_metadata_in_proof,
     test_cloud_classification_stops_before_transport, test_pending_approval_stops_cli,
-    test_output_must_not_alias_original
+    test_output_must_not_alias_original, test_structured_evidence_round_trip
 """
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -26,6 +27,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT.parent / "verifying-audit-findings/scripts")]
 import apply_verification_results as approvals
+from aggregate_audits import _collect_workspace
+from verification_result import TEMPLATES
 from demo_authorization import demo
 from plan_verification_tests import plan_verification_suite
 from reconcile_report import apply_changes, reconcile_file
@@ -176,3 +179,31 @@ class ContractTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             approvals.main(["--report", str(self.report), "--manifest", str(self.manifest),
                             "--adjudications", str(self.adj), "--output", str(alias)])
+
+    # Recheck raw files after writing a proposal, before accepting a candidate.
+    def test_structured_evidence_round_trip(self) -> None:
+        """Bind one JSON proof and reject nested evidence changes at reconciliation."""
+        record = self.result.with_suffix(".json")
+        raw = self.ws / "raw.txt"
+        raw.write_bytes(b"fixture")
+        data = json.loads((TEMPLATES / "verification-result.example.json").read_bytes())
+        data.update(finding_id=self.decision["finding_id"],
+                    raw_artifacts=[{"path": "raw.txt", "sha256": hashlib.sha256(raw.read_bytes()).hexdigest()}])
+        record.write_text(json.dumps(data))
+        self.data = approvals.init_adjudications_template(self.manifest, self.adj)
+        self.data["decisions"][0].update(analyst_approved=True, reviewer="fixture", summary="Reviewed")
+        changes = self.changes()
+        proof = changes["upsert_findings"][0]["proof"][-1]
+        self.assertEqual(proof, {"path": record.relative_to(self.ws).as_posix(),
+                                 "sha256": hashlib.sha256(record.read_bytes()).hexdigest()})
+        patch = self.ws / "patch.json"
+        patch.write_text(json.dumps(changes))
+        candidate = self.ws / "candidate.json"
+        self.result.write_text("edited view")
+        reconcile_file(self.report, patch, candidate)
+        self.assertEqual(_collect_workspace(self.ws)["verification_notes"], [record.name])
+        candidate.unlink()
+        raw.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            reconcile_file(self.report, patch, candidate)
+        self.assertFalse(candidate.exists())

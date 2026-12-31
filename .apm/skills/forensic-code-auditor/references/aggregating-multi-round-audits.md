@@ -11,8 +11,8 @@ Use `scripts/aggregate_audits.py` when a program area (such as Oracle Forms `12.
 ## 1. Aggregation Rules
 
 1. **Conservative assurance**: The rollup takes the **lowest** assurance across all input workspaces (`NOT_ASSESSED < INSUFFICIENT_EVIDENCE < PARTIAL < VERIFIED_SCOPE`). Combining partial audits never produces `VERIFIED_SCOPE`.
-2. **Truthful conclusion**: `FINDINGS_REPORTED` if any workspace has `CONFIRMED` or `SUSPECTED` findings; `INCONCLUSIVE` if any has `NON LIQUET` or `INCONCLUSIVE`; `NO_FINDINGS_IN_VERIFIED_SCOPE` only when every input workspace agrees.
-3. **Provenance preservation**: Every input workspace's `report.json` SHA-256 and follow-up `verification-tests/results/*.md` list are recorded in `aggregate-manifest.json`. Duplicate finding or operation IDs are namespaced as `<workspace>:<id>` rather than overwritten.
+2. **Truthful conclusion**: `FINDINGS_REPORTED` if any workspace has `CONFIRMED` or `SUSPECTED` findings; `INCONCLUSIVE` for an unresolved `NON LIQUET` finding or an inconclusive workspace conclusion when no higher-priority finding applies; `NO_FINDINGS_IN_VERIFIED_SCOPE` only when every input workspace agrees.
+3. **Provenance preservation**: Every input workspace's `report.json` SHA-256 and follow-up result filenames (JSON preferred, Markdown-only retained) under `verification-tests/results/` are recorded in `aggregate-manifest.json`. Duplicate finding or operation IDs are namespaced as `<workspace>:<id>` rather than overwritten.
 4. **Canonical HTML rendering**: Always render the combined HTML via `scripts/render_assessment.py` (with `remediation_assessment` computed by `remediation_policy.py`) and validate with `scripts/validate_assessment.py`.
 
 ## 2. Command Workflow

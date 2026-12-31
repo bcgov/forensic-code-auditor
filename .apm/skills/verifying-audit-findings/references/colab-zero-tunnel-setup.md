@@ -20,7 +20,7 @@ Before calling any `colab-mcp` tool, verify the target classification in the inp
 | `public` | Yes | Proceed after confirming no secrets/tokens in slice |
 | `synthetic` | Yes | Proceed (e.g., `assets/synthetic-fixture/`) |
 | `sanitized` | Yes | Proceed after verifying identifiers/comments/URLs are scrubbed |
-| `internal` / `confidential` / `protected` / `bcgov` | **NO (HARD BLOCK)** | **Refuse execution immediately.** Do not open Colab. |
+| `redacted` / `internal` / `confidential` / `protected` / `bcgov` | **NO (HARD BLOCK)** | **Refuse execution immediately.** Do not open Colab. |
 | Missing / unspecified | **NO (HARD BLOCK)** | **Refuse execution immediately.** Require explicit flag first. |
 
 Never transmit proprietary or internal `bcgov` source code, `.env` files, database dumps, or real hostnames to a personal Google Colab VM.

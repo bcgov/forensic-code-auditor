@@ -11,19 +11,9 @@
 
 ## Handoff
 
-```mermaid
-flowchart TD
-    A[Auditor inventory and policy review] --> R[Validated report v2]
-    R --> P[Verifier manifest and results]
-    P --> D{Analyst decision}
-    D -->|Unresolved| U[Record uncertainty and missing evidence]
-    U --> A
-    D -->|Approved| C[Proposed changes]
-    C --> V{Auditor validates candidate and artifacts}
-    V -->|Invalid| H[Keep original and document gap]
-    V -->|Valid| G[Review diff and adopt]
-    G --> T[Regenerate and validate assessment and rollups]
-```
+[Workflow](audit-verification-workflow.mmd) · [Sequence and trust boundaries](audit-verification-sequence.mmd) · [Independent task, review and reporting states](verification-task-lifecycle.mmd)
+
+The [result and tracker guide](../../verifying-audit-findings/references/result-contract.md) covers authoring and recovery. The workspace report owns the finding disposition. A tracker refresh can report a change only when the on-disk evidence supports it. Run the assessment validator separately for delivery.
 
 ## Files and revision rules
 
@@ -31,7 +21,9 @@ flowchart TD
 |---|---|---|
 | report.json | Auditor | Planner snapshots the exact bytes using SHA-256 |
 | verification-tests/verification-manifest.json | Planner | One unique finding ID and result filename per entry. Includes report_sha256 |
-| verification-tests/results/*.md | Verifier | Analyst reviews the nonempty workspace file and checks its digest |
+| verification-tests/results/*-result.json | Verifier | If present, this file supplies the single proof digest. Verify the referenced raw files too |
+| verification-tests/results/*-result.md | Verifier | Rendered view when JSON exists. Otherwise the original Markdown is canonical |
+| verification-tests/task-tracker.json | Refresh command | Derived status, with optional owner, notes and manual IN_PROGRESS |
 | verification-tests/adjudications.json | Analyst | Version 1 binds manifest_sha256 and each approved result_sha256. Approval requires JSON true, reviewer and summary |
 | reconcile-changes.json | Verifier | Version 1 carries base_report_sha256 and replacement findings. Added proof contains only path and sha256 |
 | report.reconciled.json | Auditor | File reconciliation validates the complete candidate before writing. In-memory apply_changes only merges data |

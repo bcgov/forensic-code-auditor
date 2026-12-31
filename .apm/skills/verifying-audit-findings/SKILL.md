@@ -31,6 +31,8 @@ Verifies static-analysis findings by running 4-bit quantized abliterated coding 
 
 ## Review or resume a saved report
 
+Use the [result and tracker contract](references/result-contract.md). Finalize structured records with `scripts/verification_result.py`. JSON takes precedence over its rendered view. Existing Markdown-only results remain valid. Refresh `task-tracker.json` and README with `scripts/plan_verification_tests.py --output-dir WORKSPACE/verification-tests --refresh-status`.
+
 For report updates, start with the existing workspace and [review checklist](references/updating-audit-reports.md). No inference backend is needed. Keep the original report intact. A model claim cannot authorize confirmation and one blocked input cannot justify refutation. Only the analyst can approve a disposition. If no decision is approved, stop. If evidence changed, preserve the prior decision and obtain a new review before retrying. Never refresh a digest while carrying approval forward.
 
 ## Execution Backends
@@ -53,7 +55,7 @@ For report updates, start with the existing workspace and [review checklist](ref
 3. **Minimal-Slice Inference**: Query `http://127.0.0.1:<port>/v1/chat/completions` with the Semgrep/CodeQL finding + slice and capture strict JSON. For a server with a key, add `--api-key-file`. To choose a model, use the `comparing-audit-models` skill.
 4. **Cloud Teardown (Colab only)**: Immediately run `colab_infer_cli.py stop` (confirms 0 sessions) or, in the browser, `Runtime -> Disconnect and delete runtime`.
 5. **Model verdicts are hypotheses**: Request JSON mode (`response_format: json_object`) and never accept `reachable` on the model's word; abliterated 7B models produced a verified false positive on the negative control ([synthetic-e2e-test.md](references/synthetic-e2e-test.md)).
-6. **Local Empirical Verification**: Route the JSON counterexample into the isolated local Podman harness (`--network=none --read-only`) to record `CONFIRMED` (`DYNAMIC_REPRODUCED`, exit `0`), `INCONCLUSIVE` (`CANDIDATE_BLOCKED`, exit `2` — refutes only that candidate PoC), or `INCONCLUSIVE` (`NOT_VERIFIED`, exit `1` — missing/malformed PoC or model-only `reachable: false`) ([local-podman-verification.md](references/local-podman-verification.md)). Neither a model's `reachable: false` claim nor a single blocked candidate input closes the underlying finding as `REFUTED`.
+6. **Local observations**. Keep [harness outcomes](references/local-podman-verification.md#3-local-attempt-outcomes) separate from finding dispositions. A model claim or one blocked candidate cannot close a finding. Preserve the original evidence for analyst review.
 
 ## Output Contract
 

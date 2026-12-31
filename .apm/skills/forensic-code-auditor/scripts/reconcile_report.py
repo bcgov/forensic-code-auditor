@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply idempotent schema-aware changes to a canonical assessment report.
+"""Purpose: Apply idempotent schema-aware changes to a canonical assessment report.
 
 Key Input Dependencies:
     - Canonical report JSON file (positional report argument)

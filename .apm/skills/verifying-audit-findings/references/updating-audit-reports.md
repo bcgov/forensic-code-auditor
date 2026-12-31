@@ -11,7 +11,7 @@ Close the verification loop by reconciling analyst-approved results from `WORKSP
 
 ## 1. Epistemic Gate (No Auto-Confirmation)
 
-Local model scripts and `results/*.md` outputs are **`TEST_GENERATED` leads** until a human analyst inspects:
+Model outputs remain TEST_GENERATED. Follow the [result and tracker contract](result-contract.md) before review. The analyst checks the following evidence.
 
 1. **The script logic** (`verification-tests/check_*.py`) for brittle checks (e.g., matching `{AES}` instead of `{AES256}`), broken relative paths, or invalid negative controls (e.g., `GET /forms/frmservlet` never spawning `frmweb`).
 2. **Both positive and negative controls** on live loopback checks.
@@ -33,7 +33,7 @@ Read the [contract and diagrams](../../forensic-code-auditor/references/verifica
 Run from `.apm/skills/verifying-audit-findings/` (adjust paths to your `WORKSPACE`):
 
 ```bash
-# 1. Refresh verification-tests/README.md status table without touching custom prompts
+# 1. Refresh the tracker and README without touching the manifest or prompts
 python3 scripts/plan_verification_tests.py \
   --output-dir WORKSPACE/verification-tests \
   --refresh-status
@@ -81,39 +81,17 @@ Review the validated candidate and preserve the original revision. Adopt the can
 
 ## 3. Regenerate Single-Workspace HTML Assessment
 
-After `WORKSPACE/report.json` is updated, rebuild the remediation priority block and HTML report using `forensic-code-auditor`:
+After adoption refresh the tracker again. Update the presentation draft against the adopted report, including the remediation assessment where applicable. Follow the [assessment workflow](../../forensic-code-auditor/references/assessment-workflow.md) to prepare the draft. The remediation policy module is a library.
 
 ```bash
+set -e
+python3 scripts/plan_verification_tests.py --output-dir WORKSPACE/verification-tests --refresh-status
 FCA="../forensic-code-auditor/scripts"
-
-# Recompute deterministic remediation priority and precautionary escalation
-python3 "$FCA/remediation_policy.py" \
-  WORKSPACE/report.json \
-  --output WORKSPACE/remediation-assessment.json
-
-# Re-render assessment.html from report.json + updated assessment.json
-python3 "$FCA/render_assessment.py" \
-  WORKSPACE/report.json \
-  --presentation WORKSPACE/assessment.json \
-  --output WORKSPACE/assessment.html
-
-# Validate parity between report.json, assessment.json, and assessment.html
-uv run --python 3.12 --with jsonschema==4.25.1 python \
-  "$FCA/validate_assessment.py" \
-  WORKSPACE/report.json \
-  --presentation WORKSPACE/assessment.json \
-  --html WORKSPACE/assessment.html
+python3 "$FCA/save_assessment_json.py" WORKSPACE/assessment.json --input WORKSPACE/draft.json
+python3 "$FCA/render_assessment.py" WORKSPACE/report.json WORKSPACE/assessment.html --presentation WORKSPACE/assessment.json
+python3 "$FCA/validate_assessment.py" WORKSPACE/report.json --presentation WORKSPACE/assessment.json --html WORKSPACE/assessment.html
 ```
 
 ## 4. Refresh a Consolidated Multi-Round HTML Rollup
 
-If this workspace feeds into a program-wide consolidated report across multiple dated or component audits, re-run `forensic-code-auditor/scripts/aggregate_audits.py` so the consolidated `report.json`, `assessment.json`, `assessment.html`, and `EXECUTIVE-ROLLUP.md` pick up the newly verified findings:
-
-```bash
-python3 ../forensic-code-auditor/scripts/aggregate_audits.py \
-  --workspaces WORKSPACE_1 WORKSPACE_2 WORKSPACE_3 \
-  --output-dir ../security-audits/program-rollup-YYYY-MM-DD \
-  --title "Program-Wide Security Assessment Rollup"
-```
-
-See `forensic-code-auditor/references/aggregating-multi-round-audits.md` and `forensic-code-auditor/references/assessment-workflow.md` for full presentation options and `--design-assets` flags.
+After updating each source workspace, use the [multi-round procedure](../../forensic-code-auditor/references/aggregating-multi-round-audits.md). Specify one `--workspace` per input. Aggregate first, then render and validate the combined HTML separately.
