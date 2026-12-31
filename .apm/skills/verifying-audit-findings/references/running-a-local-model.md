@@ -99,9 +99,37 @@ CODEX_HOME="$CODEX_DIR" LOCAL_AUDIT_KEY="$(cat "$HOME/.cache/local-audit-model/k
 codex -C AUDIT_FOLDER -s workspace-write -a on-request
 ```
 
-- **Keep prompts narrow**: scope each prompt to **one finding** with exact absolute paths and start a fresh session (`/new`) between findings to stay inside the 32K context window.
+- **Keep prompts narrow**: scope each prompt to **one finding** with exact absolute paths and start a fresh session (`/new`) between findings (or launch directly with `./run-codex.sh "Follow the instructions in verification-tests/<prompt>.md..."`) to stay inside the context window.
 - **Launch inside the audit folder (`-C AUDIT_FOLDER`)**: launching `codex` from the skill repo instead of the audit folder causes `-s workspace-write` to block writes to `AUDIT_FOLDER`, triggering `/tmp` copy retries that waste context and cause `context_limit` cutoffs.
 - **Sandbox approvals**: `-s workspace-write` blocks loopback network calls and container sockets (such as `podman ps`) until you approve the command; review every command before approving it and never run this mode against production or shared environments.
+
+**Closed-loop verification from `forensic-code-auditor` reports (`plan_verification_tests.py` & `apply_verification_results.py`):**
+
+```bash
+# 1. Generate bounded per-finding prompts + verification-tests/README.md (with status table & launch commands)
+python3 scripts/plan_verification_tests.py --report AUDIT_FOLDER/report.json --source-root /path/to/repo
+
+# 2. Run each pending prompt in a fresh local codex session (with operator approval), then refresh status:
+python3 scripts/plan_verification_tests.py --output-dir AUDIT_FOLDER/verification-tests --refresh-status
+
+# 3. Scaffold analyst adjudications (defaults analyst_approved=false — model output never auto-confirms)
+python3 scripts/apply_verification_results.py \
+  --manifest AUDIT_FOLDER/verification-tests/verification-manifest.json \
+  --init-adjudications AUDIT_FOLDER/verification-tests/adjudications.json
+
+# 4. After reviewing each script/result and setting analyst_approved=true + reviewer, emit reconcile_report.py changes:
+python3 scripts/apply_verification_results.py \
+  --report AUDIT_FOLDER/report.json \
+  --manifest AUDIT_FOLDER/verification-tests/verification-manifest.json \
+  --adjudications AUDIT_FOLDER/verification-tests/adjudications.json \
+  --output AUDIT_FOLDER/verification-tests/reconcile-changes.json \
+  --refresh-readme
+
+# 5. Apply to report.json with forensic-code-auditor's reconcile_report.py:
+python3 ../forensic-code-auditor/scripts/reconcile_report.py \
+  AUDIT_FOLDER/report.json AUDIT_FOLDER/verification-tests/reconcile-changes.json \
+  --output AUDIT_FOLDER/report.reconciled.json
+```
 
 ## 4. Stop and clean up
 
@@ -139,5 +167,5 @@ rm ~/.cache/local-audit-model/key
 | `Conflicting thinking settings: enable_thinking=false with reasoning_effort=low` (HTTP 500) | `codex` sends `reasoning_effort=low`, which clashes with `--reasoning off` in Qwen's Jinja template. Restart `llama-server` without `--reasoning off` |
 | `Incomplete response returned, reason: context_limit` in `codex` | Prompt + tool outputs filled the context (often from reading full `report.json` or write-retry loops). Use `-c 32768 --parallel 1`, pass `-C AUDIT_FOLDER`, scope one finding per prompt, and run `/new` between findings |
 | `Sandbox blocked the write outside the workspace` in `codex` | `codex` was started from another directory (e.g., the skill repo). Restart `codex` with `-C AUDIT_FOLDER` so the audit workspace is writable directly |
-| `The 'qwen4-cyber' model is not supported when using Codex with a ChatGPT account` | `zsh` stripped the quotes on `-c` or `requires_openai_auth=false` was omitted, so `codex` fell back to ChatGPT auth. Wrap `-c` values in single quotes (e.g. `-c 'model_provider="local_llama"'`) and include `-c 'model_providers.local_llama.requires_openai_auth=false'` |
+| `The 'qwen4-cyber' model is not supported when using Codex with a ChatGPT account` | `codex` loaded `~/.codex/auth.json` (ChatGPT) instead of the local provider. Use `scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER` (or an isolated `CODEX_HOME` with `requires_openai_auth = false` in `config.toml`) |
 | `heredoc>` after pasting | Pasted spaces broke the command. Press Ctrl+C and use the scripts here |

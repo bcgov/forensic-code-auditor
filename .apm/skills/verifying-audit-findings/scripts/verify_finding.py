@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal-slice reachability verifier for verifying-vulnerability-pocs.
+"""Minimal-slice reachability verifier for verifying-audit-findings.
 
 Key Input Dependencies:
     - Finding JSON file (--finding) with classification field

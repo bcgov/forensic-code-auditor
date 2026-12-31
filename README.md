@@ -11,7 +11,7 @@ Semgrep and CodeQL supply candidates for investigation, never proof of security.
 
 Install with APM using [INSTALL.md](INSTALL.md). The package has **no Crow, Raven, or MCP dependencies**.
 Those tools can be installed separately without becoming part of this package.
-For `verifying-vulnerability-pocs`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab backend (L4, or A100 for ~30B abliterated models with fp8).
+For `verifying-audit-findings`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab backend (L4, or A100 for ~30B abliterated models with fp8).
 
 The auditor can optionally use **model-assisted discovery**: an abliterated model applies an [adversarial threat-actor persona](.apm/skills/forensic-code-auditor/agents/adversarial-threat-actor.md) or this skill's method to line-numbered sections of a public, synthetic or sanitized target, and every lead is adjudicated locally and recorded in a ledger. Personas for threat modelling, remediation, bypass testing, detection, blast radius and agent-injection testing are options chosen per engagement ([output protocol §4](.apm/skills/forensic-code-auditor/references/audit-output-protocol.md#personas-and-roles)).
 
@@ -19,7 +19,7 @@ The auditor can optionally use **model-assisted discovery**: an abliterated mode
 - [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
 - [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
 - [Remediation criticality methodology](.apm/skills/forensic-code-auditor/references/remediation-criticality-methodology.md)
-- [Adversarial PoC verifier skill](.apm/skills/verifying-vulnerability-pocs/SKILL.md)
+- [Verifying audit findings skill](.apm/skills/verifying-audit-findings/SKILL.md)
 - [Audit model comparison skill](.apm/skills/comparing-audit-models/SKILL.md)
 - [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/references/testing.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
@@ -39,7 +39,7 @@ runs the same synthetic discovery and verification tests on each, and frees the 
 ├── .apm/skills/
 │   ├── forensic-code-auditor/            # Core auditing skill, references, templates, scripts, rules, tests
 │   ├── configuring-security-pipelines/   # Pre-commit, GitHub Actions, policy gates & regression rules
-│   ├── verifying-vulnerability-pocs/         # Optional local/Colab GPU verification + Podman harness
+│   ├── verifying-audit-findings/           # Optional local/Colab GPU verification + Podman harness
 │   ├── comparing-audit-models/           # Choose a local audit model: list, smoke tests, cleanup
 │   └── setting-up-cyber-verification/    # CVP workspace-scoped API key setup helper
 ├── apm.yml                          # APM package manifest
@@ -158,7 +158,7 @@ when a trace or reproduction proves it.
   scripts/                        # Validators, platform/advisory scanners, checklist, DAG simulator, demo
   tests/                          # Synthetic local acceptance and workflow simulation tests
   evals/                          # Existing routing and behavioral evaluation cases
-.apm/skills/verifying-vulnerability-pocs/  # Companion skill (local GPU or optional colab-gpu-offload)
+.apm/skills/verifying-audit-findings/      # Companion skill (local GPU or optional colab-gpu-offload)
 .apm/skills/comparing-audit-models/        # Companion skill (choose a local model)
   SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
   scripts/                        # verify_finding.py (one candidate) and build_discovery_payloads.py (find leads)

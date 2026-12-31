@@ -15,7 +15,7 @@ python3 scripts/check_models.py --search            # a limited search, not exha
 
 Each entry's revision, licence, sizes and hashes are what was approved. A refresh reports differences and leaves them alone. Run `--accept` only after the user agrees, having re-read the model card. A missing file, a rename or gating can't be accepted: edit the entry. Nothing is added or ranked.
 
-This list covers GGUF files for `llama.cpp`. The `verifying-vulnerability-pocs` catalogue covers Colab and vLLM models.
+This list covers GGUF files for `llama.cpp`. The `verifying-audit-findings` catalogue covers Colab and vLLM models.
 
 ## Search
 

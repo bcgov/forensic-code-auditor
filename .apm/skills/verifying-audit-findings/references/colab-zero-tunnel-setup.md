@@ -27,7 +27,7 @@ Never transmit proprietary or internal `bcgov` source code, `.env` files, databa
 
 ## 2. Colab MCP Connection & Zero-Tunnel Serving
 
-Follow **`colab-gpu-offload`** (`open_colab_browser_connection`, GPU selection, CUDA preflight, prebuilt `llama-cpp-python[server]` CUDA wheels, and `127.0.0.1` serving via `run_code_cell`) with these `verifying-vulnerability-pocs` rules:
+Follow **`colab-gpu-offload`** (`open_colab_browser_connection`, GPU selection, CUDA preflight, prebuilt `llama-cpp-python[server]` CUDA wheels, and `127.0.0.1` serving via `run_code_cell`) with these `verifying-audit-findings` rules:
 
 **Preferred path: headless `google-colab-cli`** via `colab-gpu-offload`'s `colab_infer_cli.py` (no browser tab, no `colab-mcp`). Run it as one slow step at a time, waiting for each and reporting before the next: `allocate` (minutes; waits through HTTP 503) -> `install` -> `serve` -> `query` (positive, then negative control) -> `stop`. Never fire repeated or parallel allocation requests, and never request via CLI while the user is connecting in the browser. See the `google-colab-cli` reference (sections 4–5) in the `colab-gpu-offload` skill.
 

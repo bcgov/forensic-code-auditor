@@ -8,7 +8,7 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 - [Installation and migration](INSTALL.md)
 - [Canonical skill source](.apm/skills/forensic-code-auditor/SKILL.md)
 - [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
-- [Adversarial PoC verifier skill](.apm/skills/verifying-vulnerability-pocs/SKILL.md)
+- [Verifying audit findings skill](.apm/skills/verifying-audit-findings/SKILL.md)
 - [Audit model comparison skill](.apm/skills/comparing-audit-models/SKILL.md)
 - [Tests and limits](.apm/skills/forensic-code-auditor/references/testing.md)
 
@@ -22,8 +22,8 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 4. Preserve Step 0 plus the seven-step forensic method. Discover surfaces before conditional routing;
    record missing entry paths and complete or explicitly leave unresolved all operation contract items.
 5. Reproductions use explicitly authorized disposable local environments and synthetic data only.
-6. Edit `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-vulnerability-pocs/` or `.apm/skills/comparing-audit-models/`, never installed `.agents`, `.claude` or other harness copies.
-   Never transmit proprietary or internal `bcgov` source code to personal Colab VMs; `verifying-vulnerability-pocs` is strictly gated to `public`, `synthetic`, or `sanitized` slices.
+6. Edit `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-audit-findings/` or `.apm/skills/comparing-audit-models/`, never installed `.agents`, `.claude` or other harness copies.
+   Never transmit proprietary or internal `bcgov` source code to personal Colab VMs; `verifying-audit-findings` is strictly gated to `public`, `synthetic`, or `sanitized` slices.
    `comparing-audit-models` uses only its own synthetic code; its results and any machine details stay in ignored `temp/`.
    It calls the verifier skill's two scripts, so a change to their options or output must keep its tests passing.
 7. Keep target checkouts in ignored `repos/`; private findings, local state and evidence belong in ignored

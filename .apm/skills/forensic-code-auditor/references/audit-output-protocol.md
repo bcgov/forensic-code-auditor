@@ -87,7 +87,7 @@ Every deliverable must agree with `report.json` on counts, severities and status
 
 ## 4. Model-assisted verification (optional GPU)
 
-An abliterated coding model can find and test leads through the companion `verifying-vulnerability-pocs`
+An abliterated coding model can find and test leads through the companion `verifying-audit-findings`
 skill (local GPU, or Colab through `colab-gpu-offload`). It runs in two modes:
 
 - **Verification**: one scanner candidate in, a reachability verdict out (`verify_finding.py`).

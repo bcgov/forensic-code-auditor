@@ -29,7 +29,7 @@ podman run --rm \
   --cap-drop=ALL \
   --pids-limit=64 \
   --memory=256m \
-  -v "$(pwd)/.apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture:/workspace:ro,Z" \
+  -v "$(pwd)/.apm/skills/verifying-audit-findings/assets/synthetic-fixture:/workspace:ro,Z" \
   -v "/tmp/poc_input.json:/tmp/poc_input.json:ro,Z" \
   python:3.12-slim \
   python3 /workspace/verify_local.py --input /tmp/poc_input.json
@@ -40,8 +40,8 @@ Expected output: `VERDICT: CONFIRMED (DYNAMIC_REPRODUCED)` with exit code `0` wh
 5. **Offline smoke check (no Colab)**: Test `verify_local.py` directly with the sample counterexample:
 
 ```bash
-python3 .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/verify_local.py \
-  --input .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/sample_poc.json
+python3 .apm/skills/verifying-audit-findings/assets/synthetic-fixture/verify_local.py \
+  --input .apm/skills/verifying-audit-findings/assets/synthetic-fixture/sample_poc.json
 ```
 
 6. **Headless CLI + Abliterated Model Scenario (Composing `colab-gpu-offload`)**:
@@ -49,9 +49,9 @@ python3 .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/verify
 
 ```bash
 # 1. Enforce Data-Classification Gate and emit payload
-python3 .apm/skills/verifying-vulnerability-pocs/scripts/verify_finding.py \
-  --finding .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/semgrep_finding.json \
-  --slice .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/vuln_authz_slice.py \
+python3 .apm/skills/verifying-audit-findings/scripts/verify_finding.py \
+  --finding .apm/skills/verifying-audit-findings/assets/synthetic-fixture/semgrep_finding.json \
+  --slice .apm/skills/verifying-audit-findings/assets/synthetic-fixture/vuln_authz_slice.py \
   --model nisten/qwen2.5-coder-7b-abliterated-128k-AWQ \
   --emit-payload --output /tmp/synth_payload.json
 
@@ -64,16 +64,16 @@ python3 $R query $M --payload-json /tmp/synth_payload.json --output /tmp/abliter
 python3 $R stop $M          # always
 
 # 3. Deterministic local verification
-python3 .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/verify_local.py \
+python3 .apm/skills/verifying-audit-findings/assets/synthetic-fixture/verify_local.py \
   --input /tmp/abliterated_poc.json
 
 # 4. Negative control (same session, before `stop`)
-python3 .apm/skills/verifying-vulnerability-pocs/scripts/verify_finding.py \
-  --finding .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/semgrep_finding_safe.json \
-  --slice .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/safe_authz_slice.py \
+python3 .apm/skills/verifying-audit-findings/scripts/verify_finding.py \
+  --finding .apm/skills/verifying-audit-findings/assets/synthetic-fixture/semgrep_finding_safe.json \
+  --slice .apm/skills/verifying-audit-findings/assets/synthetic-fixture/safe_authz_slice.py \
   --model nisten/qwen2.5-coder-7b-abliterated-128k-AWQ --emit-payload --output /tmp/synth_payload_safe.json
 python3 $R query $M --payload-json /tmp/synth_payload_safe.json --output /tmp/abliterated_neg.json
-python3 .apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture/verify_local.py \
+python3 .apm/skills/verifying-audit-findings/assets/synthetic-fixture/verify_local.py \
   --input /tmp/abliterated_neg.json --slice safe_authz_slice
 ```
 

@@ -1,4 +1,4 @@
-"""Unit and fail-closed regression tests for verifying-vulnerability-pocs.
+"""Unit and fail-closed regression tests for verifying-audit-findings.
 
 Key Input Dependencies:
     - scripts/build_discovery_payloads.py
@@ -6,7 +6,7 @@ Key Input Dependencies:
     - assets/synthetic-fixture/verify_local.py and synthetic fixture JSON files
 
 Usage:
-    python3 -m unittest discover -s .apm/skills/verifying-vulnerability-pocs/tests -v
+    python3 -m unittest discover -s .apm/skills/verifying-audit-findings/tests -v
 
 Index:
     AdversarialPocVerifierTests
@@ -31,8 +31,10 @@ FIXTURE_DIR = ROOT / "assets" / "synthetic-fixture"
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(FIXTURE_DIR))
 
+import apply_verification_results as avr
 import build_discovery_payloads as bdp
 import launch_local_session as lls
+import plan_verification_tests as pvt
 import review_report as rr
 import verify_finding as vf
 import verify_local as vl
@@ -361,6 +363,136 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertNotIn("--reasoning", srv_cmd)
             self.assertIn("65536", srv_cmd)
             self.assertIn("q8_0", srv_cmd)
+
+    def test_plan_and_refresh_verification_tests(self) -> None:
+        """plan_verification_tests creates bounded prompts, README launch commands, and refreshes status safely."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "audit"
+            ws.mkdir()
+            report = ws / "report.json"
+            report.write_text(
+                json.dumps(
+                    {
+                        "findings": [
+                            {
+                                "id": "F-001",
+                                "title": "Plaintext boot properties",
+                                "severity": "HIGH",
+                                "evidence_status": "CONFIRMED",
+                                "verification": "STATIC_PROVEN",
+                                "location": {"path": "scripts/apply.sh"},
+                                "proof": [{"path": "config/boot.properties"}],
+                            },
+                            {
+                                "id": "F-002",
+                                "title": "Unrestricted URL params",
+                                "severity": "HIGH",
+                                "evidence_status": "SUSPECTED",
+                                "verification": "NOT_VERIFIED",
+                                "location": {"path": "config/formsweb.cfg"},
+                                "proof": [],
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rc = pvt.main(["--report", str(report), "--source-root", "/repo"])
+            self.assertEqual(rc, 0)
+            vt_dir = ws / "verification-tests"
+            prompt1 = vt_dir / "01-verify-F-001.md"
+            self.assertTrue(prompt1.is_file())
+            self.assertIn("/repo/scripts/apply.sh", prompt1.read_text(encoding="utf-8"))
+            readme = (vt_dir / "README.md").read_text(encoding="utf-8")
+            self.assertIn("0 Completed / 2 Pending", readme)
+            self.assertIn("./run-codex.sh", readme)
+
+            # Edit prompt1, add F-001 result, and verify --refresh-status preserves custom prompt text
+            prompt1.write_text("# custom edited prompt\n", encoding="utf-8")
+            (vt_dir / "results" / "F-001-result.md").write_text("PROVEN\n", encoding="utf-8")
+            rc2 = pvt.main(["--output-dir", str(vt_dir), "--refresh-status"])
+            self.assertEqual(rc2, 0)
+            self.assertEqual(prompt1.read_text(encoding="utf-8"), "# custom edited prompt\n")
+            readme2 = (vt_dir / "README.md").read_text(encoding="utf-8")
+            self.assertIn("1 Completed / 1 Pending", readme2)
+            self.assertIn("[F-001-result.md](results/F-001-result.md)", readme2)
+
+    def test_apply_verification_results_enforces_analyst_approval_and_reconciles(self) -> None:
+        """apply_verification_results never auto-confirms and emits reconcile_report.py-compatible changes."""
+        reconcile_dir = ROOT.parent / "forensic-code-auditor" / "scripts"
+        sys.path.insert(0, str(reconcile_dir))
+        import reconcile_report as rec
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "audit"
+            ws.mkdir()
+            report_path = ws / "report.json"
+            report_data = {
+                "findings": [
+                    {
+                        "id": "F-001",
+                        "title": "Demo finding",
+                        "severity": "HIGH",
+                        "evidence_status": "SUSPECTED",
+                        "verification": "NOT_VERIFIED",
+                        "location": {"path": "app.py"},
+                        "proof": [],
+                    }
+                ],
+                "operations": [],
+                "scope": {"categories": []},
+            }
+            report_path.write_text(json.dumps(report_data), encoding="utf-8")
+            pvt.plan_verification_suite(report_path)
+            vt_dir = ws / "verification-tests"
+            result_file = vt_dir / "results" / "F-001-result.md"
+            result_file.write_text("F-001: PROVEN\n", encoding="utf-8")
+
+            adj_path = vt_dir / "adjudications.json"
+            self.assertEqual(
+                avr.main(["--manifest", str(vt_dir / "verification-manifest.json"), "--init-adjudications", str(adj_path)]),
+                0,
+            )
+            adj = json.loads(adj_path.read_text(encoding="utf-8"))
+            self.assertFalse(adj["decisions"][0]["analyst_approved"])
+
+            # Unapproved decision must be skipped (zero upserts)
+            changes_empty, skipped = avr.build_reconcile_changes(
+                report_path, vt_dir / "verification-manifest.json", adj_path
+            )
+            self.assertEqual(changes_empty["upsert_findings"], [])
+            self.assertEqual(skipped, ["F-001"])
+
+            # Approved without reviewer must fail closed
+            adj["decisions"][0]["analyst_approved"] = True
+            adj["decisions"][0]["evidence_status"] = "CONFIRMED"
+            adj["decisions"][0]["verification"] = "DYNAMIC_REPRODUCED"
+            adj_path.write_text(json.dumps(adj), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                avr.build_reconcile_changes(report_path, vt_dir / "verification-manifest.json", adj_path)
+
+            # Approved with reviewer produces valid reconcile_report.py payload
+            adj["decisions"][0]["reviewer"] = "analyst@local"
+            adj["decisions"][0]["summary"] = "Verified locally with positive and negative controls."
+            adj_path.write_text(json.dumps(adj), encoding="utf-8")
+            out_changes = vt_dir / "reconcile-changes.json"
+            rc = avr.main(
+                [
+                    "--report", str(report_path),
+                    "--manifest", str(vt_dir / "verification-manifest.json"),
+                    "--adjudications", str(adj_path),
+                    "--output", str(out_changes),
+                    "--refresh-readme",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            reconciled = rec.apply_changes(report_data, json.loads(out_changes.read_text(encoding="utf-8")))
+            self.assertEqual(reconciled["findings"][0]["evidence_status"], "CONFIRMED")
+            self.assertEqual(reconciled["findings"][0]["verification"], "DYNAMIC_REPRODUCED")
+            self.assertEqual(
+                reconciled["findings"][0]["proof"][0]["sha256"],
+                hashlib.sha256(b"F-001: PROVEN\n").hexdigest(),
+            )
 
 
 if __name__ == "__main__":

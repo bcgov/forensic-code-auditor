@@ -9,7 +9,7 @@ Local checkouts live in ignored `repos/`; temporary scratch state lives in ignor
 audit workspaces/findings default to an external directory (`../security-audits/<target>-<YYYY-MM-DD>/`)
 outside both the target and skill repositories.
 
-The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-vulnerability-pocs/` and `.apm/skills/comparing-audit-models/`. `apm.yml` includes all four
+The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-audit-findings/` and `.apm/skills/comparing-audit-models/`. `apm.yml` includes all four
 skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
 
 ## Analytical flow
@@ -52,7 +52,7 @@ authorization. New procedures are manual references, not an automatic orchestrat
 
 ## Model-assisted verification and discovery
 
-The companion `verifying-vulnerability-pocs` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
+The companion `verifying-audit-findings` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
 **verification** (one scanner candidate to a reachability verdict, `verify_finding.py`) and **discovery** (line-numbered file
 sections to attack leads, `build_discovery_payloads.py --style attacker|reviewer|modeler|variant|blast|forensic`). Persona
 styles load their system prompt from `forensic-code-auditor/agents/`, so each persona has one source. A classification gate
@@ -75,7 +75,7 @@ flowchart LR
 `comparing-audit-models` helps pick which local model produces leads. It keeps a dated list with approved revisions and
 hashes, and runs one model at a time on an authenticated loopback `llama-server` against synthetic code. It reuses the
 verifier's `build_discovery_payloads.py` and `verify_finding.py`, so it must be installed beside
-`verifying-vulnerability-pocs`. It is a smoke test that can rule a model out; its results give no model any authority and
+`verifying-audit-findings`. It is a smoke test that can rule a model out; its results give no model any authority and
 stay in ignored `temp/`.
 
 ```mermaid
@@ -85,7 +85,7 @@ flowchart LR
     C --> V[Verification: vulnerable and safe pairs]
     D --> H[Owner picks a model]
     V --> H
-    H --> P[verifying-vulnerability-pocs]
+    H --> P[verifying-audit-findings]
     P --> J[Analyst adjudicates]
 ```
 

@@ -1,15 +1,19 @@
 ---
-name: verifying-vulnerability-pocs
+name: verifying-audit-findings
 description: >-
-  Verifies static-analysis findings for reachability and exploitability using
-  4-bit abliterated coding models on local GPUs or via colab-gpu-offload on a
-  Colab L4 GPU, with zero-tunnel 127.0.0.1 inference and deterministic local
-  Podman verification. Use when triaging Semgrep or CodeQL candidate findings;
-  never transmit proprietary or internal bcgov code to Colab.
-argument-hint: "[gate|local-gpu|colab-infer|verify-local|e2e-test]"
+  Plans bounded verification tests from forensic-code-auditor reports, runs
+  independent local or Colab L4 verification with 4-bit abliterated coding
+  models on 127.0.0.1, executes deterministic local Podman or authorized loopback
+  checks, and emits analyst-approved reconciliation updates for report.json and
+  consolidated HTML assessments. Use when verifying audit findings, triaging
+  Semgrep/CodeQL slices, reviewing saved report.json deliverables, or updating
+  reports after local verification; never transmit proprietary or internal bcgov
+  code to Colab. Not for initial code audits (use forensic-code-auditor) or
+  model benchmarking (use comparing-audit-models).
+argument-hint: "[plan|local-gpu|colab-infer|verify-local|review|reconcile|e2e-test]"
 ---
 
-# Adversarial PoC Verifier (`verifying-vulnerability-pocs`)
+# Verifying Audit Findings (`verifying-audit-findings`)
 
 Verifies static-analysis findings by running 4-bit quantized abliterated coding models on either **local/private GPU compute** (no cloud account or external skills required) or **Google Colab L4** (optional cloud backend via `colab-gpu-offload`), then verifying generated counterexamples deterministically in an isolated local Podman harness.
 
@@ -36,7 +40,7 @@ Verifies static-analysis findings by running 4-bit quantized abliterated coding 
 2. Start `vLLM` (preferred) or `llama-server` on `127.0.0.1:8090` (locally or inside the Colab L4 kernel via `colab-gpu-offload`).
 3. Submit the minimal finding + slice via `scripts/verify_finding.py` (enforces the Data-Classification Gate and queries `http://127.0.0.1:8090/v1/chat/completions`), disconnect Colab if used, and run `verify_local.py` inside `--network=none` Podman.
 
-**Local model on this computer (one-command server/codex launcher & reviewing a saved `report.json`):** use `scripts/launch_local_session.py` and `scripts/review_report.py` — see [running-a-local-model.md](references/running-a-local-model.md).
+**Local model on this computer (one-command launcher, report review, and closed-loop verification):** use `scripts/launch_local_session.py`, `scripts/review_report.py`, `scripts/plan_verification_tests.py`, and `scripts/apply_verification_results.py` — see [running-a-local-model.md](references/running-a-local-model.md).
 
 ## Workflow
 
@@ -61,6 +65,7 @@ Run the safe synthetic fixture loop (`assets/synthetic-fixture/vuln_authz_slice.
 
 - [abliterated-model-catalog.md](references/abliterated-model-catalog.md) — Curated Hugging Face abliterated coding models by GPU tier (`T4`, `L4`, `A100`, `G4`) and supply-chain safety checklist.
 - [running-a-local-model.md](references/running-a-local-model.md) — Start, use and stop a local uncensored model with `llama-server`; reading its answers; errors and fixes.
+- [updating-audit-reports.md](references/updating-audit-reports.md) — Reconcile analyst-approved verification results back into `forensic-code-auditor` `report.json`, single-workspace `assessment.html`, and consolidated multi-round HTML rollups.
 - [local-gpu-compute.md](references/local-gpu-compute.md) — Local GPU / Apple Silicon and private SSH-forwarded GPU patterns (no `agent-plugins-skills` or Google/Gemini account required).
 - [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md) — Optional Google Colab L4 backend (`colab-gpu-offload`, Google/Gemini account, `colab-mcp`, `127.0.0.1` serving, and strict JSON schema).
 - [local-podman-verification.md](references/local-podman-verification.md) — Isolated Podman verification harness, verdict mapping, and runtime teardown checklist.
