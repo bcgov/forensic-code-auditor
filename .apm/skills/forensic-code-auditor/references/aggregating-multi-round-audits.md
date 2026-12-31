@@ -10,6 +10,7 @@ Use `scripts/aggregate_audits.py` when a program area (such as Oracle Forms `12.
 
 ## 1. Aggregation Rules
 
+0. **Recommended multi-round folder layout**: For programs with 3+ dated rounds, group immutable rounds under `../security-audits/<program>/audits/<round>/` and place the consolidated output under `../security-audits/<program>/program-rollup/` (with a top-level `README.md` index).
 1. **Conservative assurance**: The rollup takes the **lowest** assurance across all input workspaces (`NOT_ASSESSED < INSUFFICIENT_EVIDENCE < PARTIAL < VERIFIED_SCOPE`). Combining partial audits never produces `VERIFIED_SCOPE`.
 2. **Truthful conclusion**: `FINDINGS_REPORTED` if any workspace has `CONFIRMED` or `SUSPECTED` findings; `INCONCLUSIVE` for an unresolved `NON LIQUET` finding or an inconclusive workspace conclusion when no higher-priority finding applies; `NO_FINDINGS_IN_VERIFIED_SCOPE` only when every input workspace agrees.
 3. **Provenance preservation**: Every input workspace's `report.json` SHA-256 and follow-up result filenames (JSON preferred, Markdown-only retained) under `verification-tests/results/` are recorded in `aggregate-manifest.json`. Duplicate finding or operation IDs are namespaced as `<workspace>:<id>` rather than overwritten.

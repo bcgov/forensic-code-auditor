@@ -339,30 +339,32 @@
         INSTALLATION_UNVERIFIED: "#6b7280"
       };
       covHost.innerHTML = components.map(function (c) {
-        var col = statusColor[c.inventory_status] || "#4b5563";
+        var status = c.inventory_status || "INSTALLATION_UNVERIFIED";
+        var col = statusColor[status] || "#4b5563";
         var countText = (c.deployment_critical_count == null && c.deployment_high_count == null)
           ? "Deployment exposure: UNKNOWN (inventory required)"
           : "Deployment exposure: " + c.deployment_critical_count + " Critical / " + c.deployment_high_count + " High";
         return '<div class="cov-card" style="border-top-color:' + col + '">'
-          + "<strong>" + esc(c.name) + "</strong>"
-          + '<span class="badge b-status" style="margin:.25rem 0;display:inline-block">' + esc(c.inventory_status.replace(/_/g, " ")) + "</span>"
-          + "<p><strong>Version:</strong> " + esc(c.version) + "</p>"
+          + "<strong>" + esc(c.name || c.component || "Unknown component") + "</strong>"
+          + '<span class="badge b-status" style="margin:.25rem 0;display:inline-block">' + esc(status.replace(/_/g, " ")) + "</span>"
+          + "<p><strong>Version:</strong> " + esc(c.version || c.installed_version || "Unknown") + "</p>"
           + "<p><strong>" + esc(countText) + "</strong></p>"
-          + "<p>" + esc(c.support_status) + "</p></div>";
+          + "<p>" + esc(c.support_status || c.lifecycle_status || "") + "</p></div>";
       }).join("");
     }
     if (tableHost) {
       var rows = components.map(function (c) {
+        var status = c.inventory_status || "INSTALLATION_UNVERIFIED";
         var critHigh = (c.deployment_critical_count == null && c.deployment_high_count == null)
           ? "UNKNOWN"
           : (c.deployment_critical_count + " / " + c.deployment_high_count);
-        return "<tr><td><strong>" + esc(c.name) + "</strong></td>"
-          + "<td>" + esc(c.version) + "</td>"
-          + "<td>" + esc(c.inventory_status) + "</td>"
-          + "<td>" + esc(c.support_status) + "</td>"
-          + "<td>" + esc(c.patch_eligibility) + "</td>"
+        return "<tr><td><strong>" + esc(c.name || c.component || "Unknown component") + "</strong></td>"
+          + "<td>" + esc(c.version || c.installed_version || "Unknown") + "</td>"
+          + "<td>" + esc(status) + "</td>"
+          + "<td>" + esc(c.support_status || c.lifecycle_status || "") + "</td>"
+          + "<td>" + esc(c.patch_eligibility || "Unknown") + "</td>"
           + "<td><strong>" + esc(critHigh) + "</strong></td>"
-          + "<td>" + esc(c.recommended_path) + "</td></tr>";
+          + "<td>" + esc(c.recommended_path || "") + "</td></tr>";
       }).join("");
       tableHost.innerHTML = '<table class="hm-table"><thead><tr>'
         + "<th>Component</th><th>Version</th><th>Inventory Status</th><th>Support Status</th>"

@@ -72,6 +72,12 @@ class AggregateAuditsTests(unittest.TestCase):
             self.assertIn("remediation_assessment", pres)
             self.assertEqual(len(pres["remediation_assessment"]["historical_research"]), 2)
             self.assertEqual(pres["remediation_assessment"]["historical_research"][0]["raw_critical"], 1)
+            buckets = {d["id"]: d["deployment_bucket"] for d in pres["remediation_assessment"]["decisions"]}
+            self.assertEqual(buckets["F-001"], "VERIFICATION_PENDING")
+            self.assertEqual(buckets["ws-14c:F-001"], "CONFIRMED_AFFECTED")
+            comp0 = pres["remediation_assessment"]["components"][0]
+            for req_key in ("name", "version", "inventory_status", "installation_evidenced", "support_status", "patch_eligibility", "deployment_critical_count", "deployment_high_count", "verification_status", "recommended_path"):
+                self.assertIn(req_key, comp0)
             self.assertEqual(manifest["total_findings"], 2)
             self.assertIn("Test Rollup", paths["markdown"].read_text(encoding="utf-8"))
 
