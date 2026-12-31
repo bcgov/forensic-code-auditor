@@ -143,10 +143,19 @@ def _collect_workspace(ws_path: Path) -> dict[str, Any]:
     report = json.loads(rep_path.read_text(encoding="utf-8"))
     intake = json.loads((ws_path / "intake.json").read_text(encoding="utf-8")) if (ws_path / "intake.json").is_file() else {}
     advisories_count = 0
+    advisories_critical = 0
+    advisories_high = 0
     adv_path = ws_path / "platform-advisories.json"
     if adv_path.is_file():
         adv_data = json.loads(adv_path.read_text(encoding="utf-8"))
-        advisories_count = len(adv_data.get("advisories") or [])
+        advs = adv_data.get("advisories") or []
+        advisories_count = len(advs)
+        for item in advs:
+            sev = str(item.get("severity") or item.get("cvss_severity") or "").upper()
+            if sev == "CRITICAL":
+                advisories_critical += 1
+            elif sev == "HIGH":
+                advisories_high += 1
     verif_notes = sorted(
         p.name for p in (ws_path / "verification-tests" / "results").glob("*.md")
     ) if (ws_path / "verification-tests" / "results").is_dir() else []
@@ -158,6 +167,8 @@ def _collect_workspace(ws_path: Path) -> dict[str, Any]:
         "intake": intake,
         "risk_text": _extract_risk_text(ws_path),
         "advisories_count": advisories_count,
+        "advisories_critical": advisories_critical,
+        "advisories_high": advisories_high,
         "verification_notes": verif_notes,
     }
 
@@ -287,6 +298,11 @@ def _build_combined_report(bundles: list[dict[str, Any]]) -> tuple[dict[str, Any
         "operations": combined_ops,
         "findings": combined_findings,
     }
+    if isinstance(base.get("source_snapshot"), dict):
+        combined_report["source_snapshot"] = {
+            **base["source_snapshot"],
+            "id": f"aggregated-{len(bundles)}-workspaces",
+        }
     return combined_report, source_map, risk_map
 
 
@@ -327,7 +343,20 @@ def _build_presentation(
         }
         for b in bundles
     ]
-    rem = rp.evaluate_assessment(records, components=components)
+    historical_research = [
+        {
+            "component": b["name"],
+            "source": "platform-advisories.json",
+            "scope": "Raw NVD/KEV product discovery across workspace",
+            "raw_total": b["advisories_count"],
+            "raw_critical": b.get("advisories_critical", 0),
+            "raw_high": b.get("advisories_high", 0),
+            "deduplication_note": "Historical discovery context only; not confirmed deployment exposure.",
+        }
+        for b in bundles
+        if b.get("advisories_count", 0) > 0
+    ]
+    rem = rp.evaluate_assessment(records, components=components, historical_research=historical_research)
 
     risk_entries = [
         {
