@@ -44,6 +44,12 @@ SELECT * FROM session_privs WHERE privilege = 'EXEMPT ACCESS POLICY';
 ```
 *(If `EXEMPT ACCESS POLICY` is granted, Oracle VPD / FGAC policies are completely bypassed for all connections made by that user.)*
 
+### D. Forms 14c Server Config, Trace Hooks, VPD Multi-Row Keys & Audit Coverage
+- [ ] **`formsweb.cfg` `restrictedURLparams`**: Verify that `record`, `tracegroup`, `recordFileName`, `otherparams`, `form`, `userid`, `debug`, `host`, `port`, and `envFile` are listed in `restrictedURLparams` in the live domain `formsweb.cfg` (not only in a template). When verifying against `/forms/frmservlet`, include a known-restricted control (e.g., `pageTitle`) to confirm enforcement, and note that `GET /forms/frmservlet` alone returns only the launch descriptor and **never spawns `frmweb`** (actual `.trc` creation requires an FSAL/Forms client session via `/forms/lservlet` plus an existing trace directory).
+- [ ] **Caller-Controlled `.pld` `TEXT_IO` Trace Hooks**: Check PL/SQL libraries (`*.pld`) for `TEXT_IO.FOPEN` logging toggled by `GLOBAL.*` parameters populated from URL `otherparams` (e.g., `otherparams=UI_TRACE=Y`), which can allow unprivileged callers to trigger unrotated server-side disk writes.
+- [ ] **VPD Multi-Row User-Access Mismatch**: When a user-access table holds one row per role (PK `(db_username, role_code)`) without a parent/unique constraint enforcing a single tenant/office per user, verify whether the VPD predicate pins `MIN(office_id)` while `has_role()` checks roles across all rows without filtering by `office_id` (cross-office role bleed).
+- [ ] **WebLogic Provisioning & Unified Audit Permission Stores**: Check domain provisioning scripts for plaintext `boot.properties` writes combined with broad permissions (`chmod a+rwX` on `AdminServer/security`), and verify that Oracle Unified Audit policies audit DML on the authorization tables themselves (e.g., `*_user_access`), not only business tables.
+
 ## 3. Hierarchy, policy and execution reconstruction
 
 Load [authorization data integrity](../authorization-data-integrity.md) and

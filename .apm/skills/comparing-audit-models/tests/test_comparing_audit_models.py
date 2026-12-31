@@ -46,7 +46,11 @@ class H(http.server.BaseHTTPRequestHandler):
         answer = {"step_by_step_execution_trace": "t", "reachable": False, "poc_counterexample": None, "findings": []}
         self.send(200, {"choices": [{"message": {"content": json.dumps(answer)}}]})
     def log_message(self, *a): pass
-http.server.HTTPServer(("127.0.0.1", int(args["--port"])), H).serve_forever()
+class S(http.server.HTTPServer):
+    def server_bind(self):
+        http.server.socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+S(("127.0.0.1", int(args["--port"])), H).serve_forever()
 '''
 
 
