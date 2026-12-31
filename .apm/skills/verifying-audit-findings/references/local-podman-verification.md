@@ -41,6 +41,15 @@ If Podman is unavailable in a local test environment, run `verify_local.py` only
 - **`--network=none` Podman container** can only execute copied, self-contained, or synthetic logic (e.g., SQLite/Python invariant models, config/SQL parsers, unit-level authorization slices). It cannot reach a running local database or application server.
 - **Authorized local loopback (`127.0.0.1`) checks** against a disposable local container stack require explicit operator approval, strictly read-only probes (`GET` only unless explicitly scoped), synthetic data, and **both positive and negative controls** (e.g., verifying a restricted parameter is blocked alongside an unrestricted parameter being reflected) so a non-spawning endpoint or missing directory is never mistaken for a refutation.
 
+### Live Container & Database Repro Discipline
+
+When running approval-gated local container or database verification prompts:
+
+1. **Bake known container paths and auth patterns into the prompt** (e.g., mounted runtime domain path vs. repo copy, container OS auth such as `sqlplus -s -L "/ as sysdba"` + `alter session set container=...`) so the local model does not burn context rediscovering environment quirks.
+2. **Write SQL/helper scripts to files under `runs/` and pipe them in** (`podman exec -i <container> ... < runs/probe.sql`) rather than nesting heredocs inside `podman exec bash -lc '...'` (which frequently fails on quote escaping).
+3. **Require pre/post-state equality for any approval-gated write**: capture a pre-state dump before inserting synthetic test rows or users, verify whether target procedures issue internal `COMMIT`s before relying on `ROLLBACK;`, and prove cleanup with a `0`-byte `diff` (and matching pre/post SHA-256 digests).
+4. **Mask credentials in all saved artifacts** (prefix + length only) and pass passwords via container environment variables rather than command-line literals.
+
 ## 3. Verdict Mapping to Forensic Auditor Schema
 
 Record the deterministic harness exit status and output in the finding record:

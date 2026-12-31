@@ -33,6 +33,7 @@ class AggregateAuditsTests(unittest.TestCase):
         ws.mkdir(parents=True)
         report = {
             "schema_version": 2,
+            "source_snapshot": {"id": name},
             "assurance": assurance,
             "conclusion": conclusion,
             "scope": {"categories": [{"category": "ui_entry", "status": "reviewed", "critical": True, "operation_ids": ["OP-1"], "evidence": [], "limitations": [f"lim-{name}"]}]},
@@ -40,6 +41,10 @@ class AggregateAuditsTests(unittest.TestCase):
             "findings": findings,
         }
         (ws / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        (ws / "platform-advisories.json").write_text(
+            json.dumps({"advisories": [{"id": "CVE-2026-0001", "severity": "CRITICAL"}]}),
+            encoding="utf-8",
+        )
         return ws
 
     def test_aggregates_heterogeneous_workspaces_conservatively(self) -> None:
@@ -60,10 +65,13 @@ class AggregateAuditsTests(unittest.TestCase):
 
             self.assertEqual(rep["assurance"], "PARTIAL")
             self.assertEqual(rep["conclusion"], "FINDINGS_REPORTED")
+            self.assertEqual(rep["source_snapshot"]["id"], "aggregated-2-workspaces")
             self.assertEqual(len(rep["findings"]), 2)
             fids = {f["id"] for f in rep["findings"]}
             self.assertEqual(fids, {"F-001", "ws-14c:F-001"})
             self.assertIn("remediation_assessment", pres)
+            self.assertEqual(len(pres["remediation_assessment"]["historical_research"]), 2)
+            self.assertEqual(pres["remediation_assessment"]["historical_research"][0]["raw_critical"], 1)
             self.assertEqual(manifest["total_findings"], 2)
             self.assertIn("Test Rollup", paths["markdown"].read_text(encoding="utf-8"))
 
