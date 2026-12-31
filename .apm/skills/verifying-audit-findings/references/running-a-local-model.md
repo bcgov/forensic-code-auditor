@@ -109,7 +109,13 @@ codex -C AUDIT_FOLDER -s workspace-write -a on-request
 # 1. Generate bounded per-finding prompts + verification-tests/README.md (with status table & launch commands)
 python3 scripts/plan_verification_tests.py --report AUDIT_FOLDER/report.json --source-root /path/to/repo
 
-# 2. Run each pending prompt in a fresh local codex session (with operator approval), then refresh status:
+# 2. Run each pending prompt in a fresh local codex session (with operator approval).
+#    Because `codex` accepts `[PROMPT]` directly, a thin `./run-codex.sh` wrapper (`exec codex -C ... "$@"`)
+#    lets you launch one clean session per prompt and optionally append an inline hint without editing the file:
+cd AUDIT_FOLDER
+./run-codex.sh "Follow the instructions and rules in verification-tests/01-verify-F-001.md exactly. Stay strictly read-only, mask all credentials, save raw evidence to runs/verify_f001/, and write the report to verification-tests/results/F-001-result.md."
+
+#    Refresh README.md status table after each completed result:
 python3 scripts/plan_verification_tests.py --output-dir AUDIT_FOLDER/verification-tests --refresh-status
 
 # 3. Scaffold analyst adjudications (defaults analyst_approved=false — model output never auto-confirms)
