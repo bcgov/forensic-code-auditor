@@ -17,7 +17,7 @@ dependencies:
 includes:
   - .apm/skills/forensic-code-auditor
   - .apm/skills/configuring-security-pipelines
-  - .apm/skills/verifying-vulnerability-pocs
+  - .apm/skills/verifying-audit-findings
   - .apm/skills/comparing-audit-models
   - .apm/agents/security-pipeline-reviewer.md
   - .apm/agents/forensic-audit-challenger.md

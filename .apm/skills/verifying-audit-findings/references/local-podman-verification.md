@@ -28,7 +28,7 @@ podman run --rm \
   --pids-limit=64 \
   --memory=256m \
   --cpus=1 \
-  -v "$(pwd)/.apm/skills/verifying-vulnerability-pocs/assets/synthetic-fixture:/workspace:ro,Z" \
+  -v "$(pwd)/.apm/skills/verifying-audit-findings/assets/synthetic-fixture:/workspace:ro,Z" \
   -v "/tmp/poc_input.json:/tmp/poc_input.json:ro,Z" \
   python:3.12-slim \
   python3 /workspace/verify_local.py --input /tmp/poc_input.json

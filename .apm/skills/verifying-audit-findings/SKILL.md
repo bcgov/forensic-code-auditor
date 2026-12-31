@@ -1,15 +1,17 @@
 ---
-name: verifying-vulnerability-pocs
+name: verifying-audit-findings
 description: >-
-  Verifies static-analysis findings for reachability and exploitability using
-  4-bit abliterated coding models on local GPUs or via colab-gpu-offload on a
-  Colab L4 GPU, with zero-tunnel 127.0.0.1 inference and deterministic local
-  Podman verification. Use when triaging Semgrep or CodeQL candidate findings;
-  never transmit proprietary or internal bcgov code to Colab.
+  Plans and runs independent local verification of forensic-code-auditor
+  findings using 4-bit abliterated coding models (local GPU or Colab L4 via
+  colab-gpu-offload), zero-tunnel 127.0.0.1 inference, deterministic local
+  Podman/loopback checks, and analyst-approved report reconciliation. Use when
+  triaging or independently verifying audit findings, Semgrep/CodeQL slices, or
+  saved report.json deliverables; never transmit proprietary or internal bcgov
+  code to Colab.
 argument-hint: "[gate|local-gpu|colab-infer|verify-local|e2e-test]"
 ---
 
-# Adversarial PoC Verifier (`verifying-vulnerability-pocs`)
+# Verifying Audit Findings (`verifying-audit-findings`)
 
 Verifies static-analysis findings by running 4-bit quantized abliterated coding models on either **local/private GPU compute** (no cloud account or external skills required) or **Google Colab L4** (optional cloud backend via `colab-gpu-offload`), then verifying generated counterexamples deterministically in an isolated local Podman harness.
 

@@ -7,7 +7,7 @@ description: >-
   or hardening repository security controls or turning forensic audit findings
   into permanent preventive checks; not for running a full forensic audit (use
   forensic-code-auditor) or dynamic PoC verification (use
-  verifying-vulnerability-pocs).
+  verifying-audit-findings).
 argument-hint: "[inventory|configure|rules|validate|harden] [target-repo]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---

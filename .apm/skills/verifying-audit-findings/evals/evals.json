@@ -4,11 +4,11 @@
     "should_trigger": true
   },
   {
-    "query": "Run verifying-vulnerability-pocs on a sanitized CodeQL slice via colab-gpu-offload and verify locally in Podman",
+    "query": "Run verifying-audit-findings on a sanitized CodeQL slice via colab-gpu-offload and verify locally in Podman",
     "should_trigger": true
   },
   {
-    "query": "Use verifying-vulnerability-pocs with my local RTX 4090 llama-server on 127.0.0.1 to check this Semgrep finding",
+    "query": "Use verifying-audit-findings with my local RTX 4090 llama-server on 127.0.0.1 to check this Semgrep finding",
     "should_trigger": true
   },
   {

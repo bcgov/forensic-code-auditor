@@ -103,7 +103,7 @@
       "resume_rule": "Resume per operation dossier."
     },
     "W3_PERS": {
-      "title": "Consult optional read-only personas or verifying-vulnerability-pocs",
+      "title": "Consult optional read-only personas or verifying-audit-findings",
       "mandatory": false,
       "requires": ["W2_JOIN"],
       "actor": "optional-personas",

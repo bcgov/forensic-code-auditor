@@ -1,4 +1,4 @@
-"""Unit and fail-closed regression tests for verifying-vulnerability-pocs.
+"""Unit and fail-closed regression tests for verifying-audit-findings.
 
 Key Input Dependencies:
     - scripts/build_discovery_payloads.py
@@ -6,7 +6,7 @@ Key Input Dependencies:
     - assets/synthetic-fixture/verify_local.py and synthetic fixture JSON files
 
 Usage:
-    python3 -m unittest discover -s .apm/skills/verifying-vulnerability-pocs/tests -v
+    python3 -m unittest discover -s .apm/skills/verifying-audit-findings/tests -v
 
 Index:
     AdversarialPocVerifierTests

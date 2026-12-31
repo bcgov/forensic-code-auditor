@@ -30,7 +30,7 @@ jobs:
         run: python -m unittest discover -s "$SKILL/tests" -v
       - name: Verifier and model comparison unit tests
         run: |
-          python -m unittest discover -s .apm/skills/verifying-vulnerability-pocs/tests -v
+          python -m unittest discover -s .apm/skills/verifying-audit-findings/tests -v
           python -m unittest discover -s .apm/skills/comparing-audit-models/tests -v
           python .apm/skills/comparing-audit-models/scripts/check_models.py
       - name: Paired Semgrep rules

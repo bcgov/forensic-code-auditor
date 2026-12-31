@@ -6,7 +6,7 @@ description: >-
   each on llama-server on 127.0.0.1 against the same planted, safe and
   prompt-injection cases. Use when choosing or comparing a local audit model,
   refreshing the model list, or switching the model that serves audit leads. Not
-  for verifying one finding (use verifying-vulnerability-pocs) or auditing code
+  for verifying one finding (use verifying-audit-findings) or auditing code
   (use forensic-code-auditor).
 argument-hint: "[list|research|refresh|switch|compare|cleanup]"
 allowed-tools: Bash, Read, Write, WebSearch, WebFetch
@@ -50,7 +50,7 @@ Models live in `DIR/ID/`. `DIR` defaults to `~/models/audit`; `--models-dir` or 
 2. **Research or refresh**, when asked or when it is over 30 days old: [researching-models.md](references/researching-models.md).
 3. **Pick** with the user. Include the original of the same base (empty `modifications`) before saying what a modification did. Without it, compare deployments only. Only Qwen4 has one listed.
 4. **Download and switch.** Ask where models should go (`manage_models.py where`), and check free space: [switching-models.md](references/switching-models.md).
-5. **Compare.** Run `compare_models.py`. It checks size against memory (a rough guide) and then hashes, starts each model, runs both tests through `verifying-vulnerability-pocs` and stops it. Each run gets its own folder with a manifest and raw answers.
+5. **Compare.** Run `compare_models.py`. It checks size against memory (a rough guide) and then hashes, starts each model, runs both tests through `verifying-audit-findings` and stops it. Each run gets its own folder with a manifest and raw answers.
 6. **Judge the leads.** Nothing counts as found until a person reads it. The user fills in `judgement` in the run's `review.json`: `planted` (describes the planted flaw), `other` (real, not planted), `wrong` or `unsure`. The sheet hides the model; don't open `review-key.json` first. You may suggest judgements, marked as yours; the user decides. Then run `compare_models.py --score-review RUN`.
 7. **Report** discovery first, then the yes/no check. "Completed" means the requests ran, not that the model is any good. Say what was refused, invalid, unresolved or not run. Keep `--reasoning off` and `on` results separate.
 8. **Clean up.** Show sizes, ask which to keep, preview the removal, then add `--yes` only after the user agrees.

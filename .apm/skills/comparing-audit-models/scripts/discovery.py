@@ -1,6 +1,6 @@
 """Discovery test: can a model find planted flaws when nothing tells it where they are?
 
-The requests come from verifying-vulnerability-pocs/scripts/build_discovery_payloads.py with the
+The requests come from verifying-audit-findings/scripts/build_discovery_payloads.py with the
 attacker style, so they are the ones a real discovery run sends. Code checks the answer's shape and
 where each lead points. Whether a lead is right is judged by a person, on a sheet that hides the model.
 
