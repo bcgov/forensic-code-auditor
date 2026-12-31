@@ -68,8 +68,8 @@ Inside `llama-cli`, the model has no filesystem or shell tools; `/read <path>` o
 **Managed launcher (`scripts/launch_local_session.py`, recommended):** Handles the 0600 key, isolated `CODEX_HOME`, `127.0.0.1:8090` `llama-server` (`--flash-attn on -ctk q8_0 -ctv q8_0 -c 65536 --parallel 1`, omitting `--reasoning off` for `codex`), health check, and cleanup in one command:
 
 ```bash
-# Single-terminal codex + auto-managed llama-server (reuses an already-running server if healthy)
-python3 scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER
+# Single-terminal codex + auto-managed llama-server (use --kv-quant q4_0 --ctx-size 131072 for 128K in ~64K q8_0 RAM)
+python3 scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER --kv-quant q4_0 --ctx-size 131072
 
 # Or start llama-server alone (64K context with Q8 KV cache)
 python3 scripts/launch_local_session.py --mode server
@@ -143,3 +143,5 @@ rm ~/.cache/local-audit-model/key
 | `Sandbox blocked the write outside the workspace` in `codex` | `codex` was started from another directory (e.g., the skill repo). Restart `codex` with `-C AUDIT_FOLDER` so the audit workspace is writable directly |
 | `The 'qwen4-cyber' model is not supported when using Codex with a ChatGPT account` | `codex` loaded `~/.codex/auth.json` (ChatGPT) instead of the local provider. Use `scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER` (or an isolated `CODEX_HOME` with `requires_openai_auth = false` in `config.toml`) |
 | `heredoc>` after pasting | Pasted spaces broke the command. Press Ctrl+C and use the scripts here |
+| `unsupported Responses tool type 'namespace' / 'web_search' skipped` in server log | Benign warning — `codex` advertises OpenAI built-in tools that `llama-server` safely ignores while keeping shell/patch tools active |
+| `Not inside a trusted directory and --skip-git-repo-check was not specified` in `codex exec` | External audit folders live outside git repos; pass `--skip-git-repo-check` to `codex exec` |

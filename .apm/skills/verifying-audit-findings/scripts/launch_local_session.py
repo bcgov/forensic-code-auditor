@@ -55,22 +55,32 @@ def ensure_api_key(cache_dir: Path) -> Path:
 
 
 # Write an isolated CODEX_HOME config.toml pointing strictly at 127.0.0.1 without ChatGPT auth.
-def write_codex_config(cache_dir: Path, *, model_name: str, port: int) -> Path:
+def write_codex_config(
+    cache_dir: Path,
+    *,
+    model_name: str,
+    port: int,
+    ctx_size: int = 65536,
+) -> Path:
     """Write isolated codex-home/config.toml configured for local loopback llama-server.
 
     Args:
         cache_dir (Path): Cache directory root.
         model_name (str): Model identifier string (e.g., ``qwen4-cyber``).
         port (int): Loopback port for llama-server.
+        ctx_size (int): Context window size in tokens (used for Codex auto-compaction).
 
     Returns:
         Path: Isolated CODEX_HOME directory path.
     """
     codex_dir = cache_dir / "codex-home"
     codex_dir.mkdir(parents=True, exist_ok=True)
+    compact_limit = max(4096, int(ctx_size * 0.78))
     config_text = (
         f'model = "{model_name}"\n'
-        'model_provider = "local_llama"\n\n'
+        'model_provider = "local_llama"\n'
+        f"model_context_window = {ctx_size}\n"
+        f"model_auto_compact_token_limit = {compact_limit}\n\n"
         "[model_providers.local_llama]\n"
         'name = "Local llama-server"\n'
         f'base_url = "http://127.0.0.1:{port}/v1"\n'
@@ -90,6 +100,7 @@ def build_server_cmd(
     ctx_size: int,
     ngl: int,
     reasoning: str | None,
+    kv_quant: str = "q8_0",
 ) -> list[str]:
     """Assemble llama-server command arguments.
 
@@ -100,6 +111,7 @@ def build_server_cmd(
         ctx_size (int): Context window size in tokens.
         ngl (int): GPU layers to offload.
         reasoning (str | None): Optional ``--reasoning`` value (omit for codex compatibility).
+        kv_quant (str): KV-cache quantization format (``q8_0`` or ``q4_0``; ``q4_0`` fits 128K in ~64K q8_0 RAM).
 
     Returns:
         list[str]: Command argv list.
@@ -114,8 +126,8 @@ def build_server_cmd(
         "--offline",
         "--jinja",
         "--flash-attn", "on",
-        "-ctk", "q8_0",
-        "-ctv", "q8_0",
+        "-ctk", kv_quant,
+        "-ctv", kv_quant,
         "-ngl", str(ngl),
         "-c", str(ctx_size),
         "--parallel", "1",
@@ -279,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--ctx-size", type=int, default=65536)
+    parser.add_argument("--kv-quant", choices=("q8_0", "q4_0"), default="q8_0", help="KV-cache quant (use q4_0 with -c 131072 to double context in the same RAM).")
     parser.add_argument("--ngl", type=int, default=99)
     parser.add_argument("--reasoning", choices=("on", "off", "auto"), default=None, help="Omit for codex compatibility.")
     parser.add_argument("--system-prompt-file", type=Path, help="Optional system prompt file for --mode chat.")
@@ -307,20 +320,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "server":
         if args.dry_run:
             preview_cmd = build_server_cmd(
-                model_path, Path("<redacted-path>"), port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning
+                model_path, Path("<redacted-path>"), port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning, kv_quant=args.kv_quant
             )
             print(json.dumps({"mode": "server", "api_key_configured": True, "cmd": preview_cmd}, indent=2))
             return 0
         server_cmd = build_server_cmd(
-            model_path, auth_path, port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning
+            model_path, auth_path, port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning, kv_quant=args.kv_quant
         )
         return subprocess.call(server_cmd)
 
-    codex_home = write_codex_config(cache_dir, model_name=args.model_name, port=args.port)
+    codex_home = write_codex_config(cache_dir, model_name=args.model_name, port=args.port, ctx_size=args.ctx_size)
     codex_cmd = build_codex_cmd(workspace)
     if args.dry_run:
         preview_cmd = build_server_cmd(
-            model_path, Path("<redacted-path>"), port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning
+            model_path, Path("<redacted-path>"), port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning, kv_quant=args.kv_quant
         )
         print(json.dumps({
             "mode": "codex",
@@ -331,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2))
         return 0
     server_cmd = build_server_cmd(
-        model_path, auth_path, port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning
+        model_path, auth_path, port=args.port, ctx_size=args.ctx_size, ngl=args.ngl, reasoning=args.reasoning, kv_quant=args.kv_quant
     )
     return run_codex_session(
         server_cmd, codex_cmd, cache_dir=cache_dir, codex_home=codex_home,

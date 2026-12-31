@@ -202,7 +202,8 @@ def _build_remediation_records(
         heading, _ = risk_map.get(fid, (f"{fid} ({f.get('category', 'FINDING')})", ""))
         ws_name = source_map.get(fid, "unknown")
         is_eol = "12.2.1.3" in ws_name or "12.1." in ws_name
-        records.append({
+        is_confirmed = ev == "CONFIRMED"
+        rec: dict[str, Any] = {
             "id": fid,
             "asset_id": ws_name,
             "product": f"Oracle Forms ({ws_name})",
@@ -212,10 +213,14 @@ def _build_remediation_records(
             "exploit_maturity": "POC" if f.get("verification") == "DYNAMIC_REPRODUCED" else "UNPROVEN",
             "attack_surface": "INTERNAL_NETWORK",
             "business_criticality": "HIGH" if sev == "CRITICAL" else "MEDIUM",
-            "vulnerability_evidence": "CONFIRMED" if ev == "CONFIRMED" else "SUSPECTED",
+            "vulnerability_evidence": "CONFIRMED" if is_confirmed else "SUSPECTED",
             "lifecycle_status": "UNSUPPORTED_EOL" if is_eol else "SUPPORTED",
             "audit_assurance": "PARTIAL",
-        })
+        }
+        if is_confirmed:
+            rec["product_applicability"] = "CONFIRMED_AFFECTED"
+            rec["installed_patch_verification"] = "CONFIRMED_UNPATCHED"
+        records.append(rec)
     return records
 
 
@@ -334,17 +339,29 @@ def _remediation_summary(bundles: list[dict[str, Any]], records: list[dict[str, 
     Returns:
         Evaluated remediation assessment.
     """
-    components = [
-        {
-            "component": b["name"],
-            "installed_version": ", ".join(
-                f"{s.get('product')} {s.get('version')}" for s in (b["intake"].get("systems") or [])
-            ) or "see workspace report",
-            "role": "deployed" if "12.2.1.3" in b["name"] else "workbench",
-            "lifecycle_status": "UNSUPPORTED_EOL" if "12.2.1.3" in b["name"] else "SUPPORTED",
-        }
-        for b in bundles
-    ]
+    components = []
+    for b in bundles:
+        ws_findings = b["report"].get("findings", [])
+        ws_crit = sum(1 for f in ws_findings if f.get("severity") == "CRITICAL")
+        ws_high = sum(1 for f in ws_findings if f.get("severity") == "HIGH")
+        is_eol = "12.2.1.3" in b["name"] or "12.1." in b["name"]
+        ver = ", ".join(
+            f"{s.get('product')} {s.get('version')}" for s in (b["intake"].get("systems") or [])
+        ) or "see workspace report"
+        components.append(
+            {
+                "name": b["name"],
+                "version": ver,
+                "inventory_status": "OWNER_STATED" if is_eol else "VERIFIED_INSTALLED",
+                "installation_evidenced": not is_eol,
+                "support_status": "UNSUPPORTED_EOL" if is_eol else "SUPPORTED",
+                "patch_eligibility": "End of Error Correction Support (upgrade required)" if is_eol else "Quarterly CPU / SPB eligible",
+                "deployment_critical_count": None if is_eol else ws_crit,
+                "deployment_high_count": None if is_eol else ws_high,
+                "verification_status": b["report"].get("assurance", "PARTIAL"),
+                "recommended_path": "Migrate off EOL release" if is_eol else "Apply latest CPU and harden config",
+            }
+        )
     historical_research = [
         {
             "component": b["name"],
@@ -418,7 +435,6 @@ def _build_presentation(
                             f"{ev_counts.get('NON LIQUET', 0)} NON LIQUET, {ev_counts.get('SUSPECTED', 0)} SUSPECTED). "
                             f"Combined assurance is conservatively capped at {combined_report['assurance']}."
                         ),
-                        "findings": [f["id"] for f in findings],
                     }
                 ],
             },

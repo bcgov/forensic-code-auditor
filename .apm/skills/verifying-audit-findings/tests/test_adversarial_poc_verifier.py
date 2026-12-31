@@ -416,11 +416,13 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertEqual(key_file.stat().st_mode & 0o777, 0o600)
             cfg = (cache / "codex-home" / "config.toml").read_text(encoding="utf-8")
             self.assertIn("requires_openai_auth = false", cfg)
+            self.assertIn("model_context_window = 65536", cfg)
+            self.assertIn("model_auto_compact_token_limit =", cfg)
             self.assertIn("http://127.0.0.1:8090/v1", cfg)
-            srv_cmd = lls.build_server_cmd(Path("m.gguf"), key_file, port=8090, ctx_size=65536, ngl=99, reasoning=None)
+            srv_cmd = lls.build_server_cmd(Path("m.gguf"), key_file, port=8090, ctx_size=131072, ngl=99, reasoning=None, kv_quant="q4_0")
             self.assertNotIn("--reasoning", srv_cmd)
-            self.assertIn("65536", srv_cmd)
-            self.assertIn("q8_0", srv_cmd)
+            self.assertIn("131072", srv_cmd)
+            self.assertIn("q4_0", srv_cmd)
 
     # Cover plan and refresh verification tests.
     def test_plan_and_refresh_verification_tests(self) -> None:
