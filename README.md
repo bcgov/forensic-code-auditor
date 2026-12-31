@@ -1,6 +1,6 @@
 # Forensic Code Auditor
 
-`forensic-code-auditor` is a standalone APM skill for auditing business logic, state transitions,
+`forensic-code-auditor` is the core skill in a standalone APM package for auditing business logic, state transitions,
 authorization data, concurrency, tenant isolation and distributed side effects. It supports modern
 applications and legacy Oracle Forms/PL/SQL, Java, .NET and PHP systems.
 
@@ -11,16 +11,28 @@ Semgrep and CodeQL supply candidates for investigation, never proof of security.
 
 Install with APM using [INSTALL.md](INSTALL.md). The package has **no Crow, Raven, or MCP dependencies**.
 Those tools can be installed separately without becoming part of this package.
-For `verifying-audit-findings`, local/private GPU compute works standalone with `llama.cpp` or `vLLM`; `agent-plugins-skills` (`colab-gpu-offload`), `colab-mcp`, and a Google/Gemini account are only required if using the optional Google Colab backend (L4, or A100 for ~30B abliterated models with fp8).
 
-The auditor can optionally use **model-assisted discovery**: an abliterated model applies an [adversarial threat-actor persona](.apm/skills/forensic-code-auditor/agents/adversarial-threat-actor.md) or this skill's method to line-numbered sections of a public, synthetic or sanitized target, and every lead is adjudicated locally and recorded in a ledger. Personas for threat modelling, remediation, bypass testing, detection, blast radius and agent-injection testing are options chosen per engagement ([output protocol §4](.apm/skills/forensic-code-auditor/references/audit-output-protocol.md#personas-and-roles)).
+## Choose a skill
+
+The [package manifest](apm.yml) lists five skills. Start with the one that matches your task.
+
+| Skill | When to use it |
+|---|---|
+| [`forensic-code-auditor`](.apm/skills/forensic-code-auditor/SKILL.md) | Audit an application, establish policy and evidence, or validate a report and its assessment. |
+| [`verifying-audit-findings`](.apm/skills/verifying-audit-findings/SKILL.md) | Plan review of an existing report, record results, track decisions and propose analyst-approved changes. |
+| [`comparing-audit-models`](.apm/skills/comparing-audit-models/SKILL.md) | Compare local models on synthetic fixtures. |
+| [`configuring-security-pipelines`](.apm/skills/configuring-security-pipelines/SKILL.md) | Turn reviewed findings into preventive checks and configure repository controls. |
+| [`setting-up-cyber-verification`](.apm/skills/setting-up-cyber-verification/SKILL.md) | Configure optional, separately billed Defense Access tooling. |
+
+For a saved report, follow the [audit handoff](.apm/skills/forensic-code-auditor/references/verification-contract.md)
+and [result and tracker guide](.apm/skills/verifying-audit-findings/references/result-contract.md).
+The review workflow runs without a GPU or cloud account. JSON results supply the evidence digest when present.
+Markdown-only workspaces remain supported. Refresh the tracker after adoption and validate the updated assessment.
+Optional [persona and model leads](.apm/skills/forensic-code-auditor/references/audit-output-protocol.md#personas-and-roles)
+require analyst review.
 
 - [Architecture and evidence contracts](ARCHITECTURE.md)
-- [Skill entrypoint](.apm/skills/forensic-code-auditor/SKILL.md)
-- [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
 - [Remediation criticality methodology](.apm/skills/forensic-code-auditor/references/remediation-criticality-methodology.md)
-- [Verifying audit findings skill](.apm/skills/verifying-audit-findings/SKILL.md)
-- [Audit model comparison skill](.apm/skills/comparing-audit-models/SKILL.md)
 - [Testing, benchmark protocol and limitations](.apm/skills/forensic-code-auditor/references/testing.md)
 - [GHAS and security reporting guidance](.apm/skills/forensic-code-auditor/references/ghas-security-reporting.md)
 - [Contributor instructions](AGENTS.md)
@@ -31,21 +43,6 @@ The `comparing-audit-models` skill lists candidate abliterated, security-tuned a
 runs the same synthetic discovery and verification tests on each, and frees the disk space afterwards. It needs
 `llama.cpp` and `lsof`. No listed model has been compared yet. Start with
 [its instructions](.apm/skills/comparing-audit-models/SKILL.md).
-
-## Repository layout
-
-```text
-.
-├── .apm/skills/
-│   ├── forensic-code-auditor/            # Core auditing skill, references, templates, scripts, rules, tests
-│   ├── configuring-security-pipelines/   # Pre-commit, GitHub Actions, policy gates & regression rules
-│   ├── verifying-audit-findings/           # Optional local/Colab GPU verification + Podman harness
-│   ├── comparing-audit-models/           # Choose a local audit model: list, smoke tests, cleanup
-│   └── setting-up-cyber-verification/    # CVP workspace-scoped API key setup helper
-├── apm.yml                          # APM package manifest
-├── ARCHITECTURE.md                  # Analytical flow and evidence/assurance contracts
-└── INSTALL.md                       # APM installation and migration guide
-```
 
 ## Executive summary
 
@@ -118,8 +115,8 @@ All paths below are relative to `.apm/skills/forensic-code-auditor/`.
    `scripts/platform_advisories.py` queries NVD, CISA KEV, and engagement-specific vendor feeds into
    `WORKSPACE/platform-advisories.json` (`references/known-vulnerability-scanning.md`).
 6. **Reproduction, completeness, and validation gates:** `scripts/run_repro.py` records local synthetic
-   reproductions with explicit arguments and a time limit. `scripts/reconcile_report.py` merges
-   changes into the canonical report idempotently. `scripts/validate_report.py`,
+   reproductions with explicit arguments and a time limit. `scripts/reconcile_report.py` validates
+   a separate candidate against the workspace evidence before writing it. `scripts/validate_report.py`,
    `scripts/validate_assessment.py`, and `scripts/audit_checklist.py` verify schema v2, evidence
    artifacts, presentation parity, and W0–W5 check completeness (`scripts/simulate_audit_workflow.py`).
 7. **Deterministic remediation policy & offline D3.js publishing:** `scripts/remediation_policy.py`
@@ -158,13 +155,15 @@ when a trace or reproduction proves it.
   scripts/                        # Validators, platform/advisory scanners, checklist, DAG simulator, demo
   tests/                          # Synthetic local acceptance and workflow simulation tests
   evals/                          # Existing routing and behavioral evaluation cases
-.apm/skills/verifying-audit-findings/      # Companion skill (local GPU or optional colab-gpu-offload)
-.apm/skills/comparing-audit-models/        # Companion skill (choose a local model)
-  SKILL.md                        # Backend-agnostic gate, 127.0.0.1 inference & Podman loop
-  scripts/                        # verify_finding.py (one candidate) and build_discovery_payloads.py (find leads)
-  references/                     # Local/private GPU, optional Colab L4/A100, discovery runbook, model catalog, Podman harness, E2E test
-  assets/synthetic-fixture/       # Safe FAIL-OPEN-AUTH synthetic fixture & verifier
-  evals/                          # Routing and task-success cases
+.apm/skills/verifying-audit-findings/
+  assets/templates/               # Verification result and tracker schemas and examples
+  assets/synthetic-fixture/       # Local synthetic controls
+  scripts/                        # Plan, validate results, refresh tracker and propose updates
+  references/                     # Result contract, review procedure and optional backends
+.apm/skills/comparing-audit-models/        # Synthetic model comparisons
+.apm/skills/configuring-security-pipelines/ # CI, policy gates and regression rules
+.apm/skills/setting-up-cyber-verification/ # Optional Defense Access setup
+.apm/agents/                      # Independent audit and pipeline reviewers
 apm.yml                           # Standalone package manifest
 ```
 
@@ -182,7 +181,7 @@ The former skill/package name was `code-logic-auditor`. See the migration instru
 ## Cyber Verification Program (optional)
 
 To run audits through an Anthropic Defense Access workspace (separate API billing),
-see `.apm/skills/setting-up-cyber-verification/references/setup-guide.md`. It covers
+see the [setup guide](.apm/skills/setting-up-cyber-verification/references/setup-guide.md). It covers
 workspace and key setup, the `cvp` shell switch, and how to confirm which credential a
 Claude Code session uses via `/status`. Keys and account IDs stay out of the repo.
 **Do not run `cvp` + `claude` directly** (uncapped, pay-per-token); use the capped

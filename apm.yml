@@ -1,8 +1,10 @@
 name: forensic-code-auditor
 version: 3.4.0
-description: Forensic code logic and invariant auditor for business-logic flaws,
-  FSM transition bypasses, TOCTOU races, multi-tenant isolation leaks, and
-  perimeter authorization collapse across enterprise legacy and modern stacks.
+description: >-
+  forensic-code-auditor reviews business logic, state transitions and authorization.
+  Companion skills include verifying-audit-findings for analyst-reviewed evidence,
+  comparing-audit-models for synthetic comparisons and configuring-security-pipelines
+  for preventive controls. Optional setup uses setting-up-cyber-verification.
 author: Richard Fremmerlid
 repository: https://github.com/bcgov/forensic-code-auditor
 license: MIT
@@ -19,6 +21,7 @@ includes:
   - .apm/skills/configuring-security-pipelines
   - .apm/skills/verifying-audit-findings
   - .apm/skills/comparing-audit-models
+  - .apm/skills/setting-up-cyber-verification
   - .apm/agents/security-pipeline-reviewer.md
   - .apm/agents/forensic-audit-challenger.md
 scripts: {}
