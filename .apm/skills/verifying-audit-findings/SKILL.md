@@ -1,14 +1,16 @@
 ---
 name: verifying-audit-findings
 description: >-
-  Plans and runs independent local verification of forensic-code-auditor
-  findings using 4-bit abliterated coding models (local GPU or Colab L4 via
-  colab-gpu-offload), zero-tunnel 127.0.0.1 inference, deterministic local
-  Podman/loopback checks, and analyst-approved report reconciliation. Use when
-  triaging or independently verifying audit findings, Semgrep/CodeQL slices, or
-  saved report.json deliverables; never transmit proprietary or internal bcgov
-  code to Colab.
-argument-hint: "[gate|local-gpu|colab-infer|verify-local|e2e-test]"
+  Plans bounded verification tests from forensic-code-auditor reports, runs
+  independent local or Colab L4 verification with 4-bit abliterated coding
+  models on 127.0.0.1, executes deterministic local Podman or authorized loopback
+  checks, and emits analyst-approved reconciliation updates for report.json and
+  consolidated HTML assessments. Use when verifying audit findings, triaging
+  Semgrep/CodeQL slices, reviewing saved report.json deliverables, or updating
+  reports after local verification; never transmit proprietary or internal bcgov
+  code to Colab. Not for initial code audits (use forensic-code-auditor) or
+  model benchmarking (use comparing-audit-models).
+argument-hint: "[plan|local-gpu|colab-infer|verify-local|review|reconcile|e2e-test]"
 ---
 
 # Verifying Audit Findings (`verifying-audit-findings`)
@@ -63,6 +65,7 @@ Run the safe synthetic fixture loop (`assets/synthetic-fixture/vuln_authz_slice.
 
 - [abliterated-model-catalog.md](references/abliterated-model-catalog.md) — Curated Hugging Face abliterated coding models by GPU tier (`T4`, `L4`, `A100`, `G4`) and supply-chain safety checklist.
 - [running-a-local-model.md](references/running-a-local-model.md) — Start, use and stop a local uncensored model with `llama-server`; reading its answers; errors and fixes.
+- [updating-audit-reports.md](references/updating-audit-reports.md) — Reconcile analyst-approved verification results back into `forensic-code-auditor` `report.json`, single-workspace `assessment.html`, and consolidated multi-round HTML rollups.
 - [local-gpu-compute.md](references/local-gpu-compute.md) — Local GPU / Apple Silicon and private SSH-forwarded GPU patterns (no `agent-plugins-skills` or Google/Gemini account required).
 - [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md) — Optional Google Colab L4 backend (`colab-gpu-offload`, Google/Gemini account, `colab-mcp`, `127.0.0.1` serving, and strict JSON schema).
 - [local-podman-verification.md](references/local-podman-verification.md) — Isolated Podman verification harness, verdict mapping, and runtime teardown checklist.
