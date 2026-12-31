@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "finding_id": "F-001",
+  "summary": "Synthetic review remains open.",
+  "attempt_outcome": "INCONCLUSIVE",
+  "model_provenance": {
+    "model": "fixture",
+    "verification": "TEST_GENERATED"
+  },
+  "deterministic_checks": [
+    {
+      "name": "Synthetic control",
+      "is_negative_control": true,
+      "outcome": "PASS"
+    }
+  ],
+  "raw_artifacts": [],
+  "caveats": [
+    "Independent policy is missing."
+  ]
+}

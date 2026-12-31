@@ -1,0 +1,22 @@
+stateDiagram-v2
+state Task {
+    [*] --> PENDING
+    PENDING --> IN_PROGRESS: operator starts
+    PENDING --> COMPLETED: result available
+    IN_PROGRESS --> COMPLETED: result available
+    COMPLETED --> BLOCKED: invalid evidence
+    BLOCKED --> COMPLETED: valid evidence restored
+    --
+    [*] --> AWAITING_REVIEW
+    AWAITING_REVIEW --> APPROVED: analyst approval
+    AWAITING_REVIEW --> REJECTED: explicit rejection
+    APPROVED --> STALE: reviewed inputs changed
+    REJECTED --> STALE: reviewed inputs changed
+    STALE --> AWAITING_REVIEW: new draft
+    --
+    [*] --> NOT_APPLIED
+    NOT_APPLIED --> PROPOSED: matching patch
+    PROPOSED --> RECONCILED: canonical report matches
+    PROPOSED --> NOT_APPLIED: stale or withdrawn
+    RECONCILED --> NOT_APPLIED: evidence invalidated
+}

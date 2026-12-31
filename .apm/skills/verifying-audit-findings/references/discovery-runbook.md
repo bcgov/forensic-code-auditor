@@ -24,7 +24,7 @@ python3 $S --source-root repos/TARGET --classification public --files <paths...>
 
 Persona styles embed their own JSON schema; give them `--max-tokens 4096` and 200-line sections so the
 prompt plus answer fit a 16K context. The gate blocks any classification other than public, synthetic,
-sanitized or redacted (exit 2).
+sanitized (exit 2).
 
 ## Run the batch
 

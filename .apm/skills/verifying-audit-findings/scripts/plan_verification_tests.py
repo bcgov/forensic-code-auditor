@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate bounded per-finding local verification prompts and status README.
+"""Purpose: Generate bounded per-finding local verification prompts and status README.
 
 Key Input Dependencies:
     - Canonical forensic-code-auditor report JSON (--report WORKSPACE/report.json)
@@ -13,16 +13,19 @@ Usage:
 
 Index:
     _slugify, _extract_target_paths, build_manifest_entries, render_prompt,
-    render_readme, plan_verification_suite, refresh_readme_status, main
+    render_readme, _cmd_block, plan_verification_suite, refresh_readme_status, main
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
 from typing import Any
+
+from task_tracker import refresh_tracker
 
 
 # Convert a finding ID into a filesystem-safe slug without path separators.
@@ -134,9 +137,35 @@ def render_prompt(entry: dict[str, Any]) -> str:
         f"- Write verification-tests/{entry['script_file']} (Python stdlib only) to test the invariant deterministically.\n"
         f"- Run verification-tests/{entry['script_file']} (after operator approval) and record PROVEN / REFUTED / INCONCLUSIVE,\n"
         f"  exact path:line citations, caveats, and a minimal recommended patch (not applied) to\n"
-        f"  verification-tests/results/{entry['result_file']}.\n"
+        f"  verification-tests/results/{entry['result_file']} for a Markdown-only workspace.\n"
+        "  With structured results use the verification-result schema instead. Never edit a rendered view.\n"
+        "  Attempt labels are observations only. Leave adjudication to the analyst.\n"
         f"```\n"
     )
+
+
+# Group generated commands by task completion.
+def _cmd_block(items: list[dict[str, Any]]) -> str:
+    """List launch commands for one task group.
+
+    Args:
+        items: Ordered manifest entries.
+
+    Returns:
+        Markdown command blocks.
+    """
+    if not items:
+        return "_None._\n"
+    blocks: list[str] = []
+    for item in items:
+        cmd = (
+            f'./run-codex.sh "Follow the instructions and rules in '
+            f"verification-tests/{item['prompt_file']} exactly. Write "
+            f"verification-tests/{item['script_file']}, run it after my approval, "
+            f"and follow the workspace result contract.\""
+        )
+        blocks.append(f"### {item['number']} — `{item['finding_id']}` ({item['title']})\n```bash\n{cmd}\n```\n")
+    return "\n".join(blocks)
 
 
 # Render verification-tests/README.md with live COMPLETED/PENDING status and launch commands.
@@ -144,6 +173,7 @@ def render_readme(
     entries: list[dict[str, Any]],
     results_dir: Path,
     workspace_dir: Path,
+    tasks: list[dict[str, Any]] | None = None,
 ) -> str:
     """Render verification-tests/README.md with status table and one-liner launch commands.
 
@@ -151,6 +181,7 @@ def render_readme(
         entries (list[dict[str, Any]]): Manifest entries.
         results_dir (Path): Directory where completed result files are written.
         workspace_dir (Path): Parent audit workspace directory.
+        tasks: Derived task rows for the status table.
 
     Returns:
         str: Full Markdown README content.
@@ -158,30 +189,24 @@ def render_readme(
     completed: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
     rows: list[str] = []
+    by_id = {t["finding_id"]: t for t in tasks or []}
     for entry in entries:
         result_path = results_dir / entry["result_file"]
         is_done = result_path.is_file() and result_path.stat().st_size > 0
-        status = "**COMPLETED**" if is_done else "**PENDING**"
+        task = by_id.get(entry["finding_id"], {})
+        state = task.get("status", "COMPLETED" if is_done else "PENDING")
+        is_done = state == "COMPLETED"
+        status = f"**{state}**"
+        if task:
+            status += " / " + " / ".join(task[k] for k in ("review_state", "evidence_status", "reporting_state"))
         result_col = f"[{entry['result_file']}](results/{entry['result_file']})" if is_done else "—"
+        if is_done and task.get("result_file", "").endswith(".json"):
+            result_col += f" [JSON](results/{Path(task['result_file']).name})"
         rows.append(
             f"| {entry['number']} | [{entry['prompt_file']}]({entry['prompt_file']}) "
             f"| `{entry['finding_id']}` ({entry['severity']}) — {entry['title']} | {status} | {result_col} |"
         )
         (completed if is_done else pending).append(entry)
-
-    def _cmd_block(items: list[dict[str, Any]]) -> str:
-        if not items:
-            return "_None._\n"
-        blocks: list[str] = []
-        for item in items:
-            cmd = (
-                f'./run-codex.sh "Follow the instructions and rules in '
-                f"verification-tests/{item['prompt_file']} exactly. Write "
-                f"verification-tests/{item['script_file']}, run it after my approval, "
-                f"and save the results to verification-tests/results/{item['result_file']}.\""
-            )
-            blocks.append(f"### {item['number']} — `{item['finding_id']}` ({item['title']})\n```bash\n{cmd}\n```\n")
-        return "\n".join(blocks)
 
     table = "\n".join(rows) if rows else "| — | — | No findings selected | — | — |"
     return (
@@ -230,7 +255,8 @@ def plan_verification_suite(
     Returns:
         dict[str, Any]: Manifest payload written to verification-manifest.json.
     """
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    raw_report = report_path.read_bytes()
+    report = json.loads(raw_report)
     if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
         raise ValueError("report.json must be a JSON object containing a 'findings' list")
     dest = (output_dir or (report_path.parent / "verification-tests")).resolve()
@@ -244,6 +270,7 @@ def plan_verification_suite(
     manifest = {
         "schema_version": 1,
         "report_path": str(report_path.resolve()),
+        "report_sha256": hashlib.sha256(raw_report).hexdigest(),
         "workspace_dir": str(report_path.resolve().parent),
         "entries": entries,
     }
@@ -251,8 +278,7 @@ def plan_verification_suite(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    readme_text = render_readme(entries, results_dir, report_path.resolve().parent)
-    (dest / "README.md").write_text(readme_text, encoding="utf-8")
+    refresh_readme_status(dest)
     return manifest
 
 
@@ -271,7 +297,8 @@ def refresh_readme_status(output_dir: Path) -> Path:
     entries = manifest.get("entries", [])
     workspace_dir = Path(manifest.get("workspace_dir", str(output_dir.parent)))
     readme_path = output_dir / "README.md"
-    readme_path.write_text(render_readme(entries, output_dir / "results", workspace_dir), encoding="utf-8")
+    tasks = refresh_tracker(output_dir)
+    readme_path.write_text(render_readme(entries, output_dir / "results", workspace_dir, tasks), encoding="utf-8")
     return readme_path
 
 
@@ -291,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-root", type=Path, help="Optional source repo root for relative paths")
     parser.add_argument("--finding-ids", help="Comma-separated finding IDs to include")
     parser.add_argument("--overwrite", action="store_true", help="Overwrite existing prompt files")
-    parser.add_argument("--refresh-status", action="store_true", help="Refresh README.md from existing manifest")
+    parser.add_argument("--refresh-status", action="store_true", help="Refresh task-tracker.json and README.md from current files")
     args = parser.parse_args(argv)
 
     if args.refresh_status:

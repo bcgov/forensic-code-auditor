@@ -2,6 +2,8 @@
 
 Safe validation loop using the intentionally vulnerable synthetic fixture in `assets/synthetic-fixture/`.
 
+The historical verdict strings below describe fixture output only. Use the [attempt mapping](local-podman-verification.md#3-local-attempt-outcomes) before [analyst review](updating-audit-reports.md).
+
 ## Contents
 
 - [1. Fixture Overview](#1-fixture-overview)

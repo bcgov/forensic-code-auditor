@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "finding_id": "F-001",
+      "status": "IN_PROGRESS",
+      "review_state": "AWAITING_REVIEW",
+      "evidence_status": "SUSPECTED",
+      "reporting_state": "NOT_APPLIED"
+    }
+  ]
+}

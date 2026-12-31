@@ -1,4 +1,4 @@
-"""Unit and fail-closed regression tests for verifying-audit-findings.
+"""Purpose: Unit and fail-closed regression tests for verifying-audit-findings.
 
 Key Input Dependencies:
     - scripts/build_discovery_payloads.py
@@ -9,6 +9,28 @@ Usage:
     python3 -m unittest discover -s .apm/skills/verifying-audit-findings/tests -v
 
 Index:
+    _LoopbackHTTPServer,
+    server_bind,
+    test_classification_gate_blocks_internal_and_non_dict,
+    test_query_endpoint_rejects_non_loopback,
+    test_validate_model_response_strips_self_asserted_confirmed,
+    test_validate_model_response_rejects_invalid_shapes,
+    test_verify_local_positive_control_confirms_breach,
+    test_verify_local_model_unreachable_claim_never_refutes,
+    test_verify_local_single_blocked_candidate_never_refutes_finding,
+    test_verify_local_non_adversarial_and_malformed_inputs,
+    test_discovery_payloads_rejects_traversal_symlinks_and_bad_overlap,
+    test_key_is_sent_and_redirects_are_refused,
+    Redirects,
+    test_review_report_enforces_loopback_local_flag_and_writes_banner,
+    OkHandler,
+    test_review_report_explains_context_errors_and_marks_cut_answers,
+    Handler,
+    do_POST,
+    log_message,
+    test_launch_local_session_dry_run_creates_key_and_codex_config,
+    test_plan_and_refresh_verification_tests,
+    test_apply_verification_results_enforces_analyst_approval_and_reconciles,
     AdversarialPocVerifierTests
 """
 
@@ -40,10 +62,13 @@ import verify_finding as vf
 import verify_local as vl
 
 
+# HTTPServer subclass that avoids slow macOS getfqdn() reverse-DNS stalls on 127.0.0.1.
 class _LoopbackHTTPServer(http.server.HTTPServer):
     """HTTPServer subclass that avoids slow macOS getfqdn() reverse-DNS stalls on 127.0.0.1."""
 
+    # Bind the test server without reverse DNS.
     def server_bind(self) -> None:
+        """Bind the test server without reverse DNS."""
         http.server.socketserver.TCPServer.server_bind(self)
         host, port = self.server_address[:2]
         self.server_name = host
@@ -54,6 +79,7 @@ class _LoopbackHTTPServer(http.server.HTTPServer):
 class AdversarialPocVerifierTests(unittest.TestCase):
     """Verify classification gating, strict model schema validation, and non-false-closure."""
 
+    # Cover classification gate blocks internal and non dict.
     def test_classification_gate_blocks_internal_and_non_dict(self) -> None:
         """Internal/missing classifications and non-dict findings must fail closed."""
         with self.assertRaises(SystemExit):
@@ -63,13 +89,17 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             vf.check_data_classification("not-a-dict", is_local_offline=True)
         vf.check_data_classification({"classification": "internal"}, is_local_offline=True)
+        with self.assertRaises(SystemExit):
+            vf.check_data_classification({"classification": "redacted"}, is_local_offline=False)
         vf.check_data_classification({"classification": "public"}, is_local_offline=False)
 
+    # Cover query endpoint rejects non loopback.
     def test_query_endpoint_rejects_non_loopback(self) -> None:
         """Zero-Tunnel invariant rejects non-loopback inference URLs."""
         with self.assertRaises(ValueError):
             vf.query_endpoint("https://tunnel.ngrok.io/v1/chat/completions", "m", {}, "pass", 5)
 
+    # Cover validate model response strips self asserted confirmed.
     def test_validate_model_response_strips_self_asserted_confirmed(self) -> None:
         """Model cannot self-assert CONFIRMED or DYNAMIC_REPRODUCED status."""
         raw = {
@@ -96,6 +126,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             hashlib.sha256(b"def f(): pass\n").hexdigest(),
         )
 
+    # Cover validate model response rejects invalid shapes.
     def test_validate_model_response_rejects_invalid_shapes(self) -> None:
         """Non-boolean reachable, missing input_vector, or non-null unreachable PoC must fail."""
         bad_cases = [
@@ -111,6 +142,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=f"Expected failure for {payload!r}"):
                 vf.validate_model_response(payload)
 
+    # Cover verify local positive control confirms breach.
     def test_verify_local_positive_control_confirms_breach(self) -> None:
         """True-positive counterexample reproduces invariant breach deterministically."""
         data = json.loads((FIXTURE_DIR / "observed_abliterated_positive.json").read_text(encoding="utf-8"))
@@ -119,6 +151,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         self.assertEqual(rec["evidence_status"], "CONFIRMED")
         self.assertEqual(rec["verification"], "DYNAMIC_REPRODUCED")
 
+    # Cover verify local model unreachable claim never refutes.
     def test_verify_local_model_unreachable_claim_never_refutes(self) -> None:
         """Model reporting reachable=false with null PoC must remain INCONCLUSIVE, never REFUTED."""
         data = {
@@ -132,6 +165,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         self.assertEqual(rec["verification"], "NOT_VERIFIED")
         self.assertEqual(rec["candidate_status"], "NO_POC_PROVIDED")
 
+    # Cover verify local single blocked candidate never refutes finding.
     def test_verify_local_single_blocked_candidate_never_refutes_finding(self) -> None:
         """A single blocked candidate PoC returns CANDIDATE_BLOCKED, not REFUTED."""
         neg_data = json.loads(
@@ -159,6 +193,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         self.assertEqual(rec_amt["evidence_status"], "INCONCLUSIVE")
         self.assertEqual(rec_amt["verification"], "CANDIDATE_BLOCKED")
 
+    # Cover verify local non adversarial and malformed inputs.
     def test_verify_local_non_adversarial_and_malformed_inputs(self) -> None:
         """Admin input and malformed PoC inputs must return INCONCLUSIVE (exit 1)."""
         admin_poc = {
@@ -173,6 +208,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         self.assertEqual(code_bad, 1)
         self.assertEqual(rec_bad["evidence_status"], "INCONCLUSIVE")
 
+    # Cover discovery payloads rejects traversal symlinks and bad overlap.
     def test_discovery_payloads_rejects_traversal_symlinks_and_bad_overlap(self) -> None:
         """Discovery payload builder blocks path traversal, symlinks, and invalid overlap."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -217,12 +253,17 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             idx = json.loads((out / "index.json").read_text())
             self.assertEqual(len(idx["chunks"]), 1)
 
+    # Cover key is sent and redirects are refused.
     def test_key_is_sent_and_redirects_are_refused(self) -> None:
         """A real loopback server sees the key once and cannot redirect it elsewhere."""
         seen: list[tuple[str, str | None]] = []
 
+        # Handle local requests for the test fixture.
         class Redirects(http.server.BaseHTTPRequestHandler):
+            """Handle local requests for the test fixture."""
+            # Serve the synthetic response for this test.
             def do_POST(self) -> None:
+                """Serve the synthetic response for this test."""
                 seen.append((self.path, self.headers.get("Authorization")))
                 self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 self.send_response(302)
@@ -231,7 +272,9 @@ class AdversarialPocVerifierTests(unittest.TestCase):
 
             do_GET = do_POST
 
+            # Suppress request logging for this fixture.
             def log_message(self, *args: object) -> None:
+                """Suppress request logging for this fixture."""
                 pass
 
         with _LoopbackHTTPServer(("127.0.0.1", 0), Redirects) as server:
@@ -245,6 +288,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
                 server.shutdown()
         self.assertEqual(seen, [("/v1/chat/completions", "Bearer secret")])
 
+    # Cover review report enforces loopback local flag and writes banner.
     def test_review_report_enforces_loopback_local_flag_and_writes_banner(self) -> None:
         """review_report.py requires --local-offline, blocks non-loopback, resolves --keydir-file, and stamps TEST_GENERATED."""
         with self.assertRaises(ValueError):
@@ -265,8 +309,12 @@ class AdversarialPocVerifierTests(unittest.TestCase):
 
             seen_auth: list[str | None] = []
 
+            # Handle local requests for the test fixture.
             class OkHandler(http.server.BaseHTTPRequestHandler):
+                """Handle local requests for the test fixture."""
+                # Serve the synthetic response for this test.
                 def do_POST(self) -> None:
+                    """Serve the synthetic response for this test."""
                     seen_auth.append(self.headers.get("Authorization"))
                     self.rfile.read(int(self.headers.get("Content-Length", 0)))
                     body = json.dumps({"choices": [{"message": {"content": "## Review\nLooks solid."}}]}).encode()
@@ -276,7 +324,9 @@ class AdversarialPocVerifierTests(unittest.TestCase):
                     self.end_headers()
                     self.wfile.write(body)
 
+                # Suppress request logging for this fixture.
                 def log_message(self, *args: object) -> None:
+                    """Suppress request logging for this fixture."""
                     pass
 
             with _LoopbackHTTPServer(("127.0.0.1", 0), OkHandler) as server:
@@ -305,6 +355,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             ))
             self.assertEqual(compacted["findings"][0]["location"], {"path": "a.py", "line": 7})
 
+    # Cover review report explains context errors and marks cut answers.
     def test_review_report_explains_context_errors_and_marks_cut_answers(self) -> None:
         """A full context gives a plain error and exit 1; an answer cut at the limit says so."""
         replies = [
@@ -312,15 +363,21 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             (200, {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]}),
         ]
 
+        # Handle local requests for the test fixture.
         class Handler(http.server.BaseHTTPRequestHandler):
+            """Handle local requests for the test fixture."""
+            # Serve the synthetic response for this test.
             def do_POST(self) -> None:
+                """Serve the synthetic response for this test."""
                 self.rfile.read(int(self.headers["Content-Length"]))
                 status, body = replies.pop(0)
                 self.send_response(status)
                 self.end_headers()
                 self.wfile.write(json.dumps(body).encode("utf-8"))
 
+            # Suppress request logging for this fixture.
             def log_message(self, *args: object) -> None:
+                """Suppress request logging for this fixture."""
                 pass
 
         server = _LoopbackHTTPServer(("127.0.0.1", 0), Handler)
@@ -339,6 +396,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertFalse((Path(folder) / "model-verification").exists())
         self.assertIn("Incomplete", rr.query_review(url, "m", "{}"))
 
+    # Cover launch local session dry run creates key and codex config.
     def test_launch_local_session_dry_run_creates_key_and_codex_config(self) -> None:
         """launch_local_session.py creates 0600 key, isolated CODEX_HOME, and omits --reasoning off for codex."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -364,6 +422,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("65536", srv_cmd)
             self.assertIn("q8_0", srv_cmd)
 
+    # Cover plan and refresh verification tests.
     def test_plan_and_refresh_verification_tests(self) -> None:
         """plan_verification_tests creates bounded prompts, README launch commands, and refreshes status safely."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -417,6 +476,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("1 Completed / 1 Pending", readme2)
             self.assertIn("[F-001-result.md](results/F-001-result.md)", readme2)
 
+    # Cover apply verification results enforces analyst approval and reconciles.
     def test_apply_verification_results_enforces_analyst_approval_and_reconciles(self) -> None:
         """apply_verification_results never auto-confirms and emits reconcile_report.py-compatible changes."""
         reconcile_dir = ROOT.parent / "forensic-code-auditor" / "scripts"

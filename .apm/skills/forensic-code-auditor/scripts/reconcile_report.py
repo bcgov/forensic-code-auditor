@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply idempotent schema-aware changes to a canonical assessment report.
+"""Purpose: Apply idempotent schema-aware changes to a canonical assessment report.
 
 Key Input Dependencies:
     - Canonical report JSON file (positional report argument)
@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -136,9 +138,27 @@ def reconcile_file(report_path: str | Path, changes_path: str | Path, output_pat
     Returns:
         dict[str, Any]: Reconciled report dictionary.
     """
-    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+    destination = Path(output_path)
+    for source in (Path(report_path), Path(changes_path)):
+        if destination.resolve() == source.resolve() or (destination.exists() and destination.samefile(source)):
+            raise ValueError("output must be separate from report and change inputs")
+    raw = Path(report_path).read_bytes()
+    report = json.loads(raw)
     changes = json.loads(Path(changes_path).read_text(encoding="utf-8"))
+    if "base_report_sha256" in changes:
+        if changes["base_report_sha256"] != hashlib.sha256(raw).hexdigest():
+            raise ValueError("Stale report revision")
+        if report.get("schema_version") != 2:
+            raise ValueError("Verification updates require report v2")
     updated = apply_changes(report, changes)
+    if report.get("schema_version") == 2 or updated.get("schema_version") == 2:
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from validate_report import validate
+        errors = validate(updated, evidence_root=Path(report_path).resolve().parent)
+        if errors:
+            raise ValueError("Invalid revised report: " + "; ".join(errors))
     Path(output_path).write_text(json.dumps(updated, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return updated
 
@@ -151,8 +171,6 @@ def main() -> None:
     parser.add_argument("changes", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.output.resolve() in {args.report.resolve(), args.changes.resolve()}:
-        parser.error("output must be separate from report and change inputs")
     try:
         reconcile_file(args.report, args.changes, args.output)
     except (OSError, ValueError, KeyError, TypeError) as error:

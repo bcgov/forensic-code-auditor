@@ -90,8 +90,10 @@ Every deliverable must agree with `report.json` on counts, severities and status
 An abliterated coding model can find and test leads through the companion `verifying-audit-findings`
 skill (local GPU, or Colab through `colab-gpu-offload`). It runs in two modes:
 
-- **Verification**: one scanner candidate in, a reachability verdict out (`verify_finding.py`).
+- **Verification**: one scanner candidate in, a non-authoritative hypothesis out (`verify_finding.py`).
 - **Discovery**: line-numbered file sections in, attack leads out (`build_discovery_payloads.py`).
+
+For report revisions, use the [evidence contract](verification-contract.md). A model response stays TEST_GENERATED. Personal Colab excludes internal and proprietary code, including material merely labelled redacted.
 
 ### Personas and roles
 

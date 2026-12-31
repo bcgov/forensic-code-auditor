@@ -6,7 +6,7 @@ Deterministic local verification of Colab-generated reachability counterexamples
 
 - [1. Immediate Colab Runtime Teardown](#1-immediate-colab-runtime-teardown)
 - [2. Isolated Local Podman Harness](#2-isolated-local-podman-harness)
-- [3. Verdict Mapping to Forensic Auditor Schema](#3-verdict-mapping-to-forensic-auditor-schema)
+- [3. Local attempt outcomes](#3-local-attempt-outcomes)
 
 ## 1. Immediate Colab Runtime Teardown
 
@@ -50,12 +50,14 @@ When running approval-gated local container or database verification prompts:
 3. **Require pre/post-state equality for any approval-gated write**: capture a pre-state dump before inserting synthetic test rows or users, verify whether target procedures issue internal `COMMIT`s before relying on `ROLLBACK;`, and prove cleanup with a `0`-byte `diff` (and matching pre/post SHA-256 digests).
 4. **Mask credentials in all saved artifacts** (prefix + length only) and pass passwords via container environment variables rather than command-line literals.
 
-## 3. Verdict Mapping to Forensic Auditor Schema
+## 3. Local attempt outcomes
 
-Record the deterministic harness exit status and output in the finding record:
+Keep the original harness output as a raw artifact. Use the [result contract](result-contract.md) to describe the attempt. The harness cannot change report fields.
 
-| Local Harness Outcome | Exit Code | `evidence_status` | `verification` | Action |
-|---|---|---|---|---|
-| Invariant breach reproduced deterministically | `0` | `CONFIRMED` | `DYNAMIC_REPRODUCED` | Attach execution stdout/hash to `proof[]` |
-| Candidate counterexample blocked by guard/sanitizer | `2` | `INCONCLUSIVE` | `CANDIDATE_BLOCKED` | Refutes only *this candidate PoC*; do **not** close the finding as `REFUTED` without independent code-level or exhaustive proof |
-| Model claimed `reachable: false` (`poc_counterexample: null`), missing dependency, timeout, malformed PoC, or non-adversarial input | `1` | `INCONCLUSIVE` | `NOT_VERIFIED` | Record gap in `limitations` / `needed`; absence of an LLM PoC never establishes safety |
+| Exit | Observation | Attempt outcome |
+|---|---|---|
+| 0 | The fixture reproduced the observation | PROVEN |
+| 2 | Only this candidate was blocked | CANDIDATE_BLOCKED |
+| 1 | No usable observation | NOT_VERIFIED |
+
+Record uncertainty where appropriate. A blocked candidate never refutes the whole finding. Follow [analyst review](updating-audit-reports.md) before proposing any revision.

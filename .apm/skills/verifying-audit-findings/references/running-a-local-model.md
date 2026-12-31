@@ -103,39 +103,7 @@ codex -C AUDIT_FOLDER -s workspace-write -a on-request
 - **Launch inside the audit folder (`-C AUDIT_FOLDER`)**: launching `codex` from the skill repo instead of the audit folder causes `-s workspace-write` to block writes to `AUDIT_FOLDER`, triggering `/tmp` copy retries that waste context and cause `context_limit` cutoffs.
 - **Sandbox approvals**: `-s workspace-write` blocks loopback network calls and container sockets (such as `podman ps`) until you approve the command; review every command before approving it and never run this mode against production or shared environments.
 
-**Closed-loop verification from `forensic-code-auditor` reports (`plan_verification_tests.py` & `apply_verification_results.py`):**
-
-```bash
-# 1. Generate bounded per-finding prompts + verification-tests/README.md (with status table & launch commands)
-python3 scripts/plan_verification_tests.py --report AUDIT_FOLDER/report.json --source-root /path/to/repo
-
-# 2. Run each pending prompt in a fresh local codex session (with operator approval).
-#    Because `codex` accepts `[PROMPT]` directly, a thin `./run-codex.sh` wrapper (`exec codex -C ... "$@"`)
-#    lets you launch one clean session per prompt and optionally append an inline hint without editing the file:
-cd AUDIT_FOLDER
-./run-codex.sh "Follow the instructions and rules in verification-tests/01-verify-F-001.md exactly. Stay strictly read-only, mask all credentials, save raw evidence to runs/verify_f001/, and write the report to verification-tests/results/F-001-result.md."
-
-#    Refresh README.md status table after each completed result:
-python3 scripts/plan_verification_tests.py --output-dir AUDIT_FOLDER/verification-tests --refresh-status
-
-# 3. Scaffold analyst adjudications (defaults analyst_approved=false — model output never auto-confirms)
-python3 scripts/apply_verification_results.py \
-  --manifest AUDIT_FOLDER/verification-tests/verification-manifest.json \
-  --init-adjudications AUDIT_FOLDER/verification-tests/adjudications.json
-
-# 4. After reviewing each script/result and setting analyst_approved=true + reviewer, emit reconcile_report.py changes:
-python3 scripts/apply_verification_results.py \
-  --report AUDIT_FOLDER/report.json \
-  --manifest AUDIT_FOLDER/verification-tests/verification-manifest.json \
-  --adjudications AUDIT_FOLDER/verification-tests/adjudications.json \
-  --output AUDIT_FOLDER/verification-tests/reconcile-changes.json \
-  --refresh-readme
-
-# 5. Apply to report.json with forensic-code-auditor's reconcile_report.py:
-python3 ../forensic-code-auditor/scripts/reconcile_report.py \
-  AUDIT_FOLDER/report.json AUDIT_FOLDER/verification-tests/reconcile-changes.json \
-  --output AUDIT_FOLDER/report.reconciled.json
-```
+For an existing report, follow the [result and tracker contract](result-contract.md) and [single-workspace review procedure](updating-audit-reports.md). A model reply is only a hypothesis. A fresh local session does not authorize a disposition or report update.
 
 ## 4. Stop and clean up
 

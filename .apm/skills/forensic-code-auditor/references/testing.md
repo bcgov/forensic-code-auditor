@@ -148,10 +148,12 @@ access denial, timeouts, required-control coverage profiles (`control_coverage`)
 overwrite evidence. These tests do not establish live GitHub configuration, cloud access or resistance
 to prompt injection. Use [GitHub scanner security](github-ai-scanner-security.md) for
 collection scope and limits.
-Assessment reconciliation/render acceptance:
+Assessment reconciliation and rendering checks include the [verification contract](verification-contract.md).
 
 ```bash
 python3 -m unittest discover -s tests -p "test_reconcile_report.py" -v
+python3 -m unittest discover -s tests -p "test_verification_contract.py" -v
+python3 -m unittest discover -s ../verifying-audit-findings/tests -p "test_result_contract.py" -v
 python3 -m unittest discover -s tests -p "test_render_assessment.py" -v
 python3 -m unittest discover -s tests -p "test_validate_assessment.py" -v
 ```

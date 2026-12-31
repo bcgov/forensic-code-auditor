@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aggregate multiple forensic-code-auditor workspaces into a single rollup report and HTML assessment.
+"""Purpose: Aggregate multiple forensic-code-auditor workspaces into a single rollup report and HTML assessment.
 
 Combines findings, operations, scope limitations, platform-advisory counts, and follow-up
 verification notes across multiple dated or component-specific audit workspaces without
@@ -7,7 +7,7 @@ inflating assurance or dropping provenance.
 
 Key Input Dependencies:
     - Two or more audit workspaces (--workspace) each containing report.json
-    - Optional intake.json, assessment.json, platform-advisories.json, and verification-tests/results/*.md
+    - Optional intake.json, assessment.json, platform-advisories.json, and verification-tests/results/*-result.json or Markdown notes
     - Sibling scripts: remediation_policy.py, render_assessment.py
 
 Usage:
@@ -19,9 +19,10 @@ Usage:
       --title "Oracle Forms Program-Wide Security Rollup"
 
 Index:
+    _merge_categories,
     _sha256_file, _conservative_assurance, _combined_conclusion, _extract_risk_text,
     _collect_workspace, _build_remediation_records, _build_combined_report,
-    _build_presentation, _render_markdown_rollup, aggregate_workspaces, main
+    _remediation_summary, _build_presentation, _render_markdown_rollup, aggregate_workspaces, main
 """
 
 from __future__ import annotations
@@ -156,9 +157,13 @@ def _collect_workspace(ws_path: Path) -> dict[str, Any]:
                 advisories_critical += 1
             elif sev == "HIGH":
                 advisories_high += 1
-    verif_notes = sorted(
-        p.name for p in (ws_path / "verification-tests" / "results").glob("*.md")
-    ) if (ws_path / "verification-tests" / "results").is_dir() else []
+    results = ws_path / "verification-tests" / "results"
+    notes = {p.name for p in results.glob("*.md") if p.is_file()}
+    for record in results.glob("*-result.json"):
+        if record.is_file():
+            notes.discard(record.with_suffix(".md").name)
+            notes.add(record.name)
+    verif_notes = sorted(notes)
     return {
         "name": ws_path.name,
         "path": str(ws_path.resolve()),
@@ -214,6 +219,35 @@ def _build_remediation_records(
     return records
 
 
+# Merge category coverage using namespaced operation identifiers.
+def _merge_categories(rep: dict[str, Any], op_rename: dict[str, str], scope_by_cat: dict[str, dict[str, Any]]) -> None:
+    """Merge category coverage using namespaced operation identifiers.
+
+    Args:
+        rep: Current source report.
+        op_rename: Source-to-rollup operation map.
+        scope_by_cat: Accumulated category records.
+    """
+    for cat_obj in (rep.get("scope") or {}).get("categories", []):
+        cat = cat_obj["category"]
+        cur = scope_by_cat.get(cat)
+        if cur is None:
+            scope_by_cat[cat] = {
+                **cat_obj,
+                "operation_ids": [op_rename.get(o, o) for o in cat_obj.get("operation_ids", [])],
+                "limitations": list(cat_obj.get("limitations", [])),
+            }
+        else:
+            cur["critical"] = bool(cur["critical"] or cat_obj.get("critical"))
+            for o in cat_obj.get("operation_ids", []):
+                mapped = op_rename.get(o, o)
+                if mapped not in cur["operation_ids"]:
+                    cur["operation_ids"].append(mapped)
+            for lim in cat_obj.get("limitations", []):
+                if lim not in cur["limitations"]:
+                    cur["limitations"].append(lim)
+
+
 # Merge multiple reports into a single combined report dict with unique finding and operation IDs.
 def _build_combined_report(bundles: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, str], dict[str, tuple[str, str]]]:
     """Combine findings, operations, and scope categories across all workspace bundles.
@@ -265,24 +299,7 @@ def _build_combined_report(bundles: list[dict[str, Any]]) -> tuple[dict[str, Any
                 "operation_id": op_rename.get(f["operation_id"], f["operation_id"]),
             })
 
-        for cat_obj in (rep.get("scope") or {}).get("categories", []):
-            cat = cat_obj["category"]
-            cur = scope_by_cat.get(cat)
-            if cur is None:
-                scope_by_cat[cat] = {
-                    **cat_obj,
-                    "operation_ids": [op_rename.get(o, o) for o in cat_obj.get("operation_ids", [])],
-                    "limitations": list(cat_obj.get("limitations", [])),
-                }
-            else:
-                cur["critical"] = bool(cur["critical"] or cat_obj.get("critical"))
-                for o in cat_obj.get("operation_ids", []):
-                    mapped = op_rename.get(o, o)
-                    if mapped not in cur["operation_ids"]:
-                        cur["operation_ids"].append(mapped)
-                for lim in cat_obj.get("limitations", []):
-                    if lim not in cur["limitations"]:
-                        cur["limitations"].append(lim)
+        _merge_categories(rep, op_rename, scope_by_cat)
 
     combined_findings.sort(key=lambda x: (SEVERITY_ORDER.get(x.get("severity", "LOW"), 9), x["id"]))
     base = bundles[0]["report"]
@@ -304,6 +321,44 @@ def _build_combined_report(bundles: list[dict[str, Any]]) -> tuple[dict[str, Any
             "id": f"aggregated-{len(bundles)}-workspaces",
         }
     return combined_report, source_map, risk_map
+
+
+# Prepare the presentation policy inputs separately from the display sections.
+def _remediation_summary(bundles: list[dict[str, Any]], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Evaluate remediation with component and historical context.
+
+    Args:
+        bundles: Source workspace records.
+        records: Remediation policy inputs.
+
+    Returns:
+        Evaluated remediation assessment.
+    """
+    components = [
+        {
+            "component": b["name"],
+            "installed_version": ", ".join(
+                f"{s.get('product')} {s.get('version')}" for s in (b["intake"].get("systems") or [])
+            ) or "see workspace report",
+            "role": "deployed" if "12.2.1.3" in b["name"] else "workbench",
+            "lifecycle_status": "UNSUPPORTED_EOL" if "12.2.1.3" in b["name"] else "SUPPORTED",
+        }
+        for b in bundles
+    ]
+    historical_research = [
+        {
+            "component": b["name"],
+            "source": "platform-advisories.json",
+            "scope": "Raw NVD/KEV product discovery across workspace",
+            "raw_total": b["advisories_count"],
+            "raw_critical": b.get("advisories_critical", 0),
+            "raw_high": b.get("advisories_high", 0),
+            "deduplication_note": "Historical discovery context only; not confirmed deployment exposure.",
+        }
+        for b in bundles
+        if b.get("advisories_count", 0) > 0
+    ]
+    return rp.evaluate_assessment(records, components=components, historical_research=historical_research)
 
 
 # Build schema-valid assessment.json with remediation_assessment and 1:1 risk summaries.
@@ -332,31 +387,7 @@ def _build_presentation(
     ws_names = ", ".join(b["name"] for b in bundles)
 
     records = _build_remediation_records(findings, source_map, risk_map)
-    components = [
-        {
-            "component": b["name"],
-            "installed_version": ", ".join(
-                f"{s.get('product')} {s.get('version')}" for s in (b["intake"].get("systems") or [])
-            ) or "see workspace report",
-            "role": "deployed" if "12.2.1.3" in b["name"] else "workbench",
-            "lifecycle_status": "UNSUPPORTED_EOL" if "12.2.1.3" in b["name"] else "SUPPORTED",
-        }
-        for b in bundles
-    ]
-    historical_research = [
-        {
-            "component": b["name"],
-            "source": "platform-advisories.json",
-            "scope": "Raw NVD/KEV product discovery across workspace",
-            "raw_total": b["advisories_count"],
-            "raw_critical": b.get("advisories_critical", 0),
-            "raw_high": b.get("advisories_high", 0),
-            "deduplication_note": "Historical discovery context only; not confirmed deployment exposure.",
-        }
-        for b in bundles
-        if b.get("advisories_count", 0) > 0
-    ]
-    rem = rp.evaluate_assessment(records, components=components, historical_research=historical_research)
+    rem = _remediation_summary(bundles, records)
 
     risk_entries = [
         {

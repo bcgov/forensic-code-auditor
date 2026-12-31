@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "BLOCKED"
+            ]
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "AWAITING_REVIEW",
+              "APPROVED",
+              "REJECTED",
+              "STALE"
+            ]
+          },
+          "evidence_status": {
+            "type": "string",
+            "enum": [
+              "SUSPECTED",
+              "NON LIQUET",
+              "CONFIRMED",
+              "REFUTED"
+            ]
+          },
+          "reporting_state": {
+            "type": "string",
+            "enum": [
+              "NOT_APPLIED",
+              "PROPOSED",
+              "RECONCILED"
+            ]
+          },
+          "owner": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "result_file": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "result_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "error": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "finding_id",
+          "status",
+          "review_state",
+          "evidence_status",
+          "reporting_state"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "tasks"
+  ]
+}

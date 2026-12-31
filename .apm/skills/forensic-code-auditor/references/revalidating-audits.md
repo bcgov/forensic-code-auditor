@@ -42,6 +42,8 @@ external policy changes or generated/runtime paths by itself.
 Complete or explicitly leave unresolved all nine items for every selected current operation. Link the
 reconciliation artifact through existing dossier evidence/coverage references. Add manually discovered
 current operations to discovery before report validation; an ID mapping must not hide a new candidate.
+Preserve [verification decisions and canonical result bytes](verification-contract.md) with each revision. Refresh derived task state and renew stale approvals before reuse.
+
 Keep relevant prior artifacts under the ignored evidence root when the current report references them.
 
 Report reviewed revisions, newly discovered paths, carried/revised/refuted/unresolved claims and

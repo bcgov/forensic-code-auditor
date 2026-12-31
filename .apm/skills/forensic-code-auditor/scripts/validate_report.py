@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate report v2 structure, available evidence and declared discovery coverage.
+"""Purpose: Validate report v2 structure, available evidence and declared discovery coverage.
 
 Key Input Dependencies:
     - Report JSON file (positional report argument)
@@ -12,9 +12,14 @@ Usage:
     python3 scripts/validate_report.py WORKSPACE/report.json --evidence-root WORKSPACE
 
 Index:
+    _check_required_artifacts,
+    _check_conclusion,
+    _check_coverage_claims,
+    _check_established_paths,
+    _check_policy_basis,
     _unique_keys, _validate_discovery, _validate_operations, _validate_categories,
-    _validate_policy_coverage, _validate_finding_repro, _validate_findings,
-    _validate_tools, validate, main
+    _validate_policy_coverage, _validate_finding_repro, _validate_result_files, _validate_findings,
+    _validate_tools, _discovery_incomplete, validate, main
 """
 
 import argparse
@@ -239,6 +244,68 @@ def _validate_finding_repro(finding: dict[str, Any], evidence_root: Path, errors
         errors.append(f"invalid run record: {exc}")
 
 
+# Follow the canonical JSON proof to its workspace-relative raw evidence.
+def _validate_result_files(finding: dict[str, Any], root: Path, errors: list[str]) -> None:
+    """Check nested evidence again after proposal creation.
+
+    Args:
+        finding: Current report finding.
+        root: Evidence workspace.
+        errors: Validation diagnostics.
+    """
+    for ref in finding["proof"]:
+        path = Path(ref["path"])
+        if path.parent.name != "results" or not path.name.endswith("-result.json"):
+            continue
+        try:
+            result = json.loads(resolve(ref, root).read_bytes())
+            if result["finding_id"] != finding["id"] or result["schema_version"] != 1:
+                raise ValueError("Verification result identity or version mismatch")
+            if not isinstance(result["raw_artifacts"], list):
+                raise ValueError("Expected a raw_artifacts list")
+            for artifact in result["raw_artifacts"]:
+                resolve(artifact, root)
+        except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+            errors.append(f"{path}: {exc}")
+
+
+# Require independent policy support for applicable classifications.
+def _check_policy_basis(finding: dict[str, Any], errors: list[str]) -> None:
+    """Require independent policy support for applicable classifications.
+
+    Args:
+        finding: Current report finding.
+        errors: Validation diagnostics.
+    """
+    status = finding["evidence_status"]
+    policy_required = finding["category"] in ("AUTHZ-BYPASS", "TENANT-LEAK", "PERIMETER-BYPASS") or any(
+        t.startswith("POLICY-") or t == "AUTHZ-DATA-INTEGRITY" for t in finding["tags"]
+    )
+    if status in ("CONFIRMED", "SUSPECTED") and policy_required and (
+        finding["policy_basis"]["class"] not in POLICY_CLASSES or finding["policy_basis"]["ref"] is None
+    ):
+        errors.append("independent policy basis required by classification")
+
+
+# Check proof and established entry paths for a resolved finding.
+def _check_established_paths(finding: dict[str, Any], errors: list[str]) -> None:
+    """Check proof and established entry paths for a resolved finding.
+
+    Args:
+        finding: Current report finding.
+        errors: Validation diagnostics.
+    """
+    verification = finding["verification"]
+    if verification not in ("STATIC_PROVEN", "DYNAMIC_REPRODUCED") or not finding["proof"]:
+        errors.append("established verdict requires proof")
+    if not finding["entry_points"] or not finding["paths"]:
+        errors.append("established verdict requires entry paths")
+    if set(finding["entry_points"]) != {p["entry_point"] for p in finding["paths"]}:
+        errors.append("entry point/path mismatch")
+    if any(e["status"] != "established" for p in finding["paths"] for e in p["edges"]):
+        errors.append("established verdict cannot contain assumed edges")
+
+
 # Validate all findings for policy basis, proof paths, and verification alignment.
 def _validate_findings(
     findings: list[dict[str, Any]],
@@ -255,27 +322,15 @@ def _validate_findings(
         errors (list[str]): Error accumulator list.
     """
     for finding in findings:
+        _validate_result_files(finding, evidence_root, errors)
         status, verification = finding["evidence_status"], finding["verification"]
         if finding["operation_id"] not in ops:
             errors.append("finding unknown operation")
-        policy_required = finding["category"] in ("AUTHZ-BYPASS", "TENANT-LEAK", "PERIMETER-BYPASS") or any(
-            t.startswith("POLICY-") or t == "AUTHZ-DATA-INTEGRITY" for t in finding["tags"]
-        )
-        if status in ("CONFIRMED", "SUSPECTED") and policy_required and (
-            finding["policy_basis"]["class"] not in POLICY_CLASSES or finding["policy_basis"]["ref"] is None
-        ):
-            errors.append("independent policy basis required by classification")
+        _check_policy_basis(finding, errors)
         if status == "REFUTED":
             errors.extend(refutation_errors(finding, evidence_root))
         if status in ("CONFIRMED", "REFUTED"):
-            if verification not in ("STATIC_PROVEN", "DYNAMIC_REPRODUCED") or not finding["proof"]:
-                errors.append("established verdict requires proof")
-            if not finding["entry_points"] or not finding["paths"]:
-                errors.append("established verdict requires entry paths")
-            if set(finding["entry_points"]) != {p["entry_point"] for p in finding["paths"]}:
-                errors.append("entry point/path mismatch")
-            if any(e["status"] != "established" for p in finding["paths"] for e in p["edges"]):
-                errors.append("established verdict cannot contain assumed edges")
+            _check_established_paths(finding, errors)
         if status in ("NON LIQUET", "SUSPECTED") and not finding["unresolved"]:
             errors.append("uncertainty requires missing evidence")
         if verification == "DYNAMIC_REPRODUCED":
@@ -306,6 +361,90 @@ def _validate_tools(tools: list[dict[str, Any]], discovery: dict[str, Any], erro
             errors.append("scanner with zero analyzed files cannot report hits/no hits")
         if "inputs_digest" in tool and discovery.get("source_digest") and tool["inputs_digest"] != discovery["source_digest"]:
             errors.append("tool inputs_digest does not match discovery source_digest")
+
+
+# Compare assurance claims against missing coverage and unresolved findings.
+def _check_coverage_claims(report: dict[str, Any], incomplete: bool, errors: list[str]) -> None:
+    """Compare assurance claims against missing coverage and unresolved findings.
+
+    Args:
+        report: Schema-checked report.
+        incomplete: Whether any coverage is incomplete.
+        errors: Validation diagnostics.
+    """
+    findings = report["findings"]
+    uncertain = any(f["evidence_status"] in ("NON LIQUET", "SUSPECTED") for f in findings)
+    if report["assurance"] == "VERIFIED_SCOPE" and (incomplete or uncertain):
+        errors.append("VERIFIED_SCOPE contradicts unresolved coverage/evidence")
+    if report["conclusion"] == "NO_FINDINGS_IN_VERIFIED_SCOPE" and (incomplete or uncertain or report["assurance"] != "VERIFIED_SCOPE"):
+        errors.append("clean conclusion requires verified coverage and no unresolved findings")
+
+
+# Compare the report conclusion against assessed work.
+def _check_conclusion(report: dict[str, Any], errors: list[str]) -> None:
+    """Compare the report conclusion against assessed work.
+
+    Args:
+        report: Schema-checked report.
+        errors: Validation diagnostics.
+    """
+    findings = report["findings"]
+    categories = report["scope"]["categories"]
+    actionable = any(f["evidence_status"] in ("CONFIRMED", "SUSPECTED") for f in findings)
+    if actionable != (report["conclusion"] == "FINDINGS_REPORTED"):
+        errors.append("finding conclusion inconsistent")
+    assessed = bool(findings) or any(c["status"] in ("reviewed", "verified") for c in categories)
+    if report["assurance"] == "NOT_ASSESSED" and assessed:
+        errors.append("NOT_ASSESSED contradicts evidence")
+    if (report["assurance"] == "NOT_ASSESSED") != (report["conclusion"] == "NOT_ASSESSED"):
+        errors.append("NOT_ASSESSED axes disagree")
+
+
+# Require artifacts for the declared surfaces.
+def _check_required_artifacts(report: dict[str, Any], root_path: Path, errors: list[str]) -> None:
+    """Require artifacts for the declared surfaces.
+
+    Args:
+        report: Schema-checked report.
+        root_path: Evidence workspace.
+        errors: Validation diagnostics.
+    """
+    categories = report["scope"]["categories"]
+    artifacts = {a["kind"]: a["ref"] for a in report["artifacts"]}
+    present = {c["category"] for c in categories if c["status"] != "absent"}
+    needed: set[str] = set()
+    if present & {"stored_procedure", "api_route"}:
+        needed.add("operations.json")
+    if "policy_store" in present:
+        needed.update({"matrix.csv", "coverage.json"})
+        if not {"diff.json", "owner_questions.json"} & artifacts.keys():
+            errors.append("policy store requires diff or owner questions")
+    if needed - artifacts.keys():
+        errors.append("missing artifacts: " + ",".join(sorted(needed - artifacts.keys())))
+    if "operations.json" in artifacts and artifacts["operations.json"] != report["discovery"]:
+        errors.append("operations artifact must match discovery ref")
+    if "policy_store" in present and report["assurance"] == "VERIFIED_SCOPE" and "coverage.json" in artifacts:
+        _validate_policy_coverage(artifacts, root_path, errors)
+
+
+# Keep discovery gaps separate from the report-level assurance checks.
+def _discovery_incomplete(discovery: dict[str, Any]) -> bool:
+    """Identify limitations and paths that still need review.
+
+    Args:
+        discovery: Validated discovery inventory.
+
+    Returns:
+        Whether the inventory contains unresolved work.
+    """
+    return (
+        bool(discovery.get("limitations"))
+        or any(edge.get("status") != "established" for edge in discovery.get("edges", []))
+        or any(
+            st in ("manual_required", "unreadable", "binary_carrier", "unsupported", "binary_forms")
+            for st in discovery.get("file_status", {}).values()
+        )
+    )
 
 
 # Validate a schema-v2 report against schema, artifact integrity, and coverage rules.
@@ -348,46 +487,12 @@ def validate(report: dict[str, Any], *, evidence_root: str | Path | None = None)
 
     ops, op_incomplete = _validate_operations(operations, required, errors)
     cat_incomplete = _validate_categories(categories, discovery, required, errors)
-    disc_incomplete = (
-        bool(discovery.get("limitations"))
-        or any(edge.get("status") != "established" for edge in discovery.get("edges", []))
-        or any(
-            st in ("manual_required", "unreadable", "binary_carrier", "unsupported", "binary_forms")
-            for st in discovery.get("file_status", {}).values()
-        )
-    )
+    disc_incomplete = _discovery_incomplete(discovery)
     incomplete = op_incomplete or cat_incomplete or disc_incomplete
 
-    uncertain = any(f["evidence_status"] in ("NON LIQUET", "SUSPECTED") for f in findings)
-    if report["assurance"] == "VERIFIED_SCOPE" and (incomplete or uncertain):
-        errors.append("VERIFIED_SCOPE contradicts unresolved coverage/evidence")
-    if report["conclusion"] == "NO_FINDINGS_IN_VERIFIED_SCOPE" and (incomplete or uncertain or report["assurance"] != "VERIFIED_SCOPE"):
-        errors.append("clean conclusion requires verified coverage and no unresolved findings")
-    actionable = any(f["evidence_status"] in ("CONFIRMED", "SUSPECTED") for f in findings)
-    if actionable != (report["conclusion"] == "FINDINGS_REPORTED"):
-        errors.append("finding conclusion inconsistent")
-    assessed = bool(findings) or any(c["status"] in ("reviewed", "verified") for c in categories)
-    if report["assurance"] == "NOT_ASSESSED" and assessed:
-        errors.append("NOT_ASSESSED contradicts evidence")
-    if (report["assurance"] == "NOT_ASSESSED") != (report["conclusion"] == "NOT_ASSESSED"):
-        errors.append("NOT_ASSESSED axes disagree")
-
-    artifacts = {a["kind"]: a["ref"] for a in report["artifacts"]}
-    present = {c["category"] for c in categories if c["status"] != "absent"}
-    needed: set[str] = set()
-    if present & {"stored_procedure", "api_route"}:
-        needed.add("operations.json")
-    if "policy_store" in present:
-        needed.update({"matrix.csv", "coverage.json"})
-        if not {"diff.json", "owner_questions.json"} & artifacts.keys():
-            errors.append("policy store requires diff or owner questions")
-    if needed - artifacts.keys():
-        errors.append("missing artifacts: " + ",".join(sorted(needed - artifacts.keys())))
-    if "operations.json" in artifacts and artifacts["operations.json"] != report["discovery"]:
-        errors.append("operations artifact must match discovery ref")
-    if "policy_store" in present and report["assurance"] == "VERIFIED_SCOPE" and "coverage.json" in artifacts:
-        _validate_policy_coverage(artifacts, root_path, errors)
-
+    _check_coverage_claims(report, incomplete, errors)
+    _check_conclusion(report, errors)
+    _check_required_artifacts(report, root_path, errors)
     _validate_findings(findings, ops, root_path, errors)
     _validate_tools(report["tools_executed"], discovery, errors)
     return errors

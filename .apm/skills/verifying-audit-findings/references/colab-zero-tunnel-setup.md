@@ -19,8 +19,8 @@ Before calling any `colab-mcp` tool, verify the target classification in the inp
 |---|---|---|
 | `public` | Yes | Proceed after confirming no secrets/tokens in slice |
 | `synthetic` | Yes | Proceed (e.g., `assets/synthetic-fixture/`) |
-| `sanitized` / `redacted` | Yes | Proceed after verifying identifiers/comments/URLs are scrubbed |
-| `internal` / `confidential` / `protected` / `bcgov` | **NO (HARD BLOCK)** | **Refuse execution immediately.** Do not open Colab. |
+| `sanitized` | Yes | Proceed after verifying identifiers/comments/URLs are scrubbed |
+| `redacted` / `internal` / `confidential` / `protected` / `bcgov` | **NO (HARD BLOCK)** | **Refuse execution immediately.** Do not open Colab. |
 | Missing / unspecified | **NO (HARD BLOCK)** | **Refuse execution immediately.** Require explicit flag first. |
 
 Never transmit proprietary or internal `bcgov` source code, `.env` files, database dumps, or real hostnames to a personal Google Colab VM.
@@ -76,49 +76,4 @@ print(result["choices"][0]["message"]["content"])
 
 ## 4. Strict JSON Output Schema
 
-The model must return a single JSON object matching the `forensic-code-auditor` skill's schema-v2 report finding fields (its `report.schema.json` template) plus `poc_counterexample`:
-
-```json
-{
-  "id": "F-001",
-  "operation_id": "OP-001",
-  "category": "FAIL-OPEN-AUTH",
-  "tags": ["POLICY-EVALUATION-INCONSISTENCY"],
-  "severity": "HIGH",
-  "evidence_status": "SUSPECTED",
-  "verification": "TEST_GENERATED",
-  "policy_basis": {
-    "class": "requirement_doc",
-    "ref": {
-      "file": "policy.md",
-      "locator": "L1-L10",
-      "sha256": "<64-hex-or-placeholder>"
-    }
-  },
-  "location": {
-    "file": "vuln_authz_slice.py",
-    "locator": "L12-L24",
-    "sha256": "<sha256>"
-  },
-  "proof": [],
-  "entry_points": ["approve_transfer"],
-  "poc_counterexample": {
-    "reachable": true,
-    "input_vector": {
-      "user_role": null,
-      "amount": 5000
-    },
-    "execution_trace": [
-      "approve_transfer(user_role=None, amount=5000)",
-      "is_authorized(None) -> None (falsy check bypassed or default allow)",
-      "commit_transfer(5000) reached"
-    ],
-    "preconditions": ["Caller supplies omitted/null role"],
-    "expected_invariant_breach": "State-changing commit reached without explicit admin role"
-  }
-}
-```
-
-Valid `category` enums: `FSM-BYPASS`, `TOCTOU-RACE`, `LOST-UPDATE`, `TENANT-LEAK`, `AUTHZ-BYPASS`, `BALANCE-VIOLATION`, `TRANSACTION-DEMARCATION`, `REPLAY-IDEMPOTENCY`, `DUAL-WRITE`, `INPUT-DOMAIN`, `RESOURCE-LEAK`, `ERROR-SWALLOW`, `PERIMETER-BYPASS`, `FAIL-OPEN-AUTH`, `AGENTIC-TOOL-LEAK`.
-
-Note: Model output MUST keep `evidence_status: "SUSPECTED"` and `verification: "TEST_GENERATED"` (or `"NOT_VERIFIED"`). Upgrading to `CONFIRMED` and `DYNAMIC_REPRODUCED` is strictly reserved for the local Podman verification step.
+The response contains a nonempty string `step_by_step_execution_trace`, a boolean `reachable` and a nullable object `poc_counterexample`. The response validator requires a dictionary `input_vector` for a positive claim and a null counterexample for a negative claim. Neither response establishes a finding. Keep the response and its provenance separate from the canonical report and follow the [analyst review procedure](updating-audit-reports.md).

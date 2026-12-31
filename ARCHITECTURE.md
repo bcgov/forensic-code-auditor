@@ -9,8 +9,17 @@ Local checkouts live in ignored `repos/`; temporary scratch state lives in ignor
 audit workspaces/findings default to an external directory (`../security-audits/<target>-<YYYY-MM-DD>/`)
 outside both the target and skill repositories.
 
-The canonical distribution roots are `.apm/skills/forensic-code-auditor/`, `.apm/skills/configuring-security-pipelines/`, `.apm/skills/verifying-audit-findings/` and `.apm/skills/comparing-audit-models/`. `apm.yml` includes all four
-skills. APM deploys authored source to harness-specific locations; installed copies are outputs.
+The [APM manifest](apm.yml) lists five skills under `.apm/skills/` and two reviewers under `.apm/agents/`.
+Edit the authored source. APM generates harness-specific copies. The [skill directory](README.md#choose-a-skill)
+links to each entry point.
+
+| Skill | Responsibility and boundary |
+|---|---|
+| `forensic-code-auditor` | Owns the canonical report, policy evidence, assurance and assessment. |
+| `verifying-audit-findings` | Owns the plan, observations, derived tracker and proposed revisions. The analyst decides each disposition. |
+| `comparing-audit-models` | Reuses verifier scripts for synthetic comparisons. Results stay outside audit evidence. |
+| `configuring-security-pipelines` | Maintains preventive checks. A passing pipeline cannot establish a finding disposition. |
+| `setting-up-cyber-verification` | Handles optional Defense Access configuration. The core audit and reconciliation path require no API key. |
 
 ## Analytical flow
 
@@ -36,7 +45,7 @@ method and evidence bar. Revalidation retains prior attempts and checks current 
 dependencies; challenge review examines both claims and coverage. Additional agents require user
 authorization. New procedures are manual references, not an automatic orchestration engine.
 
-## Responsibility boundaries
+## Core auditor components
 
 | Component | Responsibility |
 |---|---|
@@ -50,10 +59,22 @@ authorization. New procedures are manual references, not an automatic orchestrat
 | `tests/` | Vulnerable/protected synthetic models and negative report-contract cases |
 | `evals/` | Preserved routing and behavior tasks; these are not automatically executed LLM evaluations |
 
+## Report revision lifecycle
+
+1. The auditor validates schema-v2 `report.json`. The verifier freezes the original report digest in `verification-manifest.json`.
+2. The verifier validates structured results and their raw evidence. Each decision binds one result digest. JSON takes precedence over the rendered Markdown view. Existing Markdown-only results retain their original digest.
+3. The analyst reviews the evidence and records explicit approval with a rationale. Changed evidence makes the decision stale. `task-tracker.json` and the README derive status from disk and cannot grant approval.
+4. The verifier emits `reconcile-changes.json`. The auditor validates the candidate and its artifacts before writing a separate file. After adoption, refresh the tracker, rebuild the presentation and HTML, and validate delivery.
+
+See the [responsibility checklist](.apm/skills/forensic-code-auditor/references/verification-contract.md),
+[workflow](.apm/skills/forensic-code-auditor/references/audit-verification-workflow.mmd),
+[sequence](.apm/skills/forensic-code-auditor/references/audit-verification-sequence.mmd) and
+[task lifecycle](.apm/skills/forensic-code-auditor/references/verification-task-lifecycle.mmd).
+
 ## Model-assisted verification and discovery
 
 The companion `verifying-audit-findings` skill runs an abliterated model locally or on Colab (`colab-gpu-offload`) in two modes:
-**verification** (one scanner candidate to a reachability verdict, `verify_finding.py`) and **discovery** (line-numbered file
+**verification** (one scanner candidate to a reachability hypothesis, `verify_finding.py`) and **discovery** (line-numbered file
 sections to attack leads, `build_discovery_payloads.py --style attacker|reviewer|modeler|variant|blast|forensic`). Persona
 styles load their system prompt from `forensic-code-auditor/agents/`, so each persona has one source. A classification gate
 blocks anything but public, synthetic or sanitized input. Model output is a lead (`TEST_GENERATED`), never proof: the analyst
