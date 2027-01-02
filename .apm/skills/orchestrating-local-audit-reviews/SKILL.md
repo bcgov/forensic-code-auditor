@@ -53,11 +53,11 @@ patterns of `orchestrating-agent-work` without requiring its runner or package.
    the same task boundaries to all reviewers. Send only the deciding excerpt or
    a synthetic summary. No tool access, command execution, exploit development,
    or exploit reproduction in the reviewer task.
-6. Use the local report-review path in `verifying-audit-findings`. Set the loopback
-   endpoint and model explicitly, bound the request, and save the exact input,
-   revision, runtime, settings, response, and outcome. Treat the response as
-   `TEST_GENERATED`. Inspect cited lines and counterevidence independently. For
-   coverage gaps, record whether input, model availability, or evidence was missing.
+6. Use `verifying-audit-findings` with `--review-input` for scoped JSON. Preserve
+   observations, contradictions, and missing evidence as distinct fields. Record
+   endpoint, model, revision, runtime, settings, exact input, and response. Treat
+   model output as `TEST_GENERATED`. Adjudicate independently and record whether
+   the missing evidence concerns inventory, active deployment, or request-path coverage.
 7. Follow the parent skills' adjudication, report validation, and reconciliation
    gates. Derive remediation from the adjudicated evidence. Track patch ownership
    and add ordinary regression checks where the approved scope includes remediation.

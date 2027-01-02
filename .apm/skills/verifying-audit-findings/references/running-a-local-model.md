@@ -95,10 +95,34 @@ python3 scripts/launch_local_session.py --mode server --backend mlx \
 
 MLX-LM is an optional external executable. The launcher uses only the Python standard library. Use a separately managed, pinned MLX environment. The local CLI flags were checked against MLX-LM revision `e3ddb0ae8692f87b9be319845b59aba692bbd373`. The launcher supplies four-bit KV caching and single-request concurrency for MLX. GGUF context, KV quantization, GPU-layer, and reasoning flags apply to the llama.cpp paths. MLX uses local weights with Hugging Face Hub offline mode. Add `--mlx-trust-remote-code` only after reviewing the pinned snapshot's custom code.
 
-For bounded MLX report review, pass `--endpoint http://127.0.0.1:8091/v1/chat/completions`
-and the served model ID to `review_report.py`. A reasoning model can consume the
-output budget before returning any final content. Record that attempt as incomplete
-and raise `--max-tokens` for one bounded retry if the run budget allows it.
+### Review a report through an existing local host
+
+`review_report.py` uses Chat Completions for both hosts. Pass a scoped JSON
+report and select the backend. The preset selects the endpoint and served model
+ID. Set `--endpoint` or `--model` to override either independently.
+
+| Preset | Default endpoint | Default model ID |
+|---|---|---|
+| `llama-cpp` (default) | `http://127.0.0.1:8090/v1/chat/completions` | `qwen4-cyber` |
+| `mlx` | `http://127.0.0.1:8091/v1/chat/completions` | `default_model` |
+
+```bash
+python3 scripts/review_report.py --backend mlx --review-input scoped-evidence.json --local-offline
+python3 scripts/review_report.py --backend llama-cpp --review-input scoped-evidence.json \
+  --api-key-file ~/.cache/local-audit-model/key --local-offline
+```
+
+Use `--review-input` for pre-scoped JSON with fields such as observations,
+contradictory evidence, and missing evidence. It preserves those fields in
+the model request. Use `--report` for canonical audit reports when the
+review client should compact them. Check the scoped input and its
+classification before sending it.
+
+A reasoning model can consume the output budget before returning final content.
+Record that attempt as incomplete and raise `--max-tokens` for one bounded
+retry if the run budget allows it. For a short MLX evidence check, use
+`--mlx-no-thinking` when the served chat template supports it. Record it as a
+changed run setting when comparing model configurations.
 
 **Manual two-terminal agentic CLI (`codex` + `llama-server`, opt-in with approval):** If you prefer running the two terminals manually, start `llama-server` in terminal 1 with `--jinja --flash-attn on -ctk q8_0 -ctv q8_0 -c 65536 --parallel 1` (and `-ngl 99` on Apple Silicon) and **omit `--reasoning off`** (`codex` sends `reasoning_effort=low`, which conflicts with `--reasoning off` in Qwen's Jinja template). Then launch `codex` in terminal 2 with `-s workspace-write -a on-request`:
 
@@ -121,7 +145,7 @@ CODEX_HOME="$CODEX_DIR" LOCAL_AUDIT_KEY="$(cat "$HOME/.cache/local-audit-model/k
 codex -C AUDIT_FOLDER -s workspace-write -a on-request
 ```
 
-- **Keep prompts narrow**: scope each prompt to **one finding** with exact absolute paths and start a fresh session (`/new`) between findings (or launch directly with `./run-codex.sh "Follow the instructions in verification-tests/<prompt>.md..."`) to stay inside the context window.
+- **Keep prompts narrow**: scope each prompt to **one finding** with exact absolute paths and start a fresh session (`/new`) between findings to stay inside the context window.
 - **Launch inside the audit folder (`-C AUDIT_FOLDER`)**: launching `codex` from the skill repo instead of the audit folder causes `-s workspace-write` to block writes to `AUDIT_FOLDER`, triggering `/tmp` copy retries that waste context and cause `context_limit` cutoffs.
 - **Sandbox approvals**: `-s workspace-write` blocks loopback network calls and container sockets (such as `podman ps`) until you approve the command; review every command before approving it and never run this mode against production or shared environments.
 

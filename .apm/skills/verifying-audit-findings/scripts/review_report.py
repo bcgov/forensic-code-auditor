@@ -2,12 +2,13 @@
 """Query a loopback OpenAI-compatible model to review or challenge an audit report.json.
 
 Key Input Dependencies:
-    - Canonical audit report JSON (--report)
-    - Loopback-only inference endpoint (--endpoint, default http://127.0.0.1:8090/v1/chat/completions)
+    - Canonical audit report (--report) or pre-scoped JSON evidence (--review-input)
+    - Loopback Chat Completions endpoint selected by --backend or overridden by --endpoint
     - Optional API key via --api-key-file or --keydir-file (reads <dir>/key)
 
 Usage:
     python3 scripts/review_report.py --report ../security-audits/TARGET/report.json --local-offline
+    python3 scripts/review_report.py --review-input evidence.json --backend mlx --local-offline
     python3 scripts/review_report.py --report report.json --model qwen4-cyber --keydir-file /path/to/keydir.txt --local-offline
     python3 scripts/review_report.py --report report.json --api-key-file /path/to/key --output review.md --local-offline
 
@@ -23,6 +24,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 import urllib.error
@@ -31,10 +33,14 @@ import urllib.request
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 MAX_RESPONSE_BYTES = 2_000_000
+BACKEND_DEFAULTS = {
+    "llama-cpp": ("http://127.0.0.1:8090/v1/chat/completions", "qwen4-cyber"),
+    "mlx": ("http://127.0.0.1:8091/v1/chat/completions", "default_model"),
+}
 DEFAULT_SYSTEM_PROMPT = (
     "You are an independent forensic security challenger reviewing an audit report. "
-    "Investigate each finding: challenge weak assumptions, identify missed attack paths "
-    "or defenses, check severity ratings, and prioritize concrete remediations. "
+    "Challenge weak assumptions, check cited evidence and existing safeguards, and prioritize "
+    "defensive remediations. Keep the review read-only and omit exploitation or reproduction steps. "
     "Do not claim findings are confirmed without citing evidence."
 )
 
@@ -156,6 +162,7 @@ def query_review(
     temperature: float = 0.2,
     api_key: str | None = None,
     prompt: str | None = None,
+    mlx_no_thinking: bool = False,
 ) -> str:
     """Query a loopback chat-completions endpoint and return the assistant message content.
 
@@ -168,6 +175,7 @@ def query_review(
         temperature (float): Sampling temperature.
         api_key (str | None): Optional bearer token.
         prompt (str | None): Optional custom user instruction.
+        mlx_no_thinking: Ask MLX-LM to disable thinking in the chat template.
 
     Returns:
         str: Model reply text.
@@ -182,6 +190,8 @@ def query_review(
         "max_tokens": max_tokens,
         "messages": build_messages(report_text, prompt=prompt),
     }
+    if mlx_no_thinking:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -252,12 +262,19 @@ def main(argv: list[str] | None = None) -> int:
         int: 0 on success, 1 when the review could not be produced.
     """
     parser = argparse.ArgumentParser(description="Ask a local 127.0.0.1 LLM to review an audit report.json.")
-    parser.add_argument("--report", type=Path, required=True, help="Path to audit report.json.")
-    parser.add_argument("--endpoint", default="http://127.0.0.1:8090/v1/chat/completions")
-    parser.add_argument("--model", default="qwen4-cyber")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--report", type=Path, help="Path to canonical audit report JSON.")
+    source.add_argument("--review-input", type=Path,
+                        help="Path to an approved, already scoped JSON object. Preserves its evidence fields.")
+    parser.add_argument("--backend", choices=tuple(BACKEND_DEFAULTS), default="llama-cpp",
+                        help="Select the default loopback endpoint and model ID.")
+    parser.add_argument("--endpoint", help="Override the backend's loopback Chat Completions URL.")
+    parser.add_argument("--model", help="Override the backend's served model ID.")
     parser.add_argument("--api-key-file", type=Path, help="Direct path to the local server API key file.")
     parser.add_argument("--keydir-file", type=Path, help="Path to a file containing the directory holding 'key'.")
     parser.add_argument("--prompt", help="Optional custom user instruction.")
+    parser.add_argument("--mlx-no-thinking", action="store_true",
+                        help="Ask a compatible MLX-LM chat template to return a direct answer.")
     parser.add_argument("--output", type=Path, help="Optional Markdown path (defaults to <report_dir>/model-verification/<model>-report-review.md).")
     parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--temperature", type=float, default=0.2)
@@ -266,8 +283,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-offline", action="store_true", help="Required acknowledgement that inference is local/offline only.")
     args = parser.parse_args(argv)
 
+    if args.mlx_no_thinking and args.backend != "mlx":
+        parser.error("--mlx-no-thinking requires --backend mlx.")
+    if args.review_input is not None and args.raw_report:
+        parser.error("--raw-report applies only to --report.")
+
     if not args.local_offline:
         raise SystemExit("HARD BLOCK: review_report.py is local-offline only; pass --local-offline to confirm no cloud transmission.")
+
+    endpoint, model = BACKEND_DEFAULTS[args.backend]
+    if args.endpoint is None:
+        args.endpoint = endpoint
+    if args.model is None:
+        args.model = model
 
     try:
         return _run_review(args)
@@ -286,10 +314,16 @@ def _run_review(args: argparse.Namespace) -> int:
     Returns:
         int: 0 on success.
     """
-    report_bytes = args.report.read_bytes()
+    input_path = args.review_input if args.review_input is not None else args.report
+    report_bytes = input_path.read_bytes()
     report_text = report_bytes.decode("utf-8")
     report_sha = hashlib.sha256(report_bytes).hexdigest()
-    prompt_body = report_text if args.raw_report else compact_report_for_review(report_text)
+    if args.review_input is not None:
+        if not isinstance(json.loads(report_text), dict):
+            raise ValueError("--review-input requires a JSON object.")
+        prompt_body = report_text
+    else:
+        prompt_body = report_text if args.raw_report else compact_report_for_review(report_text)
     api_key = _resolve_api_key(args.api_key_file, args.keydir_file)
 
     print("Waiting for the model. This can take a few minutes and prints nothing until it is done.", file=sys.stderr)
@@ -302,9 +336,14 @@ def _run_review(args: argparse.Namespace) -> int:
         temperature=args.temperature,
         api_key=api_key,
         prompt=args.prompt,
+        mlx_no_thinking=args.mlx_no_thinking,
     )
-    rendered = format_review_markdown(content, model=args.model, report_path=args.report, report_sha256=report_sha)
-    out_path = args.output or (args.report.parent / "model-verification" / f"{args.model}-report-review.md")
+    rendered = format_review_markdown(content, model=args.model, report_path=input_path, report_sha256=report_sha)
+    model_label = re.sub(r"[^A-Za-z0-9._-]+", "-", args.model).strip(".-")[:80]
+    if model_label != args.model or not model_label:
+        model_digest = hashlib.sha256(args.model.encode("utf-8")).hexdigest()[:12]
+        model_label = f"{model_label or 'model'}-{model_digest}"
+    out_path = args.output or (input_path.parent / "model-verification" / f"{model_label}-report-review.md")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(rendered, encoding="utf-8")
     print(rendered)
