@@ -13,7 +13,7 @@ Usage:
 
 Index:
     _slugify, _extract_target_paths, build_manifest_entries, render_prompt,
-    render_readme, _cmd_block, plan_verification_suite, refresh_readme_status, main
+    render_readme, plan_verification_suite, refresh_readme_status, main
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shlex
 from typing import Any
 
 from task_tracker import refresh_tracker
@@ -127,7 +128,7 @@ def render_prompt(entry: dict[str, Any]) -> str:
     path_lines = "\n".join(f"- {path}" for path in paths)
     return (
         f"# Prompt {entry['number']} — Verify {entry['finding_id']} ({entry['title']})\n\n"
-        f"Paste into a fresh `codex` session (`/new`), or launch with `./run-codex.sh`:\n\n"
+        f"Use the local review workflow documented in this workspace’s verification README:\n\n"
         f"```text\n"
         f"Test whether audit finding {entry['finding_id']} ({entry['title']}) holds using ONLY these exact paths:\n"
         f"{path_lines}\n\n"
@@ -144,30 +145,6 @@ def render_prompt(entry: dict[str, Any]) -> str:
     )
 
 
-# Group generated commands by task completion.
-def _cmd_block(items: list[dict[str, Any]]) -> str:
-    """List launch commands for one task group.
-
-    Args:
-        items: Ordered manifest entries.
-
-    Returns:
-        Markdown command blocks.
-    """
-    if not items:
-        return "_None._\n"
-    blocks: list[str] = []
-    for item in items:
-        cmd = (
-            f'./run-codex.sh "Follow the instructions and rules in '
-            f"verification-tests/{item['prompt_file']} exactly. Write "
-            f"verification-tests/{item['script_file']}, run it after my approval, "
-            f"and follow the workspace result contract.\""
-        )
-        blocks.append(f"### {item['number']} — `{item['finding_id']}` ({item['title']})\n```bash\n{cmd}\n```\n")
-    return "\n".join(blocks)
-
-
 # Render verification-tests/README.md with live COMPLETED/PENDING status and launch commands.
 def render_readme(
     entries: list[dict[str, Any]],
@@ -175,7 +152,7 @@ def render_readme(
     workspace_dir: Path,
     tasks: list[dict[str, Any]] | None = None,
 ) -> str:
-    """Render verification-tests/README.md with status table and one-liner launch commands.
+    """Render the status table and canonical Python launch commands.
 
     Args:
         entries (list[dict[str, Any]]): Manifest entries.
@@ -214,24 +191,22 @@ def render_readme(
         "Each prompt is **scoped to one finding** with exact file paths so `codex` stays inside "
         "`llama-server`'s context window and avoids path-resolution errors.\n\n"
         "## Launch Local Session\n\n"
-        "First `cd` into the audit workspace folder so `./run-server.sh` and `./run-codex.sh` resolve cleanly:\n\n"
+        "Set `VERIFIER_SKILL` to the directory of the installed or source "
+        "`verifying-audit-findings` skill. The Python scripts live under its `scripts/` directory.\n\n"
         "```bash\n"
-        f"cd {workspace_dir}\n\n"
-        "# Terminal 1 (if llama-server is not already running)\n"
-        "./run-server.sh\n\n"
-        "# Terminal 2 — launch directly with a prompt (clean session per test)\n"
-        './run-codex.sh "Follow the instructions and rules in verification-tests/<prompt>.md exactly."\n'
+        f"cd {shlex.quote(str(workspace_dir))}\n"
+        "# Local Codex session with llama.cpp\n"
+        'python3 "$VERIFIER_SKILL/scripts/launch_local_session.py" --mode codex --backend llama-cpp --workspace "$PWD"\n'
         "```\n\n"
-        "*(Or via the skill launcher: `python3 scripts/launch_local_session.py --mode codex --workspace .`)*\n\n"
-        "Review every command `codex` proposes before approving it (`-a on-request`).\n\n"
+        "For a read-only report review, use a scoped JSON report and an already running model. "
+        "Choose `--backend mlx` or `--backend llama-cpp`. Override the endpoint and served model ID as needed.\n\n"
+        "```bash\n"
+        'python3 "$VERIFIER_SKILL/scripts/review_report.py" --backend mlx --review-input scoped-evidence.json --local-offline\n'
+        "```\n\n"
         f"## Verification Status ({len(completed)} Completed / {len(pending)} Pending)\n\n"
         "| # | Prompt | Target Finding | Status | Result File |\n"
         "|---|---|---|---|---|\n"
-        f"{table}\n\n"
-        "## Ready-to-Run Commands (Pending Tests)\n\n"
-        f"{_cmd_block(pending)}\n"
-        "## Ready-to-Run Commands (Completed Tests — For Re-Runs)\n\n"
-        f"{_cmd_block(completed)}"
+        f"{table}\n"
     )
 
 

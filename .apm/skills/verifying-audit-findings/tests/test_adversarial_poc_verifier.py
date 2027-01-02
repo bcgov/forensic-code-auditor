@@ -46,6 +46,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -288,6 +289,42 @@ class AdversarialPocVerifierTests(unittest.TestCase):
                 server.shutdown()
         self.assertEqual(seen, [("/v1/chat/completions", "Bearer secret")])
 
+    # Cover the MLX preset and independently configurable endpoint and model.
+    def test_review_report_selects_backend_defaults_and_overrides(self) -> None:
+        """Resolve MLX defaults and keep namespaced model output in the workspace."""
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "report.json"
+            report.write_text("{}", encoding="utf-8")
+            args = ["--report", str(report), "--backend", "mlx", "--local-offline"]
+            with patch.object(rr, "query_review", return_value="review") as query:
+                self.assertEqual(rr.main(args), 0)
+                self.assertEqual(query.call_args.args[:2], (
+                    "http://127.0.0.1:8091/v1/chat/completions", "default_model",
+                ))
+                endpoint = "http://127.0.0.1:9001/v1/chat/completions"
+                model = "/snapshot/model"
+                self.assertEqual(rr.main(args + ["--endpoint", endpoint, "--model", model, "--mlx-no-thinking"]), 0)
+                self.assertEqual(query.call_args.args[:2], (endpoint, model))
+                self.assertTrue(query.call_args.kwargs["mlx_no_thinking"])
+            output = Path(folder) / "model-verification"
+            self.assertEqual(len(list(output.glob("*-report-review.md"))), 2)
+
+    # Cover a pre-scoped evidence packet whose fields would be dropped by report compaction.
+    def test_review_input_preserves_evidence_json(self) -> None:
+        """Send only the scoped JSON object and preserve its observation fields."""
+        with tempfile.TemporaryDirectory() as folder:
+            evidence = Path(folder) / "evidence.json"
+            packet = '{"observation":"version conflict","missing_evidence":"runtime state"}'
+            evidence.write_text(packet, encoding="utf-8")
+            args = ["--review-input", str(evidence), "--backend", "mlx", "--local-offline"]
+            with patch.object(rr, "query_review", return_value="review") as query:
+                self.assertEqual(rr.main(args), 0)
+                self.assertEqual(query.call_args.args[2], packet)
+            evidence.write_text('[]', encoding="utf-8")
+            with patch.object(rr, "query_review") as query:
+                self.assertEqual(rr.main(args), 1)
+                query.assert_not_called()
+
     # Cover review report enforces loopback local flag and writes banner.
     def test_review_report_enforces_loopback_local_flag_and_writes_banner(self) -> None:
         """review_report.py requires --local-offline, blocks non-loopback, resolves --keydir-file, and stamps TEST_GENERATED."""
@@ -361,6 +398,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         replies = [
             (500, {"error": {"message": "Context size has been exceeded."}}),
             (200, {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]}),
+            (200, {"choices": [{"finish_reason": "length", "message": {"content": None}}]}),
         ]
 
         # Handle local requests for the test fixture.
@@ -395,6 +433,8 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("--parallel 1", errors.getvalue())
             self.assertFalse((Path(folder) / "model-verification").exists())
         self.assertIn("Incomplete", rr.query_review(url, "m", "{}"))
+        with self.assertRaisesRegex(ValueError, "before returning a final answer"):
+            rr.query_review(url, "m", "{}")
 
     # Cover launch local session dry run creates key and codex config.
     def test_launch_local_session_dry_run_creates_key_and_codex_config(self) -> None:
@@ -466,7 +506,10 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("/repo/scripts/apply.sh", prompt1.read_text(encoding="utf-8"))
             readme = (vt_dir / "README.md").read_text(encoding="utf-8")
             self.assertIn("0 Completed / 2 Pending", readme)
-            self.assertIn("./run-codex.sh", readme)
+            self.assertIn("scripts/launch_local_session.py", readme)
+            self.assertIn("scripts/review_report.py", readme)
+            self.assertIn("--backend mlx", readme)
+            self.assertNotIn("./run-codex.sh", readme)
 
             # Edit prompt1, add F-001 result, and verify --refresh-status preserves custom prompt text
             prompt1.write_text("# custom edited prompt\n", encoding="utf-8")

@@ -21,6 +21,7 @@ includes:
   - .apm/skills/configuring-security-pipelines
   - .apm/skills/verifying-audit-findings
   - .apm/skills/comparing-audit-models
+  - .apm/skills/orchestrating-local-audit-reviews
   - .apm/skills/setting-up-cyber-verification
   - .apm/agents/security-pipeline-reviewer.md
   - .apm/agents/forensic-audit-challenger.md

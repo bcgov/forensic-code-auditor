@@ -55,6 +55,14 @@ Models live in `DIR/ID/`. `DIR` defaults to `~/models/audit`; `--models-dir` or 
 7. **Report** discovery first, then the yes/no check. "Completed" means the requests ran, not that the model is any good. Say what was refused, invalid, unresolved or not run. Keep `--reasoning off` and `on` results separate.
 8. **Clean up.** Show sizes, ask which to keep, preview the removal, then add `--yes` only after the user agrees.
 
+### Local-model audit pilots
+
+Record a deployment pilot separately from a benchmark. A response with no final
+answer or a timeout is an incomplete request. A larger output-budget retry is a
+different run configuration and must not be combined with the original settings
+in a score. Use the same fixtures and output budget for a direct model comparison.
+
+
 ## Verification
 
 ```bash

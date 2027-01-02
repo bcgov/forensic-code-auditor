@@ -48,6 +48,8 @@ For report updates, start with the existing workspace and [review checklist](ref
 
 **Local model on this computer (one-command launcher, report review, and closed-loop verification):** use `scripts/launch_local_session.py`, `scripts/review_report.py`, `scripts/plan_verification_tests.py`, and `scripts/apply_verification_results.py` — see [running-a-local-model.md](references/running-a-local-model.md).
 
+**Standalone MLX hosting on Apple Silicon:** use `launch_local_session.py --mode server --backend mlx` with a local snapshot and an external, pinned `mlx_lm.server` executable. See [GGUF and MLX backends](references/running-a-local-model.md#gguf-and-mlx-backends) for mode and runtime requirements.
+
 ## Workflow
 
 1. **Backend & Data-Classification Gate**: Select Local/Private GPU or Colab L4. If Colab L4, enforce `classification: public | synthetic | sanitized` (abort on `internal`/`confidential`/`bcgov`/unset) and confirm `colab-gpu-offload` + Google/Gemini Colab access.

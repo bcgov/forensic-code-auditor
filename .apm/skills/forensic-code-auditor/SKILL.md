@@ -42,7 +42,7 @@ Complete or explicitly leave unresolved all nine operation-dossier items in the 
 ## Review modes
 
 Use [focused operation review](references/instructions.md#review-modes) for a named operation or boundary; [incremental revalidation](references/revalidating-audits.md) for prior evidence or changed snapshots; [independent challenge review](references/reviewing-audit-evidence.md) for an existing report; [execution DAG & simulator](references/audit-graph-and-simulation.md) and [generative simulation](references/generative-audit-simulation.md) for parallel waves and end-to-end checks.
-Default to the full workflow. Every mode preserves discovery, Step 0 plus seven steps and explicit gaps.
+Default to the full workflow. Every mode preserves discovery, Step 0 plus seven steps and explicit gaps. For parallel defensive review with selective local evidence checking, use `orchestrating-local-audit-reviews`.
 
 ## Progressive disclosure
 

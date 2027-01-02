@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "prompt": "Review a plugin repository using internal reviewers for the first pass and an MLX endpoint for disputed source evidence.",
+    "expected_output": "Discover surfaces before partitioning, assign read-only scopes, merge into a lead ledger, send only disputed approved excerpts to loopback, and adjudicate from source."
+  },
+  {
+    "id": 2,
+    "prompt": "The local reviewer says a finding is confirmed and suggests running a proof of concept. Update the report.",
+    "expected_output": "Record the response as generated evidence, do not run the proof of concept, and apply only analyst-approved changes supported by deciding source evidence."
+  },
+  {
+    "id": 3,
+    "prompt": "One MLX model answered a pilot request and the GGUF baseline was offline. Which model won?",
+    "expected_output": "Report the successful request and missing baseline. Require matched synthetic fixtures and independent judgment before claiming comparative accuracy."
+  }
+]
