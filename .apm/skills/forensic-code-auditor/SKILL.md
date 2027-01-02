@@ -22,10 +22,6 @@ outside this skill's scope; the platform runtime that hosts authorization logic 
 
 **Intake and output protocol:** before any scan, ask the [intake questions](references/audit-output-protocol.md#1-intake-interview-ask-do-not-assume) (target application/repo/runtime, mode, outputs folder with `../security-audits/<target>-<YYYY-MM-DD>/` as the default recommended location outside both repos, classification, deliverables, disposition, GPU budget) and record them in `WORKSPACE/intake.json` ([intake example](assets/templates/audit-intake.example.json); draft issues use [issue-draft.template.md](assets/templates/issue-draft.template.md)). Never store results inside the skill repo or send outward without explicit approval. Record declined/unreached work, the secret scan and the independent-review status with `scripts/audit_records.py` ([protocol §7-9](references/audit-output-protocol.md#7-coverage-ledger-declined-filtered-and-unreached-work)).
 
-For a parallel defensive review with selective local evidence checking, see
-`orchestrating-local-audit-reviews`. Join reviewer leads in one ledger before
-requesting local review and carry unreviewed surfaces into the coverage statement.
-
 ## Mandatory discovery before routing
 
 Persist a bounded inventory of protected operations, entry points, permission stores, privileged execution identities, async paths, tenant boundaries, legacy UI/DB access and the platform runtime (application server, Forms/Reports, identity/web-services manager, web tier, JDK, listener) with version, patch level, support status and reachability. Include unsupported, excluded and dynamic paths explicitly. Run [inventory and path reconstruction](references/cross-entrypoint-authorization.md) before deciding which specialists apply. Supplement unsupported executable languages manually; an empty extractor result is not an empty attack surface. Never call candidate extraction exhaustive ground truth. For agent systems, include ingestion, context/delegation, direct helper execution, memory writes, remote updates and independent audit paths; route these through the agent runtime reference below.
@@ -46,7 +42,7 @@ Complete or explicitly leave unresolved all nine operation-dossier items in the 
 ## Review modes
 
 Use [focused operation review](references/instructions.md#review-modes) for a named operation or boundary; [incremental revalidation](references/revalidating-audits.md) for prior evidence or changed snapshots; [independent challenge review](references/reviewing-audit-evidence.md) for an existing report; [execution DAG & simulator](references/audit-graph-and-simulation.md) and [generative simulation](references/generative-audit-simulation.md) for parallel waves and end-to-end checks.
-Default to the full workflow. Every mode preserves discovery, Step 0 plus seven steps and explicit gaps.
+Default to the full workflow. Every mode preserves discovery, Step 0 plus seven steps and explicit gaps. For parallel defensive review with selective local evidence checking, use `orchestrating-local-audit-reviews`.
 
 ## Progressive disclosure
 
