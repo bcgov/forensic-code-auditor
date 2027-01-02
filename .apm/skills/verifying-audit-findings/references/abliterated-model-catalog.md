@@ -12,6 +12,8 @@ Curated catalog of abliterated coding models on Hugging Face mapped to Google Co
 
 ## 1. Supply-Chain Safety Checklist
 
+The full requirements are in `comparing-audit-models`, `references/admission-criteria.md`.
+
 Before pulling any abliterated model onto a Colab VM or local workstation:
 
 1. **Safe serialization formats only**: Use **`.gguf`** (for `llama.cpp`) or **`.safetensors`** (for `vLLM` / `transformers`). Reject `.bin` / `.pt` pickle files, which can execute arbitrary Python on load.

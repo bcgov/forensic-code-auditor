@@ -29,7 +29,15 @@ All dependencies MUST be declared in tiered requirements and compiled/locked det
 13. **The APM CLI is a pinned dev dependency** — `apm-cli==<version>` in the `packaging-with-apm` skill's `requirements-dev.in` (the skill documents the install step), compiled with `pip-compile`; upgrade it only after re-verifying APM behaviour.
 14. **Skill Python dependencies are not installed by APM** — a skill with third-party imports keeps its own requirements file inside the skill (or documents the install step); plugin-root `requirements.txt` files are not deployed with skills.
 
-## 🔍 Vulnerability Scanning Tools (Third-Party, Pinned)
+## 🧠 Local Model Hosting (GGUF and MLX)
+
+Model servers are optional external runtimes for `verifying-audit-findings`. The skill scripts use only the Python standard library.
+
+22. **MLX environment is locked** — `requirements-mlx.in` and `requirements-mlx.txt` in the `verifying-audit-findings` skill; `mlx-lm` is pinned to a commit. Install into its own environment (suggested `~/models/mlx-env`), never into a shared one.
+23. **`llama.cpp` and Codex are system tools** — not lockable here. Record the version used with each evaluation. Tested: llama.cpp 1.2.0 (commit `7b923e60a`, Homebrew), codex-cli 0.180.0, macOS on Apple Silicon.
+24. **Model files are dependencies too** — pin the repository revision and verify file hashes, per `comparing-audit-models/references/admission-criteria.md`. No `trust_remote_code` without its exception.
+
+ (Third-Party, Pinned)
 
 Scanners that check dependencies, images and platform components for known vulnerabilities are **dev/audit tools**, not runtime dependencies. They are installed from official releases (not ad-hoc `pip install` into a shared environment) and every use is recorded.
 

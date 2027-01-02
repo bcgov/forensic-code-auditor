@@ -1,10 +1,10 @@
 # Switching the Audit Model
 
-Use one audit model at a time. Serve GGUF checkpoints with `llama-server` and the Birdlex MLX checkpoint with its own MLX runtime.
+Use one audit model at a time. Serve GGUF checkpoints with `llama-server` and MLX checkpoints with their own MLX runtime.
 
 ## Contents
 
-[Before](#before) · [Download](#download) · [Serve](#serve) · [Switch](#switch) · [Free space](#free-space) · [If it fails](#if-it-fails) · [Birdlex MLX](#birdlex-mlx)
+[Before](#before) · [Download](#download) · [Serve](#serve) · [Switch](#switch) · [Free space](#free-space) · [If it fails](#if-it-fails) · [MLX checkpoints](#mlx-checkpoints)
 
 ## Before
 
@@ -56,20 +56,30 @@ Stop the server (Ctrl+C), then serve the next file. Two large models together ca
 | `401` | The caller and server use different key files |
 
 
-## Birdlex MLX
+## MLX checkpoints
 
-Use `Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit` for the MLX side of the comparison and retain `qwen4-cyber` as the GGUF baseline. The two split files listed for `qwen4-cyber` are both required. Keep one format of the Birdlex checkpoint for this comparison. Its MLX weights use unified memory directly, without the GGUF PLE row-streaming workaround.
+Runtime dependencies are listed in `verifying-audit-findings`, [Dependencies](../../verifying-audit-findings/references/running-a-local-model.md#dependencies).
+
+Check the checkpoint against [admission-criteria.md](admission-criteria.md) first. To compare it with a GGUF model, use the same base model where possible and keep one format of each checkpoint.
+
+Download a pinned revision and leave out Python files, so the snapshot's code never reaches disk. Then verify each file against the hashes the repository publishes for that revision. A model that fails to load without its code needs the [custom code](admission-criteria.md#custom-code) rule, not a second download by default.
+
+```bash
+"$HOME/models/mlx-env/bin/hf" download REPO --revision REVISION \
+  --local-dir "$HOME/models/audit/NAME" --exclude "*.py"
+```
+
+`compare_models.py` and `assets/models.json` cover GGUF only, so an MLX model has no scored result here yet. Until it does, it has not met [Before private code](admission-criteria.md#before-private-code).
 
 Use the [standalone launcher](../../verifying-audit-findings/references/running-a-local-model.md#gguf-and-mlx-backends) with an existing pinned MLX-LM environment and a local snapshot. Run from the repository root.
 
 ```bash
+MLX_MODEL="/path/to/local/mlx/snapshot"
 python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py \
-  --mode server --backend mlx --model-path /path/to/pinned/birdlex/snapshot \
-  --mlx-server ~/models/audit/birdlex-mlx/.venv/bin/mlx_lm.server
+  --mode server --backend mlx --model-path "$MLX_MODEL"
 ```
 
-- Use the dedicated virtual environment and Hugging Face cache under `~/models/audit/birdlex-mlx/`. Check that the pinned MLX-LM build supports the snapshot architecture. Review model-supplied Python before opting in with `--mlx-trust-remote-code`.
-- MLX binds to loopback on port 8091 by default. `compare_models.py` currently manages GGUF through `llama-server`. Use the standalone MLX endpoint for text-only checks.
-- On a 48 GB Mac, check memory pressure and swap before launching. Pause heavy workloads you control and unload other model servers when needed. Start with a short synthetic text request and a small output limit. Use a conservative context and quantized KV cache where the runtime supports them. The roughly 34 GB download size does not establish runtime fit.
-- Record peak memory, memory pressure and swap change during a test. Check response format and context at the intended settings. Use text-only comparison with no tools attached. Record differences in tool-call formatting only if separately checked with inert schemas. Change default routing after the standalone service passes those checks.
-- The publisher ships the DealignAI Community Model License v0.3 and an upstream Apache 2.0 license. The community license permits personal and internal use subject to its terms and restricts hosted inference for third parties. Read both files in the pinned snapshot before deploying.
+- Use a dedicated virtual environment. Check that the pinned MLX-LM build supports the snapshot architecture.
+- MLX binds to loopback on port 8091 by default. `compare_models.py` manages only GGUF through `llama-server`. Use the standalone MLX endpoint for text-only checks.
+- Check memory pressure and swap before launching, and unload other model servers. A download size does not establish runtime fit.
+- Record peak memory, memory pressure and swap change during a test. Use text-only comparison with no tools attached. Change default routing after the standalone service passes these checks.

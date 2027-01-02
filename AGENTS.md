@@ -10,6 +10,7 @@ Standalone forensic code logic and invariant auditing skill distributed through 
 - [Configuring security pipelines skill](.apm/skills/configuring-security-pipelines/SKILL.md)
 - [Verifying audit findings skill](.apm/skills/verifying-audit-findings/SKILL.md)
 - [Audit model comparison skill](.apm/skills/comparing-audit-models/SKILL.md)
+- [Running local GGUF and MLX models](.apm/skills/verifying-audit-findings/references/running-a-local-model.md)
 - [Tests and limits](.apm/skills/forensic-code-auditor/references/testing.md)
 
 ## Invariants
@@ -26,6 +27,10 @@ Standalone forensic code logic and invariant auditing skill distributed through 
    Never transmit proprietary or internal `bcgov` source code to personal Colab VMs; `verifying-audit-findings` is strictly gated to `public`, `synthetic`, or `sanitized` slices.
    `comparing-audit-models` uses only its own synthetic code; its results and any machine details stay in ignored `temp/`.
    It calls the verifier skill's two scripts, so a change to their options or output must keep its tests passing.
+   Local models run on loopback, one server at a time (GGUF on `llama-server`, MLX on `mlx_lm.server`).
+   A model sees private code only after it meets `comparing-audit-models/references/admission-criteria.md`.
+   Do not widen a model's tool access (today: Codex in its sandbox, and MLX read-only tools) without owner approval.
+   Model choices live in `~/.config/local-audit-model/.env`; do not edit it without approval.
 7. Keep target checkouts in ignored `repos/`; private findings, local state and evidence belong in ignored
    `temp/` or `evidence/`. Runtime downloads, installed tools and private recovery bundles are not public assets.
 8. Crow and Raven may be optional local tools/targets; do not add them as package dependencies.

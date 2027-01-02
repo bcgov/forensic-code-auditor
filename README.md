@@ -41,8 +41,31 @@ require analyst review.
 
 The `comparing-audit-models` skill lists candidate abliterated, security-tuned and original models, checks their hashes,
 runs the same synthetic discovery and verification tests on each, and frees the disk space afterwards. It needs
-`llama.cpp` and `lsof`. No listed model has been compared yet. Start with
+`llama.cpp` and `lsof`. It scores GGUF models only; MLX models can be run but not yet scored. No listed model has been compared yet. Start with
 [its instructions](.apm/skills/comparing-audit-models/SKILL.md).
+
+## Running local models: GGUF or MLX
+
+`verifying-audit-findings` runs a local model on loopback in either of two formats, one at a time on a 48 GB machine.
+
+| | GGUF | MLX (Apple Silicon) |
+|---|---|---|
+| Server | `llama-server`, port 8090, API key | `mlx_lm.server`, port 8091, no key |
+| Server, chat, packet review | yes | yes |
+| Codex agent session | yes | no: Codex needs the Responses API |
+| Chat that reads one folder, read-only | no | yes |
+
+Set your models once in `~/.config/local-audit-model/.env` (template:
+[`.env.example`](.apm/skills/verifying-audit-findings/assets/.env.example)), then pick one with `--backend`:
+
+```bash
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode chat --backend mlx
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode chat --backend gguf
+```
+
+Setup, dependencies and limits: [Running a local model](.apm/skills/verifying-audit-findings/references/running-a-local-model.md).
+A model sees private code only after it meets the
+[admission criteria](.apm/skills/comparing-audit-models/references/admission-criteria.md). Model output is a lead, not proof.
 
 ## Executive summary
 
