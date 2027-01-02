@@ -91,6 +91,27 @@ flowchart LR
     J -.optional.-> B[Blast-radius reviewer]
 ```
 
+## Local model lanes
+
+`launch_local_session.py` runs one of two loopback servers, never both: `llama-server` for GGUF (port 8090, API key) or
+`mlx_lm.server` for MLX (port 8091, no key). It refuses to start one while the other listens on its default port. Model
+choices come from the user's `~/.config/local-audit-model/.env`, never from the current or audited folder.
+
+```mermaid
+flowchart LR
+    E[.env or --model-path] --> L[launch_local_session.py]
+    L --> G[llama-server: GGUF]
+    L --> M[mlx_lm.server: MLX]
+    G --> C[Codex, chat, review]
+    M --> R[chat, review]
+    M --> T[chat with read-only tools]
+    T --> W[one selected folder]
+```
+
+Packet review sends only the scoped input and cited lines. MLX `--read-only-tools` adds four tools (list, read, search,
+file information) confined to one folder, with the limits enforced in Python. Codex has its own sandbox and approvals.
+Neither lane gives a model authority over a finding.
+
 ## Choosing a local model
 
 `comparing-audit-models` helps pick which local model produces leads. It keeps a dated list with approved revisions and

@@ -1,0 +1,10 @@
+# MLX model server environment (Apple Silicon, Python 3.12). Compile, never hand-edit the .txt:
+#   uv pip compile requirements-mlx.in --python-version 3.12 --python-platform aarch64-apple-darwin -o requirements-mlx.txt
+mlx-lm @ git+https://github.com/ml-explore/mlx-lm.git@e3ddb0ae8692f87b9be319845b59aba692bbd373
+mlx==0.33.0
+transformers==5.27.1
+# Used by some model tokenizers and processors; present in the tested environment.
+tiktoken==0.14.0
+torch==2.16.0
+pillow==13.0.0
+xgrammar==0.2.9

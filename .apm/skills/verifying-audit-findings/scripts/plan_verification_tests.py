@@ -273,7 +273,15 @@ def refresh_readme_status(output_dir: Path) -> Path:
     workspace_dir = Path(manifest.get("workspace_dir", str(output_dir.parent)))
     readme_path = output_dir / "README.md"
     tasks = refresh_tracker(output_dir)
-    readme_path.write_text(render_readme(entries, output_dir / "results", workspace_dir, tasks), encoding="utf-8")
+    rendered = render_readme(entries, output_dir / "results", workspace_dir, tasks)
+    if readme_path.is_file():
+        # Keep hand-written sections: replace only the generated status section.
+        section = re.compile(r"^## Verification Status.*?(?=^## |\Z)", re.S | re.M)
+        existing = readme_path.read_text(encoding="utf-8")
+        status = section.search(rendered)
+        if status and section.search(existing):
+            rendered = section.sub(lambda _: status.group(0).rstrip() + "\n\n", existing, count=1)
+    readme_path.write_text(rendered, encoding="utf-8")
     return readme_path
 
 

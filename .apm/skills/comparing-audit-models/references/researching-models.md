@@ -25,6 +25,7 @@ This list covers GGUF files for `llama.cpp`. The `verifying-audit-findings` cata
 
 ## Check a candidate
 
+0. Does it meet the [admission criteria](admission-criteria.md)?
 1. Who published it? Prefer the publisher's own files or a long-standing quantizer.
 2. GGUF, licence stated, not gated.
 3. How were refusals removed, and what did it cost on coding tasks?

@@ -48,7 +48,39 @@ For report updates, start with the existing workspace and [review checklist](ref
 
 **Local model on this computer (one-command launcher, report review, and closed-loop verification):** use `scripts/launch_local_session.py`, `scripts/review_report.py`, `scripts/plan_verification_tests.py`, and `scripts/apply_verification_results.py` — see [running-a-local-model.md](references/running-a-local-model.md).
 
-**Standalone MLX hosting on Apple Silicon:** use `launch_local_session.py --mode server --backend mlx` with a local snapshot and an external, pinned `mlx_lm.server` executable. See [GGUF and MLX backends](references/running-a-local-model.md#gguf-and-mlx-backends) for mode and runtime requirements.
+**One model server at a time:** the llama.cpp (port 8090) and MLX (port 8091) models do not both fit in 48 GB. Stop one before starting the other; `launch_local_session.py` refuses otherwise. To compare models, finish all runs on one, stop it, then run the other.
+
+**Stop a server and free its memory:**
+
+llama.cpp:
+
+```bash
+kill $(lsof -tiTCP:8090 -sTCP:LISTEN)
+```
+
+MLX:
+
+```bash
+kill $(lsof -tiTCP:8091 -sTCP:LISTEN)
+```
+
+Check (no output means both are stopped):
+
+```bash
+lsof -nP -iTCP:8090 -iTCP:8091 -sTCP:LISTEN
+```
+
+See [freeing-resources.md](references/freeing-resources.md) for other model hosts and containers.
+
+**Current models** come from `~/.config/local-audit-model/.env` (template: [assets/.env.example](assets/.env.example)); `--model-path` overrides it.
+
+**Which models:** any model used here meets `comparing-audit-models`, `references/admission-criteria.md`; until it has passed the test cases, give it synthetic files only.
+
+**MLX chat with file access:** `--mode chat --backend mlx --workspace AUDIT_FOLDER --read-only-tools` lets the MLX model list, search and read that one folder and take follow-up questions. This is the only tool access for MLX: read-only, enforced by the launcher. Packet review stays text-only. See [the reference](references/running-a-local-model.md#mlx-chat-that-reads-an-audit-folder).
+
+**Verifying one finding locally:** use [one command per lane](references/running-a-local-model.md#3-use-it-terminal-2): `--mode codex --prompt` (llama.cpp, reads the audit files) or `--mode review --backend mlx --evidence FILE:START-END` (sees only what is sent). Name the claim in the prompt and send the cited lines; a summary-only packet is refused. The server stays running between calls.
+
+**Starting a local server:** [step 1](references/running-a-local-model.md#1-start-the-model-terminal-1) covers both `llama-server` (GGUF) and `mlx_lm.server` (MLX). On Apple Silicon use `launch_local_session.py --mode server --backend mlx` with a local snapshot and an external, pinned `mlx_lm.server` executable. See [GGUF and MLX backends](references/running-a-local-model.md#gguf-and-mlx-backends) for mode and runtime requirements.
 
 ## Workflow
 
@@ -73,6 +105,7 @@ Run the safe synthetic fixture loop (`assets/synthetic-fixture/vuln_authz_slice.
 
 - [abliterated-model-catalog.md](references/abliterated-model-catalog.md) — Curated Hugging Face abliterated coding models by GPU tier (`T4`, `L4`, `A100`, `G4`) and supply-chain safety checklist.
 - [running-a-local-model.md](references/running-a-local-model.md) — Start, use and stop a local uncensored model with `llama-server`; reading its answers; errors and fixes.
+- [freeing-resources.md](references/freeing-resources.md) — Stop model servers, other model hosts and containers, and confirm memory is free.
 - [updating-audit-reports.md](references/updating-audit-reports.md) — Reconcile analyst-approved verification results back into `forensic-code-auditor` `report.json`, single-workspace `assessment.html`, and consolidated multi-round HTML rollups.
 - [local-gpu-compute.md](references/local-gpu-compute.md) — Local GPU / Apple Silicon and private SSH-forwarded GPU patterns (no `agent-plugins-skills` or Google/Gemini account required).
 - [colab-zero-tunnel-setup.md](references/colab-zero-tunnel-setup.md) — Optional Google Colab L4 backend (`colab-gpu-offload`, Google/Gemini account, `colab-mcp`, `127.0.0.1` serving, and strict JSON schema).

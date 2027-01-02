@@ -41,6 +41,7 @@ import hashlib
 import http.server
 import io
 import json
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -314,7 +315,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         """Send only the scoped JSON object and preserve its observation fields."""
         with tempfile.TemporaryDirectory() as folder:
             evidence = Path(folder) / "evidence.json"
-            packet = '{"observation":"version conflict","missing_evidence":"runtime state"}'
+            packet = '{"observation":"version conflict","evidence":[{"source":"a:1","content":"1: x"}]}'
             evidence.write_text(packet, encoding="utf-8")
             args = ["--review-input", str(evidence), "--backend", "mlx", "--local-offline"]
             with patch.object(rr, "query_review", return_value="review") as query:
@@ -324,6 +325,76 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             with patch.object(rr, "query_review") as query:
                 self.assertEqual(rr.main(args), 1)
                 query.assert_not_called()
+
+    # Cover the opening instruction passed to a Codex session.
+    def test_launcher_passes_prompt_to_codex_only(self) -> None:
+        """Append the prompt after -- and refuse it outside codex mode."""
+        import launch_local_session as lls
+        self.assertEqual(lls.build_codex_cmd(Path("/w"), "-review F-001")[-2:], ["--", "-review F-001"])
+        self.assertNotIn("--", lls.build_codex_cmd(Path("/w")))
+        self.assertEqual(lls.main(["--mode", "server", "--prompt", "x", "--dry-run"]), 2)
+
+    # Cover the MLX one-shot review against an already running server.
+    def test_launcher_mlx_review_reuses_only_the_requested_model(self) -> None:
+        """Review on a matching server, refuse another model, start nothing."""
+        import launch_local_session as lls
+        args = lls.parse_args(["--mode", "review", "--review-input", "in.json", "--prompt=-check"])
+        with patch.object(lls.subprocess, "Popen") as popen, patch.object(rr, "main", return_value=0) as review:
+            with patch.object(lls, "served_models", return_value=["/m"]):
+                self.assertEqual(lls.run_mlx_review(args, [], {}, model_path=Path("/m"), port=8091), 0)
+            self.assertIn("--prompt=-check", review.call_args.args[0])
+            with patch.object(lls, "served_models", return_value=["/other"]):
+                with self.assertRaises(ValueError):
+                    lls.run_mlx_review(args, [], {}, model_path=Path("/m"), port=8091)
+            popen.assert_not_called()
+            popen.return_value.poll.return_value = None
+            quiet = Path(tempfile.mkdtemp())
+            args = lls.parse_args(["--mode", "review", "--review-input", "in.json", "--cache-dir", str(quiet)])
+            with patch.object(lls, "served_models", side_effect=[None, ["/m"]]), patch.object(lls.time, "sleep"):
+                self.assertEqual(lls.run_mlx_review(args, [], {}, model_path=Path("/m"), port=8091), 0)
+            popen.return_value.terminate.assert_not_called()
+            with patch.object(lls, "served_models", side_effect=[None, ["/other"]]), patch.object(lls.time, "sleep"):
+                with self.assertRaises(ValueError):
+                    lls.run_mlx_review(args, [], {}, model_path=Path("/m"), port=8091)
+            popen.return_value.terminate.assert_called_once()
+            shutil.rmtree(quiet)
+        args = lls.parse_args(["--mode", "chat"])
+        with patch.object(lls.subprocess, "Popen") as popen, patch.object(lls, "served_models", return_value=["/m"]):
+            with patch("builtins.input", side_effect=["r", "q"]):
+                self.assertEqual(lls.run_mlx_review(args, [], {}, model_path=Path("/m"), port=8091), 0)
+            popen.assert_not_called()
+
+    # Cover the one-model-at-a-time guard.
+    def test_launcher_refuses_a_second_model_server(self) -> None:
+        """A listener on the other lane's port stops the start; a free port does not."""
+        import socket
+        import launch_local_session as lls
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            with self.assertRaisesRegex(ValueError, "only one model"):
+                lls.require_port_free(port, "The MLX server")
+        lls.require_port_free(port, "The MLX server")
+
+    # Cover evidence attachment, masking and the refusal of summary-only packets.
+    def test_review_input_requires_evidence_and_masks_secrets(self) -> None:
+        """Refuse a packet with nothing to verify and attach numbered, masked lines."""
+        with tempfile.TemporaryDirectory() as folder:
+            packet = Path(folder) / "p.json"
+            packet.write_text('{"finding_id":"F"}', encoding="utf-8")
+            source = Path(folder) / "a.sh"
+            source.write_text('x\npassword=hunter2\npassword=$PW\n', encoding="utf-8")
+            args = ["--review-input", str(packet), "--backend", "mlx", "--local-offline"]
+            with patch.object(rr, "query_review") as query:
+                self.assertEqual(rr.main(args), 1)
+                query.assert_not_called()
+            with patch.object(rr, "query_review", return_value="VERDICT: SUPPORTED") as query:
+                self.assertEqual(rr.main(args + ["--evidence", f"{source}:2-3"]), 0)
+            sent = query.call_args.args[2]
+            self.assertIn("2: password=[MASKED]", sent)
+            self.assertIn("3: password=$PW", sent)
+            self.assertNotIn("hunter2", sent)
 
     # Cover review report enforces loopback local flag and writes banner.
     def test_review_report_enforces_loopback_local_flag_and_writes_banner(self) -> None:
@@ -456,7 +527,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertEqual(key_file.stat().st_mode & 0o777, 0o600)
             cfg = (cache / "codex-home" / "config.toml").read_text(encoding="utf-8")
             self.assertIn("requires_openai_auth = false", cfg)
-            self.assertIn("model_context_window = 65536", cfg)
+            self.assertIn("model_context_window = 131072", cfg)
             self.assertIn("model_auto_compact_token_limit =", cfg)
             self.assertIn("http://127.0.0.1:8090/v1", cfg)
             srv_cmd = lls.build_server_cmd(Path("m.gguf"), key_file, port=8090, ctx_size=131072, ngl=99, reasoning=None, kv_quant="q4_0")
@@ -510,6 +581,10 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("scripts/review_report.py", readme)
             self.assertIn("--backend mlx", readme)
             self.assertNotIn("./run-codex.sh", readme)
+
+            (vt_dir / "README.md").write_text(readme + "\n## My notes\nkeep me\n", encoding="utf-8")
+            pvt.refresh_readme_status(vt_dir)
+            self.assertIn("keep me", (vt_dir / "README.md").read_text(encoding="utf-8"))
 
             # Edit prompt1, add F-001 result, and verify --refresh-status preserves custom prompt text
             prompt1.write_text("# custom edited prompt\n", encoding="utf-8")

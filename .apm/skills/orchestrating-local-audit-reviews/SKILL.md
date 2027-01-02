@@ -52,12 +52,29 @@ patterns of `orchestrating-agent-work` without requiring its runner or package.
    or classification-approved inputs that must remain on the workstation. Apply
    the same task boundaries to all reviewers. Send only the deciding excerpt or
    a synthetic summary. No tool access, command execution, exploit development,
-   or exploit reproduction in the reviewer task.
+   or exploit reproduction in the reviewer task. The one exception is an interactive
+   analyst session with read-only file access confined to a selected workspace
+   (MLX `--read-only-tools`); record that the reviewer had it and which files it read.
+   Bound each request to one finding and one stated claim. Choose the lane first:
+   Codex on llama.cpp and MLX chat with `--read-only-tools` read the audit files; an
+   MLX packet review sees only what is sent.
+   Before sending, check that the evidence can decide the claim: cited source lines,
+   not a summary. Where the claim depends on runtime state, attach that evidence or
+   expect `INSUFFICIENT` for that part. Keep prior verdicts out of the packet when
+   the review must be independent, or record that the reviewer saw them.
+   Local model choices come from the user's `~/.config/local-audit-model/.env`
+   (`AUDIT_GGUF_MODEL`, `AUDIT_MLX_MODEL`, `AUDIT_MLX_SERVER`); see
+   `verifying-audit-findings`, `references/running-a-local-model.md`, to set it up.
+   At intake, confirm which model it selects and do not edit it without approval.
+   Before a model sees private code, confirm it meets `comparing-audit-models`,
+   `references/admission-criteria.md`; otherwise send synthetic files only. Record
+   the model repository and revision with every response.
+   Keep the model server running between requests and stop it at the end of the run.
 6. Use `verifying-audit-findings` with `--review-input` for scoped JSON. Preserve
    observations, contradictions, and missing evidence as distinct fields. Record
    endpoint, model, revision, runtime, settings, exact input, and response. Treat
-   model output as `TEST_GENERATED`. Adjudicate independently and record whether
-   the missing evidence concerns inventory, active deployment, or request-path coverage.
+   model output as `TEST_GENERATED`. Adjudicate independently and record why
+   evidence is missing and whether it concerns inventory, active deployment, or request-path coverage.
 7. Follow the parent skills' adjudication, report validation, and reconciliation
    gates. Derive remediation from the adjudicated evidence. Track patch ownership
    and add ordinary regression checks where the approved scope includes remediation.
@@ -67,7 +84,8 @@ patterns of `orchestrating-agent-work` without requiring its runner or package.
    `comparing-audit-models` for synthetic comparisons. Use the same fixtures,
    prompts, output limits, and adjudication rubric for each configuration. Record
    model revision, runtime, settings, unsupported claims, misses, abstentions,
-   and latency. Report unrun configurations and runtime differences. A successful
+   and latency. A Codex run that reads files and a packet review are not
+   comparable; compare configurations on the same packet. Report unrun configurations and runtime differences. A successful
    request establishes transport, while correctness requires judged evidence.
 9. Record which handoffs caused rework and update the owning skill with the smallest
    reusable change. Keep private source, findings, runtime details, and raw responses

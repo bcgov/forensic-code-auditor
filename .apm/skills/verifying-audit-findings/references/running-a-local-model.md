@@ -1,6 +1,6 @@
 # Running a Local Model, Step by Step
 
-Start an uncensored model on this computer with `llama-server`, have it check a finding or review a report, then shut it down. Nothing here uses the cloud.
+Start an uncensored model on this computer with `llama-server` (GGUF) or `mlx_lm.server` (MLX), have it check a finding or review a report, then shut it down. Nothing here uses the cloud.
 
 ## Contents
 
@@ -9,10 +9,42 @@ Start an uncensored model on this computer with `llama-server`, have it check a 
 ## Before
 
 - `llama-server --version` works, and the model is downloaded and its checksum verified. The `comparing-audit-models` skill covers choosing and downloading.
-- Run one large model at a time. Close other model servers first.
-- Run every command from this skill's folder. The model path below is an example: use your own. For a split model, give the first part.
+- **Run one model server at a time.** The llama.cpp and MLX models do not both fit in 48 GB of memory. To switch, stop the running one (`kill $(lsof -tiTCP:8090 -sTCP:LISTEN)` for llama.cpp, `8091` for MLX), then start the other. The launcher refuses to start one while the other listens on its default port. It cannot see a custom `--port` or other hosts such as Ollama, and commands run directly (`llama-server`, `llama-cli`) are not checked.
+- Run commands from this skill's folder, except the MLX ones with `--mlx-server`, which run from the repository root. The model path below is an example: use your own. For a split model, give the first part.
+
+## Dependencies
+
+| Lane | Needs | Install |
+|---|---|---|
+| GGUF | `llama.cpp` (`llama-server`); tested 1.2.0 | `brew install llama.cpp` |
+| Codex session | `codex` CLI; tested 0.180.0 | see its own documentation |
+| MLX | Apple Silicon, macOS 15 or later, Python 3.12, [`requirements-mlx.txt`](../requirements-mlx.txt) | below |
+| Both | `lsof` for the stop commands | ships with macOS |
+
+Create the MLX environment from the skill folder. Ask before installing; it downloads about 1 GB.
+
+```bash
+uv venv --python 3.12 ~/models/mlx-env
+VIRTUAL_ENV="$HOME/models/mlx-env" uv pip sync requirements-mlx.txt
+```
+
+The lock pins versions, including `mlx-lm` at a commit, without file hashes.
+
+## Set your models once
+
+Copy [`assets/.env.example`](../assets/.env.example) to `~/.config/local-audit-model/.env` and fill it in:
+
+```bash
+mkdir -p ~/.config/local-audit-model && cp -n .apm/skills/verifying-audit-findings/assets/.env.example ~/.config/local-audit-model/.env
+```
+
+Then pick a type and leave `--model-path` out: `--backend gguf` uses `AUDIT_GGUF_MODEL`, `--backend mlx` uses `AUDIT_MLX_MODEL`, and with neither `AUDIT_BACKEND` decides (`gguf` if unset). `server`, `chat` and `review` work with both; `codex` is GGUF only and `--read-only-tools` MLX only. It prints the model it picked. Flags win over the file. The launcher reads only that location, never a `.env` in the current or audited folder, because the file chooses which program runs. Keep secrets out of it. The `*_REPO` and `*_REVISION` lines are your record of where each model came from; the launcher does not read or check them.
 
 ## 1. Start the model (terminal 1)
+
+Start one of the two.
+
+**GGUF with `llama-server`** (port 8090, API key):
 
 ```bash
 KEYDIR="$HOME/.cache/local-audit-model"
@@ -30,13 +62,86 @@ Leave this terminal open. The key is in a fixed folder so the second terminal ca
 - `--parallel 1` handles one request at a time and queues the rest. Without it, requests running together share the `-c` context and can all fail.
 - `-c 16384` must hold the prompt **and** the answer.
 
+**MLX with `mlx_lm.server`** (port 8091, no API key), with your own local snapshot:
+
+```bash
+MLX_MODEL="/path/to/local/mlx/snapshot"
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode server --backend mlx \
+  --model-path "$MLX_MODEL"
+```
+
+Set `MLX_MODEL` to any local MLX snapshot. The launcher uses `mlx_lm.server` from the shared environment `~/models/mlx-env`, or from `PATH`; `--mlx-server` overrides it. For a GGUF model, pass its file (first part if split) as `--model-path` to `--mode server`, `codex` or `chat`. Some snapshots need `--mlx-trust-remote-code`, which runs code shipped with the model on your machine. Use it only when `comparing-audit-models`, `references/admission-criteria.md` is met.
+
 ## 2. Check it is ready (terminal 2)
 
 ```bash
 curl -s http://127.0.0.1:8090/health      # {"status":"ok"} when loaded
 ```
 
+For MLX, there is no separate check: `--mode review` (below) starts the server when none is running, or reuses it.
+
 ## 3. Use it (terminal 2)
+
+**Verify one finding with one command (either lane).** State the claim in the prompt.
+
+| Lane | What the model can see | Command |
+|---|---|---|
+| llama.cpp with Codex | Reads files in the audit folder | `--mode codex --workspace AUDIT_FOLDER --prompt "..."` |
+| MLX packet review | Only the packet and `--evidence` lines; no files or tools | `--mode review --backend mlx` (below) |
+| MLX chat | With `--read-only-tools`, reads files in one folder | `--mode chat --backend mlx --workspace AUDIT_FOLDER --read-only-tools` ([details](#mlx-chat-that-reads-an-audit-folder)) |
+
+```bash
+MLX_MODEL="/path/to/local/mlx/snapshot"
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode review --backend mlx \
+  --model-path "$MLX_MODEL" \
+  --evidence "AUDIT_FOLDER/source/FILE:START-END" \
+  --review-input "AUDIT_FOLDER/verification-tests/review-inputs/F-001.json" \
+  --output "AUDIT_FOLDER/model-verification/mlx/F-001.md" \
+  --prompt "Claim to verify (F-001): STATE THE CLAIM. Say what these lines cannot show."
+```
+
+- A review is refused unless the packet has an `evidence` list with `source` and `content`, or you pass `--evidence` (repeatable). A summary alone cannot be verified.
+- The answer starts with `VERDICT: SUPPORTED`, `REFUTED` or `INSUFFICIENT`. The verdict covers only the attached lines and remains `TEST_GENERATED`.
+- Literal values assigned to password, secret, token or key names are masked. This is a narrow filter: read the evidence before sending it.
+- The saved file ends with a run record: endpoint, served model, settings, prompt and evidence hashes.
+- The server stays running. Each review is a new request with no earlier history, so nothing needs clearing or compacting. Codex sessions do grow; the launcher's Codex config sets auto-compaction.
+
+**Interactive MLX chat.** Uses the running MLX server, or starts one, so the model is loaded once and stays loaded. Type `r` to clear the history and `q` to quit:
+
+```bash
+MLX_MODEL="/path/to/local/mlx/snapshot"
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode chat --backend mlx \
+  --model-path "$MLX_MODEL"
+```
+
+### MLX chat that reads an audit folder
+
+The MLX model can list, search and read files in **one folder you choose**, and answer follow-up questions. Run from the repository root:
+
+```bash
+MLX_MODEL="/path/to/local/mlx/snapshot"
+python3 .apm/skills/verifying-audit-findings/scripts/launch_local_session.py --mode chat --backend mlx \
+  --model-path "$MLX_MODEL" \
+  --workspace ../security-audits/TARGET --read-only-tools
+```
+
+A starting prompt: `Review finding F-001 in report.json. Read only the files it cites. For each claim answer SUPPORTED, REFUTED or INSUFFICIENT with file and line. Say what the source cannot show about the running system.`
+
+Each file operation is printed as `[tool] ...`. Commands attach files yourself, without the model choosing, and work with `--workspace` even without `--read-only-tools`:
+
+| Command | Effect |
+|---|---|
+| `/ls [dir]` | List a directory |
+| `/read FILE [START] [END]` | Attach numbered lines to your next question |
+| `/search TEXT [dir]` | Attach literal, case-insensitive matches; quote text with spaces |
+| `/files` | Show what was read in this conversation |
+| `/clear` (or `r`) | Clear the history without reloading the model |
+
+**What the launcher enforces, whatever the prompt says:** only `list_directory`, `read_file`, `search_files` and `file_info`; no writing, shell or network. Paths must stay inside the folder. Hidden names, common credential file names, links leading outside, hard-linked, special, binary and large files are refused. A call returns at most 200 lines or about 12,000 characters, a question runs at most 12 tool rounds, and the conversation stops at 280,000 characters: about 125,000 tokens for dense text and fewer for prose. Long inputs are slow: on a 48 GB Mac, 155,000 tokens took about 150 seconds with one 4-bit 35B MLX model and left little memory free.
+
+**What it does not guarantee:** secret masking matches only literal assignments to password, secret, token or key names. Other secrets inside readable files (logs, captures, result files) reach the local model and your terminal. Choose the narrowest folder. File contents can still try to steer the model, so check every citation.
+
+Tool calling depends on the model: check that it emits structured calls on synthetic files first; otherwise use `/read` and `/search`. `mlx_lm.server` chooses a tool parser from the model's `tool_parser_type` or its chat template. Some snapshots keep the template only in `tokenizer-compat/`, where the server does not see it; the launcher then passes it as `--chat-template`. Restart a server that was started another way if calls are not parsed.
 
 **Review a saved audit report.** Prints nothing until it finishes, which can take a few minutes:
 
@@ -56,25 +161,24 @@ python3 scripts/verify_finding.py --finding finding.json --slice slice.txt \
 
 **Find new leads:** see [discovery-runbook.md](discovery-runbook.md).
 
-**Interactive terminal chat (`llama-cli`)**: Stop `llama-server` first so you don't load the weights twice. Conversation mode is the default in current `llama.cpp` (do not pass `-cnv`):
+**GGUF chat and review** use `llama-server`, started if none is running:
 
 ```bash
-llama-cli --model ~/models/audit/qwen4-cyber/Qwen4-35B-A3B-Cyber-Q4_K_M-00001-of-00002.gguf \
-  -ngl 99 -c 16384 --reasoning off --system-prompt-file AUDIT_FOLDER/report-chat-system-prompt.txt
+python3 scripts/launch_local_session.py --mode chat --backend gguf
 ```
 
-Inside `llama-cli`, the model has no filesystem or shell tools; `/read <path>` only works when it is the entire line with no extra text.
+Add `--system-prompt-file FILE`, or `--workspace AUDIT_FOLDER` to attach files with `/read` and `/search`. For a review, use the `--mode review` command above with `--backend gguf`.
 
-**Managed launcher (`scripts/launch_local_session.py`, recommended):** Handles the 0600 key, isolated `CODEX_HOME`, `127.0.0.1:8090` `llama-server` (`--flash-attn on -ctk q8_0 -ctv q8_0 -c 65536 --parallel 1`, omitting `--reasoning off` for `codex`), health check, and cleanup in one command:
+**Managed launcher (`scripts/launch_local_session.py`, recommended):** Handles the 0600 key, isolated `CODEX_HOME`, `127.0.0.1:8090` `llama-server` (`--flash-attn on -ctk q4_0 -ctv q4_0 -c 131072 --parallel 1`: 128K context by default; omitting `--reasoning off` for `codex`), and health check in one command. `codex` and `review` leave the server they start running for the next call:
 
 ```bash
-# Single-terminal codex + auto-managed llama-server (use --kv-quant q4_0 --ctx-size 131072 for 128K in ~64K q8_0 RAM)
-python3 scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER --kv-quant q4_0 --ctx-size 131072
+# Single-terminal codex + auto-managed llama-server (128K context; --kv-quant q8_0 --ctx-size 65536 for a more precise 64K cache)
+python3 scripts/launch_local_session.py --mode codex --workspace AUDIT_FOLDER
 
-# Or start llama-server alone (64K context with Q8 KV cache)
+# Or start llama-server alone (128K context)
 python3 scripts/launch_local_session.py --mode server
 
-# Or interactive llama-cli chat
+# Or interactive chat
 python3 scripts/launch_local_session.py --mode chat --system-prompt-file AUDIT_FOLDER/report-chat-system-prompt.txt
 ```
 
@@ -84,14 +188,16 @@ The launcher defaults to `--backend auto`. A `.gguf` file (the first shard for a
 
 | Backend | Runtime | Modes | Default listener |
 |---|---|---|---|
-| `llama-cpp` | `llama-server` or `llama-cli` | `server`, `codex`, `chat` | `127.0.0.1:8090` with API key for server modes |
-| `mlx` | `mlx_lm.server` in a dedicated Apple Silicon environment | `server` | `127.0.0.1:8091`, unauthenticated |
+| `gguf` / `llama-cpp` | `llama-server` | `server`, `codex`, `chat`, `review` | `127.0.0.1:8090` with API key for server modes |
+| `mlx` | `mlx_lm.server` in a dedicated Apple Silicon environment | `server`, `review`, `chat` | `127.0.0.1:8091`, unauthenticated |
 
 ```bash
 python3 scripts/launch_local_session.py --mode server --backend mlx \
   --model-path /path/to/local/mlx/snapshot \
   --mlx-server /path/to/mlx-venv/bin/mlx_lm.server
 ```
+
+The MLX lane has no context-size setting: `mlx_lm.server` grows its four-bit KV cache with the request, so long inputs cost memory and time.
 
 MLX-LM is an optional external executable. The launcher uses only the Python standard library. Use a separately managed, pinned MLX environment. The local CLI flags were checked against MLX-LM revision `e3ddb0ae8692f87b9be319845b59aba692bbd373`. The launcher supplies four-bit KV caching and single-request concurrency for MLX. GGUF context, KV quantization, GPU-layer, and reasoning flags apply to the llama.cpp paths. MLX uses local weights with Hugging Face Hub offline mode. Add `--mlx-trust-remote-code` only after reviewing the pinned snapshot's custom code.
 
@@ -124,7 +230,7 @@ retry if the run budget allows it. For a short MLX evidence check, use
 `--mlx-no-thinking` when the served chat template supports it. Record it as a
 changed run setting when comparing model configurations.
 
-**Manual two-terminal agentic CLI (`codex` + `llama-server`, opt-in with approval):** If you prefer running the two terminals manually, start `llama-server` in terminal 1 with `--jinja --flash-attn on -ctk q8_0 -ctv q8_0 -c 65536 --parallel 1` (and `-ngl 99` on Apple Silicon) and **omit `--reasoning off`** (`codex` sends `reasoning_effort=low`, which conflicts with `--reasoning off` in Qwen's Jinja template). Then launch `codex` in terminal 2 with `-s workspace-write -a on-request`:
+**Manual two-terminal agentic CLI (`codex` + `llama-server`, opt-in with approval):** If you prefer running the two terminals manually, start `llama-server` in terminal 1 with `--jinja --flash-attn on -ctk q4_0 -ctv q4_0 -c 131072 --parallel 1` (and `-ngl 99` on Apple Silicon) and **omit `--reasoning off`** (`codex` sends `reasoning_effort=low`, which conflicts with `--reasoning off` in Qwen's Jinja template). Then launch `codex` in terminal 2 with `-s workspace-write -a on-request`:
 
 ```bash
 # Terminal 2 — isolated CODEX_HOME (no ChatGPT auth.json, no -c quoting issues)
@@ -133,6 +239,8 @@ mkdir -p "$CODEX_DIR"
 cat > "$CODEX_DIR/config.toml" <<'TOML'
 model = "qwen4-cyber"
 model_provider = "local_llama"
+model_context_window = 131072
+model_auto_compact_token_limit = 102236
 
 [model_providers.local_llama]
 name = "Local llama-server"
@@ -153,7 +261,31 @@ For an existing report, follow the [result and tracker contract](result-contract
 
 ## 4. Stop and clean up
 
-Press Ctrl+C in terminal 1, then:
+A server stays loaded, holding its memory, until you stop it, even after Codex or chat exits. Press Ctrl+C in its terminal, or stop a server the launcher left running:
+
+llama.cpp:
+
+```bash
+kill $(lsof -tiTCP:8090 -sTCP:LISTEN)
+```
+
+MLX:
+
+```bash
+kill $(lsof -tiTCP:8091 -sTCP:LISTEN)
+```
+
+Check (no output means both are stopped):
+
+```bash
+lsof -nP -iTCP:8090 -iTCP:8091 -sTCP:LISTEN
+```
+
+A `kill: not enough arguments` message means nothing was listening on that port. Quit `llama-cli` with `/exit`. Other model hosts, such as Ollama, are stopped separately.
+
+[freeing-resources.md](freeing-resources.md) also covers Ollama, containers and leftover files.
+
+For `llama-server`, then remove the key:
 
 ```bash
 rm ~/.cache/local-audit-model/key
@@ -170,7 +302,7 @@ rm ~/.cache/local-audit-model/key
 
 - An agent such as Claude Code, Codex or Antigravity runs on its maker's cloud model. Whatever code **it** reads leaves this computer, even when the local model does the checking. For code that must stay local, run the commands above yourself.
 - Hosted models may block security work partway through. These scripts don't depend on one.
-- The local model gets text only: never tools, real keys or internet access.
+- The local model gets no real keys or internet access. In packet review and with the review scripts it gets text only. Two opt-in exceptions: Codex on llama.cpp runs tools in its sandbox with approvals, and MLX chat with `--read-only-tools` can only list, search and read one selected folder.
 - Let one agent edit or test at a time.
 
 ## If it fails

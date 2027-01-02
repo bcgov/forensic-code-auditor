@@ -25,7 +25,7 @@ Keeps a dated list of candidate models and tests them the same way, one at a tim
 ## Constraints
 
 1. **Loopback and a key.** Models run on `llama-server` bound to `127.0.0.1` with an API key. No tunnels, no `0.0.0.0`, no server without a key. This is not a sandbox: the server runs as you.
-2. **The owner downloads.** Give the name, publisher, size and licence, and get a yes first. `compare_models.py` refuses a file that does not match its approved SHA-256. GGUF only; never pickle files or `trust_remote_code`.
+2. **The owner downloads.** Give the name, publisher, size and licence, and get a yes first. `compare_models.py` refuses a file that does not match its approved SHA-256. GGUF only; never pickle files or `trust_remote_code`. Every model, in any format, meets [admission-criteria.md](references/admission-criteria.md).
 3. **Some modified models follow planted text more readily.** Give any model no tools, no real keys and no private code during comparison.
 4. **Claims are not results.** `assets/models.json` holds what others say. Only this skill's runs are results, written to ignored `temp/`, never into the skill.
 5. **A model's verdict is a lead**, never a finding. Adjudication stays with `forensic-code-auditor`.
@@ -72,5 +72,6 @@ python3 scripts/check_models.py
 
 ## References
 
+- [admission-criteria.md](references/admission-criteria.md): what a model must meet before download and before it sees private code.
 - [switching-models.md](references/switching-models.md): download, check and serve one model at a time.
 - [researching-models.md](references/researching-models.md): where to search, what to check and how to refresh the list.

@@ -39,13 +39,52 @@ BACKEND_DEFAULTS = {
 }
 DEFAULT_SYSTEM_PROMPT = (
     "You are an independent forensic security challenger reviewing an audit report. "
-    "Challenge weak assumptions, check cited evidence and existing safeguards, and prioritize "
-    "defensive remediations. Keep the review read-only and omit exploitation or reproduction steps. "
+    "Challenge weak assumptions and check cited evidence and existing safeguards. Do not propose "
+    "remediation unless asked. Keep the review read-only and omit exploitation or reproduction steps. "
     "Do not claim findings are confirmed without citing evidence."
 )
 
 
 # Enforce Zero-Tunnel architecture: only loopback endpoints are permitted.
+VERIFY_SYSTEM_PROMPT = (
+    "You verify one audit claim using only the evidence supplied. Start with exactly one line: "
+    "VERDICT: SUPPORTED, VERDICT: REFUTED or VERDICT: INSUFFICIENT. Then justify it, quoting the "
+    "evidence source and line numbers. Say INSUFFICIENT and name the missing record when the evidence "
+    "does not decide the claim. Do not propose remediation, exploitation or reproduction steps."
+)
+# A literal value assigned to a secret-like name; shell and template references are left readable.
+SECRET_ASSIGNMENT = re.compile(
+    r"(?i)((?:password|passwd|pwd|secret|token|api_?key)\w*[\"']?\s*[=:]\s*[\"']?)(?![$<{%*])([^\s\"',;]+)"
+)
+
+
+# Read one cited file or line range as numbered, masked evidence.
+def load_evidence(spec: str) -> dict[str, str]:
+    """Build an evidence entry from PATH or PATH:START-END.
+
+    Args:
+        spec: File path with an optional inclusive line range.
+
+    Returns:
+        Source label, file digest and numbered excerpt with literal secrets masked.
+
+    Raises:
+        ValueError: The range selects no lines.
+    """
+    match = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", spec)
+    path = Path(match.group(1) if match else spec)
+    data = path.read_bytes()
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    start = int(match.group(2)) if match else 1
+    end = int(match.group(3) or start) if match else len(lines)
+    picked = [f"{n}: {SECRET_ASSIGNMENT.sub(chr(92) + 'g<1>[MASKED]', lines[n - 1])}"
+              for n in range(max(start, 1), min(end, len(lines)) + 1)]
+    if not picked:
+        raise ValueError(f"--evidence selects no lines: {spec}")
+    return {"source": f"{path.name}:{start}-{end}", "sha256": hashlib.sha256(data).hexdigest(),
+            "content": "\n".join(picked)}
+
+
 def _validate_loopback(endpoint: str) -> None:
     """Verify that endpoint uses http(s) bound strictly to a loopback host.
 
@@ -163,6 +202,7 @@ def query_review(
     api_key: str | None = None,
     prompt: str | None = None,
     mlx_no_thinking: bool = False,
+    system_prompt: str | None = None,
 ) -> str:
     """Query a loopback chat-completions endpoint and return the assistant message content.
 
@@ -190,6 +230,8 @@ def query_review(
         "max_tokens": max_tokens,
         "messages": build_messages(report_text, prompt=prompt),
     }
+    if system_prompt:
+        payload["messages"][0]["content"] = system_prompt
     if mlx_no_thinking:
         payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Content-Type": "application/json"}
@@ -251,6 +293,28 @@ def format_review_markdown(content: str, *, model: str, report_path: Path, repor
     return header + content.rstrip() + "\n"
 
 
+# Ask the server which models it serves, so the record names more than an alias.
+def _served_models(endpoint: str, api_key: str | None) -> list[str]:
+    """Return model IDs from the server's /v1/models, or an empty list.
+
+    Args:
+        endpoint: Loopback chat-completions URL already validated by the request.
+        api_key: Optional bearer token.
+
+    Returns:
+        Served model IDs.
+    """
+    _validate_loopback(endpoint)
+    url = urllib.parse.urljoin(endpoint, "../models")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers), timeout=5) as resp:
+            return [str(m["id"]) for m in json.loads(resp.read(MAX_RESPONSE_BYTES))["data"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 # CLI entrypoint for querying a local loopback model to review report.json.
 def main(argv: list[str] | None = None) -> int:
     """Run the review_report CLI.
@@ -273,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--api-key-file", type=Path, help="Direct path to the local server API key file.")
     parser.add_argument("--keydir-file", type=Path, help="Path to a file containing the directory holding 'key'.")
     parser.add_argument("--prompt", help="Optional custom user instruction.")
+    parser.add_argument("--evidence", action="append", default=[], metavar="FILE[:START-END]",
+                        help="Cited file lines to attach to --review-input. Repeatable.")
     parser.add_argument("--mlx-no-thinking", action="store_true",
                         help="Ask a compatible MLX-LM chat template to return a direct answer.")
     parser.add_argument("--output", type=Path, help="Optional Markdown path (defaults to <report_dir>/model-verification/<model>-report-review.md).")
@@ -318,10 +384,21 @@ def _run_review(args: argparse.Namespace) -> int:
     report_bytes = input_path.read_bytes()
     report_text = report_bytes.decode("utf-8")
     report_sha = hashlib.sha256(report_bytes).hexdigest()
+    evidence: list[dict[str, str]] = []
     if args.review_input is not None:
-        if not isinstance(json.loads(report_text), dict):
+        packet = json.loads(report_text)
+        if not isinstance(packet, dict):
             raise ValueError("--review-input requires a JSON object.")
         prompt_body = report_text
+        supplied = packet.get("evidence")
+        evidence = [e for e in supplied if isinstance(e, dict) and e.get("source") and e.get("content")] \
+            if isinstance(supplied, list) else []
+        if args.evidence:
+            evidence += [load_evidence(spec) for spec in args.evidence]
+            prompt_body = json.dumps({**packet, "evidence": evidence}, indent=2)
+        if not evidence:
+            raise ValueError("Nothing to verify: the input has no evidence. Add --evidence FILE:START-END "
+                             "or an 'evidence' list of {source, content}.")
     else:
         prompt_body = report_text if args.raw_report else compact_report_for_review(report_text)
     api_key = _resolve_api_key(args.api_key_file, args.keydir_file)
@@ -337,8 +414,14 @@ def _run_review(args: argparse.Namespace) -> int:
         api_key=api_key,
         prompt=args.prompt,
         mlx_no_thinking=args.mlx_no_thinking,
+        system_prompt=VERIFY_SYSTEM_PROMPT if args.review_input is not None else None,
     )
     rendered = format_review_markdown(content, model=args.model, report_path=input_path, report_sha256=report_sha)
+    record = {"endpoint": args.endpoint, "model": args.model, "served_models": _served_models(args.endpoint, api_key),
+              "max_tokens": args.max_tokens, "temperature": args.temperature,
+              "thinking_disabled": args.mlx_no_thinking, "prompt": args.prompt,
+              "evidence": [{"source": e["source"], "sha256": e.get("sha256")} for e in evidence]}
+    rendered += f"\n## Run record\n\n```json\n{json.dumps(record, indent=2)}\n```\n"
     model_label = re.sub(r"[^A-Za-z0-9._-]+", "-", args.model).strip(".-")[:80]
     if model_label != args.model or not model_label:
         model_digest = hashlib.sha256(args.model.encode("utf-8")).hexdigest()[:12]
