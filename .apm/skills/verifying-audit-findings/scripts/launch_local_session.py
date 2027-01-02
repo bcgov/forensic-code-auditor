@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Cross-platform launcher for local loopback llama-server, codex, and llama-cli audit sessions.
+"""Cross-platform launcher for local loopback GGUF and MLX model servers and GGUF audit sessions.
 
 Key Input Dependencies:
     - Local GGUF model file (--model-path, default ~/models/audit/qwen4-cyber/Qwen4-35B-A3B-Cyber-Q4_K_M-00001-of-00002.gguf)
     - Local llama-server / llama-cli / codex binaries on PATH
+    - Optional mlx_lm.server executable and a local MLX snapshot directory
     - Cache directory ~/.cache/local-audit-model (stores 0600 API key and isolated codex-home/config.toml)
 
 Usage:
@@ -12,9 +13,12 @@ Usage:
     python3 scripts/launch_local_session.py --mode chat --system-prompt-file prompt.txt
     python3 scripts/launch_local_session.py --mode codex --workspace /tmp/audit --dry-run
 
+    python3 scripts/launch_local_session.py --mode server --backend mlx --model-path SNAPSHOT
+
 Index:
     ensure_api_key, write_codex_config, build_server_cmd, build_codex_cmd,
-    build_chat_cmd, is_server_healthy, wait_for_server, run_codex_session, main
+    build_chat_cmd, is_server_healthy, wait_for_server, run_codex_session,
+    resolve_backend, run_mlx_server, parse_args, main
 """
 
 from __future__ import annotations
@@ -273,6 +277,102 @@ def run_codex_session(
             log_fh.close()
 
 
+
+# Identify GGUF by extension and quantized MLX by local snapshot metadata.
+def resolve_backend(backend: str, model_path: Path) -> str:
+    """Resolve an explicit backend or infer one from a local model path.
+
+    Args:
+        backend: Requested backend.
+        model_path: GGUF file or model snapshot directory.
+
+    Returns:
+        Selected runtime name.
+
+    Raises:
+        ValueError: The model format cannot be inferred.
+    """
+    if backend != "auto":
+        return backend
+    if model_path.suffix.lower() == ".gguf" and not model_path.is_dir():
+        return "llama-cpp"
+    config_path = model_path / "config.json"
+    if config_path.is_file() and any(model_path.glob("*.safetensors")):
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"Could not read model configuration: {config_path}") from exc
+        if isinstance(config, dict) and isinstance(config.get("quantization"), dict):
+            return "mlx"
+    raise ValueError("Cannot infer the model backend. Specify --backend llama-cpp or --backend mlx.")
+
+
+# Launch MLX-LM in the foreground with a local snapshot and loopback binding.
+def run_mlx_server(args: argparse.Namespace, model_path: Path) -> int:
+    """Run or preview the standalone MLX-LM server.
+
+    Args:
+        args: Parsed launcher options.
+        model_path: Local MLX snapshot directory.
+
+    Returns:
+        Server exit status, or zero for a dry run.
+
+    Raises:
+        ValueError: The requested mode or model path is unsupported.
+    """
+    if args.mode != "server":
+        raise ValueError("MLX supports --mode server only.")
+    if not (model_path / "config.json").is_file() or not any(model_path.glob("*.safetensors")):
+        raise ValueError("MLX requires a local snapshot with config.json and safetensors weights.")
+    port = 8091 if args.port is None else args.port
+    cmd = [
+        str(args.mlx_server.expanduser()), "--model", str(model_path.resolve()),
+        "--host", "127.0.0.1", "--port", str(port),
+        "--max-tokens", "128", "--kv-bits", "4", "--quantized-kv-start", "0",
+        "--prompt-cache-size", "1", "--prefill-step-size", "256",
+        "--decode-concurrency", "1", "--prompt-concurrency", "1",
+    ]
+    if args.mlx_trust_remote_code:
+        cmd.append("--trust-remote-code")
+    if args.dry_run:
+        print(json.dumps({"mode": "server", "backend": "mlx", "cmd": cmd}, indent=2))
+        return 0
+    return subprocess.call(cmd, env={**os.environ, "HF_HUB_OFFLINE": "1"})
+
+
+# Define the CLI shared by the GGUF and MLX launch paths.
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Parse launcher options.
+
+    Args:
+        argv: Optional arguments supplied in place of sys.argv.
+
+    Returns:
+        Parsed launcher options.
+    """
+    parser = argparse.ArgumentParser(description="Launch local loopback GGUF or MLX sessions.")
+    parser.add_argument("--mode", choices=("server", "codex", "chat"), default="codex")
+    parser.add_argument("--backend", choices=("auto", "llama-cpp", "mlx"), default="auto")
+    parser.add_argument("--mlx-server", type=Path, default=Path("mlx_lm.server"),
+                        help="MLX-LM server executable on PATH or in a dedicated virtual environment.")
+    parser.add_argument("--mlx-trust-remote-code", action="store_true",
+                        help="Allow reviewed custom code from the local MLX snapshot.")
+    parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="Audit workspace for --mode codex.")
+    parser.add_argument("--model-path", type=Path, default=DEFAULT_MODEL_PATH)
+    parser.add_argument("--model-name", default="qwen4-cyber")
+    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
+    parser.add_argument("--port", type=int, help="Default: 8090 for GGUF, 8091 for MLX.")
+    parser.add_argument("--ctx-size", type=int, default=65536)
+    parser.add_argument("--kv-quant", choices=("q8_0", "q4_0"), default="q8_0", help="KV-cache quant (use q4_0 with -c 131072 to double context in the same RAM).")
+    parser.add_argument("--ngl", type=int, default=99)
+    parser.add_argument("--reasoning", choices=("on", "off", "auto"), default=None, help="Omit for codex compatibility.")
+    parser.add_argument("--system-prompt-file", type=Path, help="Optional system prompt file for --mode chat.")
+    parser.add_argument("--startup-timeout", type=int, default=120)
+    parser.add_argument("--dry-run", action="store_true", help="Print resolved commands without executing.")
+    return parser.parse_args(argv)
+
+
 # CLI entrypoint for launching local loopback model sessions.
 def main(argv: list[str] | None = None) -> int:
     """Run the launch_local_session CLI.
@@ -283,23 +383,21 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         int: Process exit code.
     """
-    parser = argparse.ArgumentParser(description="Launch local loopback llama-server, codex, or llama-cli.")
-    parser.add_argument("--mode", choices=("server", "codex", "chat"), default="codex")
-    parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="Audit workspace for --mode codex.")
-    parser.add_argument("--model-path", type=Path, default=DEFAULT_MODEL_PATH)
-    parser.add_argument("--model-name", default="qwen4-cyber")
-    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
-    parser.add_argument("--port", type=int, default=8090)
-    parser.add_argument("--ctx-size", type=int, default=65536)
-    parser.add_argument("--kv-quant", choices=("q8_0", "q4_0"), default="q8_0", help="KV-cache quant (use q4_0 with -c 131072 to double context in the same RAM).")
-    parser.add_argument("--ngl", type=int, default=99)
-    parser.add_argument("--reasoning", choices=("on", "off", "auto"), default=None, help="Omit for codex compatibility.")
-    parser.add_argument("--system-prompt-file", type=Path, help="Optional system prompt file for --mode chat.")
-    parser.add_argument("--startup-timeout", type=int, default=120)
-    parser.add_argument("--dry-run", action="store_true", help="Print resolved commands without executing.")
-    args = parser.parse_args(argv)
-
+    args = parse_args(argv)
     model_path = args.model_path.expanduser()
+    try:
+        backend = resolve_backend(args.backend, model_path)
+        if backend == "mlx":
+            return run_mlx_server(args, model_path)
+        if args.mlx_trust_remote_code or args.mlx_server != Path("mlx_lm.server"):
+            raise ValueError("MLX options require the MLX backend.")
+    except (ValueError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.port is None:
+        args.port = 8090
+
+
     cache_dir = args.cache_dir.expanduser()
     workspace = args.workspace.expanduser().resolve()
 

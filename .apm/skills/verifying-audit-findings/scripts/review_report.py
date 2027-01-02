@@ -205,10 +205,15 @@ def query_review(
     raw = json.loads(raw_bytes.decode("utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("choices"), list) or not raw["choices"]:
         raise ValueError("invalid chat-completions response shape")
-    content = raw["choices"][0].get("message", {}).get("content")
-    if not isinstance(content, str):
+    choice = raw["choices"][0]
+    content = choice.get("message", {}).get("content")
+    truncated = choice.get("finish_reason") == "length"
+    if not isinstance(content, str) or not content.strip():
+        if truncated:
+            raise ValueError("The model reached its output limit before returning a final answer. "
+                             "Raise --max-tokens and run again.")
         raise ValueError("missing message content in chat-completions response")
-    if raw["choices"][0].get("finish_reason") == "length":
+    if truncated:
         content += "\n\n**Incomplete: the model reached its output limit. Raise --max-tokens and run again.**"
     return content
 

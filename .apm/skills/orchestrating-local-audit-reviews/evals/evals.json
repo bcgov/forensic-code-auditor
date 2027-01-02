@@ -1,0 +1,14 @@
+[
+  {
+    "query": "Review a plugin repository using internal reviewers for the first pass and an MLX endpoint for disputed source evidence.",
+    "should_trigger": true
+  },
+  {
+    "query": "Summarize this single audit finding without using any other reviewer.",
+    "should_trigger": false
+  },
+  {
+    "query": "Coordinate a defensive plugin audit with separate source reviewers and a loopback model for disputed findings.",
+    "should_trigger": true
+  }
+]

@@ -78,6 +78,28 @@ python3 scripts/launch_local_session.py --mode server
 python3 scripts/launch_local_session.py --mode chat --system-prompt-file AUDIT_FOLDER/report-chat-system-prompt.txt
 ```
 
+### GGUF and MLX backends
+
+The launcher defaults to `--backend auto`. A `.gguf` file (the first shard for a split model) selects `llama-cpp`. A local directory with safetensors weights and an MLX-style `quantization` object in `config.json` selects `mlx`. Pass `--backend mlx` for an unquantized MLX snapshot. Pass `--dry-run` to inspect the generated command.
+
+| Backend | Runtime | Modes | Default listener |
+|---|---|---|---|
+| `llama-cpp` | `llama-server` or `llama-cli` | `server`, `codex`, `chat` | `127.0.0.1:8090` with API key for server modes |
+| `mlx` | `mlx_lm.server` in a dedicated Apple Silicon environment | `server` | `127.0.0.1:8091`, unauthenticated |
+
+```bash
+python3 scripts/launch_local_session.py --mode server --backend mlx \
+  --model-path /path/to/local/mlx/snapshot \
+  --mlx-server /path/to/mlx-venv/bin/mlx_lm.server
+```
+
+MLX-LM is an optional external executable. The launcher uses only the Python standard library. Use a separately managed, pinned MLX environment. The local CLI flags were checked against MLX-LM revision `e3ddb0ae8692f87b9be319845b59aba692bbd373`. The launcher supplies four-bit KV caching and single-request concurrency for MLX. GGUF context, KV quantization, GPU-layer, and reasoning flags apply to the llama.cpp paths. MLX uses local weights with Hugging Face Hub offline mode. Add `--mlx-trust-remote-code` only after reviewing the pinned snapshot's custom code.
+
+For bounded MLX report review, pass `--endpoint http://127.0.0.1:8091/v1/chat/completions`
+and the served model ID to `review_report.py`. A reasoning model can consume the
+output budget before returning any final content. Record that attempt as incomplete
+and raise `--max-tokens` for one bounded retry if the run budget allows it.
+
 **Manual two-terminal agentic CLI (`codex` + `llama-server`, opt-in with approval):** If you prefer running the two terminals manually, start `llama-server` in terminal 1 with `--jinja --flash-attn on -ctk q8_0 -ctv q8_0 -c 65536 --parallel 1` (and `-ngl 99` on Apple Silicon) and **omit `--reasoning off`** (`codex` sends `reasoning_effort=low`, which conflicts with `--reasoning off` in Qwen's Jinja template). Then launch `codex` in terminal 2 with `-s workspace-write -a on-request`:
 
 ```bash

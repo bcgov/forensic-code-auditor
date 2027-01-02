@@ -361,6 +361,7 @@ class AdversarialPocVerifierTests(unittest.TestCase):
         replies = [
             (500, {"error": {"message": "Context size has been exceeded."}}),
             (200, {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]}),
+            (200, {"choices": [{"finish_reason": "length", "message": {"content": None}}]}),
         ]
 
         # Handle local requests for the test fixture.
@@ -395,6 +396,8 @@ class AdversarialPocVerifierTests(unittest.TestCase):
             self.assertIn("--parallel 1", errors.getvalue())
             self.assertFalse((Path(folder) / "model-verification").exists())
         self.assertIn("Incomplete", rr.query_review(url, "m", "{}"))
+        with self.assertRaisesRegex(ValueError, "before returning a final answer"):
+            rr.query_review(url, "m", "{}")
 
     # Cover launch local session dry run creates key and codex config.
     def test_launch_local_session_dry_run_creates_key_and_codex_config(self) -> None:
